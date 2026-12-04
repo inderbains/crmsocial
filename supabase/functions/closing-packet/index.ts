@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.89.0';
-import nodemailer from 'npm:nodemailer@^9';
+import {mailBridge} from '../_shared/rv-mail-bridge.ts';
 import {packetTexts,calculateClosing} from '../_shared/calculations.mjs';
 import {textPDF} from '../_shared/pdf.mjs';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
@@ -66,45 +66,17 @@ Deno.serve(async(req:Request)=>{
  const ids=Array.isArray(body.document_ids)?[...new Set(body.document_ids.map(String))].sort():[];if(ids.length>20)return reply({error:'Select up to 20 additional files'},400);
  let total=0;
  for(const id of ids){const doc=await db.from('deal_documents').select('*').eq('id',id).eq('deal_id',d.id).single();if(doc.error)return reply({error:'An attachment is not part of this transaction'},400);const verified=await db.from('deal_requirements').select('label,verified').eq('deal_id',d.id).eq('document_id',id);if(verified.error||!verified.data?.some(r=>r.verified&&safeLabel(r.label))||verified.data.some(r=>!safeLabel(r.label)))return reply({error:'Select only verified conveyancing categories; private IDs and internal records cannot be emailed'},400);if(forbiddenFile.test(doc.data.name))return reply({error:'Internal or identity documents cannot be attached to conveyancing emails'},400);const file=await db.storage.from('transaction-files').download(doc.data.path);if(file.error)throw file.error;total+=file.data.size;if(total>10*1024*1024)return reply({error:'Email attachments must total 10 MB or less'},400);attachments.push({filename:doc.data.name,content:base64(new Uint8Array(await file.data.arrayBuffer()))})}
- const provider=(Deno.env.get('CLOSING_EMAIL_PROVIDER')||'resend').trim().toLowerCase();
- const gmailUser=(Deno.env.get('GMAIL_SMTP_USER')||'').trim();
- const gmailPassword=(Deno.env.get('GMAIL_APP_PASSWORD')||'').replace(/\s+/g,'');
+ const connected=await mailBridge({action:'lookup',owner:auth.data.user.id,expectedSender:b.data.email});
  const mailbox=(v:unknown)=>typeof v==='string'&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v);
  if(!mailbox(recipient.email))return reply({error:'The saved lawyer email must contain one valid email address'},400);
- const payload={from:provider==='gmail'?gmailUser:(Deno.env.get('CLOSING_FROM_EMAIL')||''),reply_to:b.data.email,to:[recipient.email],subject:`${d.address} — CIR and completion instructions`,text:`Dear ${recipient.name},\n\nPlease find the Commission Instruction Report, letter to complete and selected transaction documents attached.${trustReceiptIncluded?' The recorded Trust Deposit Receipt is also attached.':''}\n\n${b.data.name}`,attachments};
+ const payload={from:connected.email,reply_to:b.data.email,to:[recipient.email],subject:`${d.address} — CIR and completion instructions`,text:`Dear ${recipient.name},\n\nPlease find the Commission Instruction Report, letter to complete and selected transaction documents attached.${trustReceiptIncluded?' The recorded Trust Deposit Receipt is also attached.':''}\n\n${b.data.name}`,attachments};
  const canonical=JSON.stringify(payload),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical)))).map(n=>n.toString(16).padStart(2,'0')).join('');
  if(body.action==='preview')return reply({recipient:{name:recipient.name,email:recipient.email,side:body.side},attachments:attachments.slice(0,generatedCount),cir:texts.cir,letter:texts.letter,preview_hash:hash,additional_files:ids.length,subject:payload.subject,sender:payload.from,reply_to:payload.reply_to||'',text:payload.text,attachment_names:attachments.map(a=>a.filename)});
  if(body.preview_hash!==hash)return reply({error:'The file or recipients changed. Preview the documents again before sending.'},409);
- const apiKey=Deno.env.get('RESEND_API_KEY');if(!['gmail','resend'].includes(provider)||(provider==='gmail'?(!gmailUser||!gmailPassword):!apiKey)||!payload.from||!mailbox(b.data.email)||(provider==='gmail'&&!mailbox(gmailUser)))return reply({error:'Configure the email sender and brokerage reply-to email before sending'},503);
  const requestKey=`closing/${d.id}/${body.side}/${hash}`;
  const existing=await db.from('closing_deliveries').select('*').eq('request_key',requestKey).maybeSingle();if(existing.error)throw existing.error;
  if(existing.data?.status==='accepted')return reply({status:'accepted',id:existing.data.provider_id,duplicate:true});
- if(provider==='gmail'){
-  if(existing.data)return reply({error:'An earlier identical send is not confirmed. Check correspondence history and the sending mailbox before another attempt; SMTP cannot guarantee idempotency.'},409);
-  const log=await db.from('closing_deliveries').insert({deal_id:d.id,brokerage_id:d.brokerage_id,side:body.side,recipient_email:recipient.email,recipient_name:recipient.name,request_key:requestKey,payload_hash:hash,payload,status:'pending',created_by:auth.data.user.id});
-  if(log.error)return reply({error:log.error.code==='23505'?'An identical email is already being processed. Check history.':'Could not record the email attempt; nothing sent.'},409);
-  const smtp=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:gmailUser,pass:gmailPassword},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:20000,tls:{servername:'smtp.gmail.com'}});
-  let receipt;
-  try{
-   receipt=await smtp.sendMail({from:gmailUser,replyTo:b.data.email,to:recipient.email,subject:payload.subject,text:payload.text,attachments:attachments.map(a=>({filename:a.filename,content:a.content,encoding:'base64'}))});
-  }catch(e){
-   const code=Number((e as {responseCode?:number})?.responseCode);
-   const rejected=Number.isFinite(code)&&code>=400&&code<600;
-   await db.from('closing_deliveries').update({status:rejected?'failed':'pending',error:rejected?'SMTP rejected the message ('+code+'). Review provider configuration.':'SMTP outcome unconfirmed; check the sending mailbox before retrying.'}).eq('request_key',requestKey);
-   return reply({error:rejected?'Gmail rejected the message. See compliance email history.':'Email outcome unconfirmed. Check the sending mailbox; do not send again automatically.'},502);
-  }finally{smtp.close()}
-  if(!receipt?.accepted?.length){await db.from('closing_deliveries').update({status:'failed',error:'SMTP did not accept the recipient'}).eq('request_key',requestKey);return reply({error:'Gmail did not accept the recipient'},502)}
-  const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:receipt.messageId||null,error:null}).eq('request_key',requestKey);
-  if(logged.error)return reply({error:'Gmail accepted the message but audit update failed. Check the sending mailbox and reconcile the pending attempt; do not send again.'},502);
-  return reply({status:'accepted',id:receipt.messageId});
- }
- // Old ambiguous pending sends require reconciliation, because provider idempotency expires.
- if(existing.data&&Date.now()-Date.parse(existing.data.created_at)>23*60*60*1000)return reply({error:'An earlier send needs back-office reconciliation before retrying. Check the provider log.'},409);
- if(!existing.data){const log=await db.from('closing_deliveries').insert({deal_id:d.id,brokerage_id:d.brokerage_id,side:body.side,recipient_email:recipient.email,recipient_name:recipient.name,request_key:requestKey,payload_hash:hash,payload,status:'pending',created_by:auth.data.user.id});if(log.error&&log.error.code!=='23505')throw log.error}
- const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':requestKey},body:canonical});const result=await response.json();
- if(!response.ok){await db.from('closing_deliveries').update({status:'failed',error:String(result.message||'Email provider rejected request')}).eq('request_key',requestKey);return reply({error:result.message||'Email provider rejected request'},502)}
- const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);
- if(logged.error)return reply({error:'Provider accepted the email but history could not be updated. Retry the identical preview to reconcile.'},502);
- return reply({status:'accepted',id:result.id});
+ if(!existing.data){const log=await db.from('closing_deliveries').insert({deal_id:d.id,brokerage_id:d.brokerage_id,side:body.side,recipient_email:recipient.email,recipient_name:recipient.name,request_key:requestKey,payload_hash:hash,payload,status:'pending',created_by:auth.data.user.id});if(log.error&&log.error.code!=='23505')throw log.error;}
+ try{const result=await mailBridge({action:'send',owner:auth.data.user.id,expectedSender:payload.from,to:recipient.email,subject:payload.subject,body:payload.text,key:requestKey,attachments});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed');return reply({status:'accepted',id:result.id});}catch(e){await db.from('closing_deliveries').update({error:'Email outcome unconfirmed. Check RealVolt Mail and Sent folder before retrying.'}).eq('request_key',requestKey).neq('status','accepted');return reply({error:e instanceof Error?e.message:'Mail outcome unconfirmed'},502);}
  }catch(e){console.error('Closing packet failed',e instanceof Error?e.message:'Unknown failure');return reply({error:e instanceof Error?e.message:'Unable to prepare closing packet'},400)}
 });
