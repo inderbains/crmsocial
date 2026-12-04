@@ -1,0 +1,8 @@
+# RealVolt 144 — Financial security audit (read-only)
+Baseline: crmsocial-main (2)(1).zip, with 140–143 supplied separately. No application or migration changes.
+
+Source inspection: 010_back_office_finance.sql checks brokerage admin, same-brokerage deal, reconciliation/period locks and trust balance on ledger postings; unique reversal and payout constraints exist. 108a_lawyer_release.sql checks approved sale and brokerage authorization and protects settlement amounts. 108d_trust_payout.sql locks deal/payout and checks authorized status, completion and compliance before posting. 108g_trust_cheque.sql checks active payment instructions and original trust account. 108f_trust_close_guard.sql rejects archiving with remaining trust balances. These are source findings, not live verification.
+
+Review item: the generic post_office_entry RPC permits authorized brokerage admins to post negative Trust entries subject to ledger checks, separately from the dedicated payout workflow. Determine whether this is intentionally required for manual accounting/reversals and whether approval and audit requirements are adequate before changing it. Do not revoke the RPC blindly.
+
+Run supabase/VERIFY_144_READ_ONLY.sql in Supabase SQL Editor and export results as CSV. It reports metadata only; no ledger rows or client details. It does not test actual access or prove security. On staging, test ordinary agent, same-brokerage admin and different-brokerage admin; duplicate payouts, overdraw, locked-period edits, wrong-account disbursement and archive with nonzero trust balance. Do not use real funds or production records. SQL has not been executed against PostgreSQL here.
