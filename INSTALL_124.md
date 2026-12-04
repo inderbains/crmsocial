@@ -1,0 +1,2 @@
+# Update 124 pilot
+Replace app/smart-forms-116.tsx and app/smart-form-editor-122.tsx over Update 123. No SQL. Select multiple forms, open kit, type on PDF widgets, switch tabs, mark signer positions, save individual drafts and export for testing. Drafts and markers are in memory only; markers are not applied to PDFs or sent. Actual signing, durable storage, seller email, manager authentication and automated approval are not implemented. Verify protected PDF save behavior and production build before deployment. No post-approval files changed.
