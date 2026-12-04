@@ -1,5 +1,5 @@
 export type OpenHouseEvent = {
- id:string; user_id:string; property_id:string|null; title:string; address:string; city:string;
+ auto_thank_you?:boolean; id:string; user_id:string; property_id:string|null; title:string; address:string; city:string;
  starts_at:string; ends_at:string; timezone:string; status:'draft'|'published'|'closed';
  sheet_path:string|null; cover_path:string|null; agent_name:string; agent_email:string;
  agent_phone:string; brokerage_name:string; poster_template?:OpenHousePosterTemplate; created_at?:string;
