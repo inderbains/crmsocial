@@ -1,0 +1,2 @@
+# Update 125 — PDF viewport TypeScript fix
+Install over Update 124 (including the two files uploaded for that update). Replace only app/smart-form-editor-122.tsx and redeploy. No SQL or dependency changes. The PDF viewport helper supports the runtime method when available and falls back to the affine transform. Syntax and three coordinate tests passed locally. Full production build and protected PDF save/signing remain unverified. Signature placement remains a preview only.
