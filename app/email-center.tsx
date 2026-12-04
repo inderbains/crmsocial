@@ -2,6 +2,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {Mail,RefreshCw,Plus,ShieldCheck,Copy} from 'lucide-react';
 import RealVoltMail from './rv-mail';
+import BrokerageMail from './brokerage-mail-147';
 import {getSupabase} from '../lib/supabase';
 import {matchesProperty,type BuyerSearch,type MatchingProperty} from '../lib/marketing';
 
@@ -29,6 +30,7 @@ export default function EmailCenter({userId,notify}:{userId:string;notify:(v:str
  const selectedBuyers=editing?matchingBuyers(editing.property_id):[];
  return <><div className="headrow"><div><h1>Email & Buyer Alerts</h1><p>Prepare listing emails, choose your sender identity and preview buyers who match.</p></div><button className="btn" disabled={loading} onClick={()=>void reload()}><RefreshCw size={16}/> Refresh</button></div>
  <RealVoltMail notify={notify}/>
+ <BrokerageMail notify={notify}/>
 
  {error&&<p className="notice" role="alert">{error}</p>}
  <div className="rv-dashboard-grid"><section className="panel"><h2>Preferred email identity</h2><form onSubmit={saveSender}><div className="field"><label htmlFor="email-sender-type">Email account type</label><select id="email-sender-type" value={sender.sender_type} onChange={e=>setSender({...sender,sender_type:e.target.value as Sender['sender_type']})}><option value="realvolt">RealVolt email (requires provisioning)</option><option value="workspace">Brokerage / company email</option><option value="agent">Agent Gmail / Microsoft 365 / other</option></select></div><div className="field"><label htmlFor="sender-name">Display name</label><input id="sender-name" maxLength={140} value={sender.display_name} onChange={e=>setSender({...sender,display_name:e.target.value})} placeholder="Your name or brokerage"/></div><div className="field"><label htmlFor="sender-email">Desired sender email</label><input id="sender-email" type="email" maxLength={240} value={sender.sender_email} onChange={e=>setSender({...sender,sender_email:e.target.value})} placeholder="agent@brokerage.ca"/></div><div className="field"><label htmlFor="reply-to">Desired reply-to email</label><input id="reply-to" type="email" maxLength={240} value={sender.reply_to} onChange={e=>setSender({...sender,reply_to:e.target.value})}/></div><button className="btn primary" disabled={saving||!!error}>Save preferred identity</button><p className="hint">Preferences only; actual sending uses the connected mailbox above.</p></form></section>
