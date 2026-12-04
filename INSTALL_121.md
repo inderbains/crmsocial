@@ -1,0 +1,2 @@
+# Update 121 — category forms picker
+Replace app/smart-forms-116.tsx and app/transactions.tsx over Update 120. No SQL changes. Existing upload and compliance flow retained. Listing draft picker is inside Documents & uploads. Protected PDFs download unchanged; unsigned templates are not attached as completed documents. Compatible SignVolt drafts remain one at a time. Syntax checks only; test deployment before production.
