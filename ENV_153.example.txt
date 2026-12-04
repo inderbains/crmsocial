@@ -1,0 +1,14 @@
+# Hostinger server environment checklist; keep existing unrelated settings.
+RV_MAIL_ORIGIN=https://YOUR-HOST
+RV_GOOGLE_CLIENT_ID=
+RV_GOOGLE_CLIENT_SECRET=
+RV_MICROSOFT_CLIENT_ID=
+RV_MICROSOFT_CLIENT_SECRET=
+RV_MAIL_ENCRYPTION_KEY=
+RV_MAIL_BRIDGE_SECRET=
+RV_MAIL_WORKER_SECRET=
+SUPABASE_SERVICE_ROLE_KEY=
+# NEXT_PUBLIC_SUPABASE_URL and existing public key remain unchanged.
+# Optional SMTP allowlist setting from existing code: RV_SMTP_ALLOWED_HOSTS
+# Supabase Edge Function secrets: same RV_MAIL_ORIGIN and RV_MAIL_BRIDGE_SECRET.
+# Preserve existing APP_URL, RESEND_API_KEY, CLOSING_FROM_EMAIL.
