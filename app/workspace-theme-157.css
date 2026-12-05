@@ -1,0 +1,20 @@
+/* Workspace application tiles only; do not override transaction status colours. */
+.office-theme .hub-grid .module-card {
+  background: color-mix(in srgb, var(--theme-soft, #e7eddf) 40%, white);
+  border-color: color-mix(in srgb, var(--green, #193e32) 30%, white);
+  color: #13221e;
+}
+.office-theme .hub-grid .module-card h2,
+.office-theme .hub-grid .module-card .module-open {
+  color: color-mix(in srgb, var(--green, #193e32) 50%, #13221e);
+}
+.office-theme .hub-grid .module-card p { color: #47554f; }
+.office-theme .hub-grid .module-card .module-icon {
+  background: var(--rv-module-icon, var(--green, #193e32));
+  color: var(--rv-module-icon-ink, white);
+}
+.office-theme .hub-grid .module-card:hover {
+  background: color-mix(in srgb, var(--theme-soft, #e7eddf) 48%, white);
+  border-color: var(--green, #193e32);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--green, #193e32) 12%, transparent);
+}
