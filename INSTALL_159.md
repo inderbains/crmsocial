@@ -1,0 +1,4 @@
+# Update 159 — Accent colour consistency
+Requires updates 156–158. Replace app/personal-appearance-156.tsx and app/office-theme.tsx in GitHub. Keep both existing workspace-theme CSS files. Redeploy Hostinger. No SQL or Edge Function changes.
+Preset selection sets the actual accent: Classic Green retains orange; other presets use their primary colour. All application icon backgrounds use the actual accent, including intentionally selected orange. Existing stored preferences are not rewritten. For older presets with stored orange, reselect the preset and save. This intentionally preserves manually chosen accents rather than guessing which orange values were intentional.
+Test: select Ocean Teal; picker and icons should both be teal. Change accent to green, save, refresh; both should be green. Choose orange manually and confirm icons are orange. Select Classic Green and confirm original orange. Test another account to confirm isolation.
