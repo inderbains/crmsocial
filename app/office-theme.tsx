@@ -1,5 +1,6 @@
 'use client';
 import './workspace-theme-157.css';
+import './workspace-theme-158.css';
 import {useEffect} from 'react';import {getSupabase} from '../lib/supabase';
 export const defaultAppearance={primary_color:'#193e32',accent_color:'#da2c00',background_color:'#f6f7f2'};
 export type Appearance=typeof defaultAppearance & {panel_color?:string|null};

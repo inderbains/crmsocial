@@ -1,0 +1,3 @@
+# Update 158 — shared interface theme consistency
+Requires 156 and 157. Replace app/office-theme.tsx and add app/workspace-theme-158.css. Keep app/workspace-theme-157.css. Redeploy Hostinger. No SQL or Edge Function changes.
+Test Classic Green and Modern Purple on My workspace, DDF, Social Studio, CRM, SignVolt and Back Office. Verify personal preferences remain isolated between accounts; transaction status colours, logo, document canvases and marketing designs remain unchanged. Check focus outlines and text legibility. This patch targets shared global classes; module-specific CSS and inline colours may still need individual review. No live build or browser test performed.

@@ -1,0 +1,40 @@
+/* Account appearance: application chrome only. Preserve document canvases,
+   logo, status badges, semantic alerts and custom marketing artwork. */
+.office-theme {
+  --rv-ui-text: color-mix(in srgb, var(--green, #193e32) 70%, #17221f);
+  --rv-ui-muted: color-mix(in srgb, var(--green, #193e32) 45%, #535b60);
+  --rv-ui-line: color-mix(in srgb, var(--green, #193e32) 23%, white);
+  --rv-ui-soft: color-mix(in srgb, var(--green, #193e32) 10%, white);
+  --rv-ui-hover: color-mix(in srgb, var(--green, #193e32) 16%, white);
+}
+.office-theme aside .workspace-button,
+.office-theme aside .workspace-button:hover,
+.office-theme aside .workspace-button.workspace-active {
+  background: var(--rv-ui-soft); color: var(--rv-ui-text);
+}
+.office-theme aside nav button {color: var(--rv-ui-muted);}
+.office-theme aside nav button:hover,
+.office-theme aside nav button.active {background: var(--rv-ui-hover);color: var(--rv-ui-text);}
+.office-theme aside nav .navicon {color: inherit;}
+.office-theme aside > .small,
+.office-theme aside .profile p {color: var(--rv-ui-muted);}
+.office-theme aside .aside-bottom .notice {
+  background: var(--rv-ui-soft);color: var(--rv-ui-text);
+}
+.office-theme aside .aside-bottom .notice b {color: inherit;}
+.office-theme aside .profile .btn {color: var(--rv-ui-text);border-color: var(--rv-ui-line);}
+.office-theme aside .profile .btn:hover {background: var(--rv-ui-soft);}
+.office-theme aside .profile {border-color: var(--rv-ui-line);}
+.office-theme main > header .crumb {color: var(--rv-ui-muted);}
+.office-theme main .field label {color: var(--rv-ui-text);}
+.office-theme main .field :is(input,textarea,select):not([type=color]) {border-color: var(--rv-ui-line);}
+.office-theme main :is(input,textarea,select):focus-visible,
+.office-theme aside :is(button,a):focus-visible {outline: 2px solid var(--rv-ui-text);outline-offset: 2px;}
+.office-theme main :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color: var(--green);}
+.office-theme main .btn:not(.primary):not(.dark) {border-color: var(--rv-ui-line);}
+.office-theme main .btn.primary,.office-theme main .btn.dark {background: var(--green);color: var(--primary-ink);}
+.office-theme main .text-link {color: var(--rv-ui-text);}
+.office-theme main .notice {color: var(--rv-ui-text);background: var(--rv-ui-soft);}
+.office-theme main .notice a {color: var(--rv-ui-text);text-decoration: underline;}
+.office-theme main .stat {border-color: var(--rv-ui-line);}
+.office-theme main .tab:not(.selected) {color: var(--rv-ui-muted);border-color: var(--rv-ui-line);}
