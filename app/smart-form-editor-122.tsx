@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState,useRef,useCallback,type Dispatch,type SetStateAction} from 'react';
 import {createPortal} from 'react-dom';
-import {useSignPDF,PageCanvas} from './sign-pdf';
+import {useSignPDF,PageCanvas,loadSignPDFLibrary} from './sign-pdf';
 import type {PDFDocumentProxy} from 'pdfjs-dist';
 type Doc={id:string;title:string;bytes:Uint8Array;spots?:Spot[]};
 type Widget={id:string;name:string;kind:string;value:string;onValue:string;options:{value:string;label:string}[];x:number;y:number;w:number;h:number;multi:boolean;max?:number;readOnly:boolean};
@@ -36,7 +36,7 @@ function DocumentPane({doc,onSaved,tools,onFocusPage,onPreview,registerSave}:{do
  const onWidgets=useCallback((page:number,w:Widget[])=>setPageWidgets(old=>({...old,[page]:w})),[]);
  useEffect(()=>{if(!pdf)return;let live=true;void pdf.getPermissions().then(p=>{if(live)setAllowed(p===null||Array.from(p).includes(256))}).catch(()=>{if(live)setAllowed(false)});return()=>{live=false}},[pdf]);
  function change(w:Widget,value:string){if(!pdf||!allowed||w.readOnly)return;setValues(old=>({...old,[w.name]:value}));if(w.kind==='radio'||w.kind==='check'){for(const f of allWidgets.filter(f=>f.name===w.name))pdf.annotationStorage.setValue(f.id,{value:value===f.onValue});}else for(const f of allWidgets.filter(f=>f.name===w.name))pdf.annotationStorage.setValue(f.id,{value});}
- async function save():Promise<SavedDraft|null>{if(!pdf||!allowed)return null;setBusy(true);try{const bytes=await pdf.saveDocument();const lib=await import('pdfjs-dist');const task=lib.getDocument({data:bytes.slice()});try{const check:PDFDocumentProxy=await task.promise;const canon=(p:Iterable<number>|null)=>p===null?'none':Array.from(p).sort().join(',');if(check.numPages!==pdf.numPages||canon(await check.getPermissions())!==canon(await pdf.getPermissions()))throw new Error('Saved document did not preserve page count or permissions.');}finally{await task.destroy()}onSaved(doc.id,bytes,spots);setNotice('Draft saved in this workspace. Review the exported copy before use. Signature markers are placement plans only.');return {bytes,spots}}catch(e){setNotice('Save failed: '+String(e));return null}finally{setBusy(false)}}
+ async function save():Promise<SavedDraft|null>{if(!pdf||!allowed)return null;setBusy(true);try{const bytes=await pdf.saveDocument();const lib=await loadSignPDFLibrary();const task=lib.getDocument({data:bytes.slice()});try{const check:PDFDocumentProxy=await task.promise;const canon=(p:Iterable<number>|null)=>p===null?'none':Array.from(p).sort().join(',');if(check.numPages!==pdf.numPages||canon(await check.getPermissions())!==canon(await pdf.getPermissions()))throw new Error('Saved document did not preserve page count or permissions.');}finally{await task.destroy()}onSaved(doc.id,bytes,spots);setNotice('Draft saved in this workspace. Review the exported copy before use. Signature markers are placement plans only.');return {bytes,spots}}catch(e){setNotice('Save failed: '+String(e));return null}finally{setBusy(false)}}
 
  useEffect(()=>{if(pdf)onPreview(doc.id,{pdf,values,spots,widgets:pageWidgets});},[pdf,values,spots,pageWidgets,doc.id,onPreview]);
  useEffect(()=>{registerSave(doc.id,pdf&&allowed&&!busy?save:null);return()=>registerSave(doc.id,null)},[pdf,allowed,busy,spots,values,doc.id,registerSave]);
