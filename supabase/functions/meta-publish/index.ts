@@ -27,7 +27,7 @@ async function publishFor(user:{id:string},b:any){
   const pageSecret=checked(await db.from('rv_meta_page_tokens').select('page_access_token').eq('asset_id',page.id).maybeSingle());if(!pageSecret)return json({error:'Reconnect Meta to refresh Page access'},403);
   const token=await openToken(key,pageSecret.page_access_token,`page:${connection.id}:${pageId}`);
   const hash=await digest(image,b.caption);
-  if(b.schedule_at!==undefined){
+  if(b.publish_mode==='schedule'){
    const when=new Date(b.schedule_at);const delta=when.getTime()-Date.now();
    if(typeof b.schedule_at!=='string'||!Number.isFinite(delta)||delta<60000||delta>366*86400000)return json({error:'Choose a future time at least one minute away, within one year.'},400);
    const q=await db.from('rv_meta_schedule').insert({owner_user_id:user.id,asset_id:asset.id,asset_name:asset.asset_name,asset_type:asset.asset_type,scheduled_at:when.toISOString(),caption:b.caption,image:b.image,content_hash:hash}).select('id').single();
@@ -87,6 +87,8 @@ Deno.serve(async req=>{
   const declared=Number(req.headers.get('content-length')||0);if(declared>7_200_000)return json({error:'Image too large'},413);
   const raw=await req.text();if(raw.length>7_200_000)return json({error:'Image too large'},413);
   const b=JSON.parse(raw);if(b.confirm!==true||typeof b.caption!=='string'||b.caption.length>2200||!Array.isArray(b.asset_ids)||b.asset_ids.length!==1||!b.asset_ids.every((x:unknown)=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x))||typeof b.image!=='string'||!b.image.startsWith('data:image/jpeg;base64,'))return json({error:'Invalid publishing request'},400);
+  if(b.publish_mode==='schedule'){const delta=typeof b.schedule_at==='string'?Date.parse(b.schedule_at)-Date.now():NaN;if(!Number.isFinite(delta)||delta<60000||delta>366*86400000)return json({error:'Invalid future time; nothing published.'},400);}
+  else if(b.publish_mode!=='now'||b.schedule_at!==null)return json({error:'Explicit publishing mode required. Refresh RealVolt; nothing published.'},400);
   return await publishFor(user,b);
  }catch{return json({error:'Publishing request could not be completed. Check history before trying again.'},500);}
 });
