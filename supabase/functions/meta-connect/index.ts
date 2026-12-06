@@ -5,9 +5,10 @@
 import {createClient} from 'npm:@supabase/supabase-js@2';
 import {sealToken,readKey} from './token-crypto.mjs';
 
+const configId=Deno.env.get('META_CONFIG_ID')||'';
 const apiVersion=Deno.env.get('META_GRAPH_VERSION')||'';
 const encryptionKey=Deno.env.get('RV_META_TOKEN_KEY')||'';
-const configured=()=>/^v[0-9]+\.0$/.test(apiVersion)&&!!appId&&!!appSecret&&!!appUrl&&!!supaUrl&&!!serviceKey; 
+const configured=()=>/^v[0-9]+\.0$/.test(apiVersion)&&/^\d+$/.test(configId)&&!!appId&&!!appSecret&&!!appUrl&&!!supaUrl&&!!serviceKey; 
 const appId=Deno.env.get('META_APP_ID')||'';
 const appSecret=Deno.env.get('META_APP_SECRET')||'';
 const appUrl=Deno.env.get('APP_URL')||'';
@@ -15,8 +16,7 @@ const supaUrl=Deno.env.get('SUPABASE_URL')||'';
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const db=createClient(supaUrl,serviceKey,{auth:{persistSession:false}});
 const callbackUrl=`${supaUrl}/functions/v1/meta-connect`;
-// Discovery only: write/publishing/lead permissions will be requested in later releases.
-const permissions=['pages_show_list','pages_read_engagement','instagram_basic','ads_read'];
+// Permissions are defined in the Meta Login for Business configuration; this function only discovers assets.
 const siteOrigin=()=>new URL(appUrl).origin;
 const cors={
  'Access-Control-Allow-Origin':appUrl?siteOrigin():'null',
@@ -90,8 +90,8 @@ async function post(req:Request){
   if(error)throw error;
   const url=new URL('https://www.facebook.com/'+apiVersion+'/dialog/oauth');
   url.searchParams.set('client_id',appId);url.searchParams.set('redirect_uri',callbackUrl);
-  url.searchParams.set('response_type','code');url.searchParams.set('scope',permissions.join(','));
-  url.searchParams.set('state',state);url.searchParams.set('auth_type','rerequest');
+  url.searchParams.set('response_type','code');url.searchParams.set('config_id',configId);url.searchParams.set('override_default_response_type','true');
+  url.searchParams.set('state',state);
   return json({authorization_url:url.toString()});
  }
  if(body?.action==='disconnect'){
