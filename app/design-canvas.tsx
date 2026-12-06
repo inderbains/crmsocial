@@ -19,8 +19,10 @@ export default function DesignCanvas({draft,brand,onError}:{draft:Draft;brand:Br
   canvas.width=W;canvas.height=H;canvas.dataset.ready='false';
   const template=templates[draft.template]||templates[0];
   const style=template.style;
-  const editorial=style==='editorial',signature=style==='signature',luxury=style==='luxury',dark=style==='dark';
+  const minimal=style==='minimal',frame=style==='frame',gallery=style==='gallery';
+  const editorial=style==='editorial'||minimal,signature=style==='signature'||gallery,luxury=style==='luxury'||frame,dark=style==='dark';
   const accent=colorOr(draft.accentColor,colorOr(brand.color,DEEP));
+  const trim=frame?'#b89b60':minimal?accent:ORANGE;
   const photoH=signature?H-540:luxury?H-525:editorial?H-560:H;
   const photoBox:{x:number;y:number;w:number;h:number}=signature?{x:54,y:178,w:972,h:photoH}:luxury?{x:54,y:112,w:972,h:photoH}:editorial?{x:0,y:225,w:W,h:photoH}:dark?{x:65,y:260,w:950,h:H-350}:{x:0,y:0,w:W,h:H};
   const asset=(src?:string):Promise<HTMLImageElement|null>=>new Promise(resolve=>{
@@ -52,14 +54,18 @@ export default function DesignCanvas({draft,brand,onError}:{draft:Draft;brand:Br
   function circleImage(img:HTMLImageElement,x:number,y:number,r:number){
    if(!img)return;ctx!.save();ctx!.beginPath();ctx!.arc(x,y,r,0,Math.PI*2);ctx!.clip();photoCover(img,{x:x-r,y:y-r,w:r*2,h:r*2});ctx!.restore();
   }
-  function draw(img:HTMLImageElement|null,agent:HTMLImageElement|null,logo:HTMLImageElement|null){
+  function draw(img:HTMLImageElement|null,agent:HTMLImageElement|null,logo:HTMLImageElement|null,secondary:HTMLImageElement|null=null,third:HTMLImageElement|null=null){
    if(disposed||!canvas||!ctx)return;
    ctx.clearRect(0,0,W,H);
    ctx.fillStyle=signature||luxury||editorial?CREAM:accent;ctx.fillRect(0,0,W,H);
    photoCover(img,photoBox);
-   if(signature){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,178);ctx.fillStyle=accent;ctx.fillRect(0,H-342,W,342);ctx.fillStyle=ORANGE;ctx.fillRect(54,164,160,9);}
-   else if(luxury){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,112);ctx.fillStyle=accent;ctx.fillRect(0,H-410,W,410);ctx.fillStyle=ORANGE;ctx.fillRect(54,H-414,150,8);}
-   else if(editorial){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,225);ctx.fillRect(0,H-350,W,350);ctx.fillStyle=ORANGE;ctx.fillRect(60,208,165,8);}
+   if(gallery&&secondary){const w=290;photoCover(img,{...photoBox,w:photoBox.w-w-10});photoCover(secondary,{x:photoBox.x+photoBox.w-w,y:photoBox.y,w,h:third?(photoBox.h-10)/2:photoBox.h});if(third)photoCover(third,{x:photoBox.x+photoBox.w-w,y:photoBox.y+(photoBox.h+10)/2,w,h:(photoBox.h-10)/2});}
+   if(frame){ctx.strokeStyle=trim;ctx.lineWidth=5;ctx.strokeRect(25,25,W-50,H-50);}
+   if(gallery){ctx.fillStyle=trim;ctx.fillRect(54,178,12,photoH);}
+   if(minimal){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,225);}
+   if(signature){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,178);ctx.fillStyle=accent;ctx.fillRect(0,H-342,W,342);ctx.fillStyle=trim;ctx.fillRect(54,164,160,9);}
+   else if(luxury){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,112);ctx.fillStyle=accent;ctx.fillRect(0,H-410,W,410);ctx.fillStyle=trim;ctx.fillRect(54,H-414,150,8);}
+   else if(editorial){ctx.fillStyle=CREAM;ctx.fillRect(0,0,W,225);ctx.fillRect(0,H-350,W,350);ctx.fillStyle=trim;ctx.fillRect(60,208,165,8);}
    else {if(dark){ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(photoBox.x,photoBox.y,photoBox.w,photoBox.h);}const grad=ctx.createLinearGradient(0,H-690,0,H);grad.addColorStop(0,'rgba(10,37,30,0)');grad.addColorStop(1,'rgba(10,37,30,.96)');ctx.fillStyle=grad;ctx.fillRect(0,H-690,W,690);}
    const light=!(signature||editorial);
    ctx.fillStyle=signature||editorial||luxury?DEEP:'#ffffff';ctx.font='bold 27px Arial';
@@ -99,8 +105,8 @@ export default function DesignCanvas({draft,brand,onError}:{draft:Draft;brand:Br
    canvas.dataset.ready=img?'true':'false';
   }
   draw(null,null,null);
-  Promise.all([asset(draft.photo),asset(draft.agentPhoto),asset(draft.brokerageLogo)]).then(([img,agent,logo])=>{
-   if(!disposed){draw(img,agent,logo);if(draft.photo&&!img)onError?.('This photo could not load. Upload an image that you have permission to use.');}
+  Promise.all([asset(draft.photo),asset(draft.agentPhoto),asset(draft.brokerageLogo),asset(gallery?draft.photoGallery?.filter(p=>p!==draft.photo)[0]:undefined),asset(gallery?draft.photoGallery?.filter(p=>p!==draft.photo)[1]:undefined)]).then(([img,agent,logo,secondary,third])=>{
+   if(!disposed){draw(img,agent,logo,secondary,third);if(draft.photo&&!img)onError?.('This photo could not load. Upload an image that you have permission to use.');}
   });
   return()=>{disposed=true};
  },[draft,brand,dimensions.height,dimensions.width,onError]);

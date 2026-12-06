@@ -57,10 +57,10 @@ export default function MetaConnections({userId,notify,onOpenAds,initialScope='a
   <section className="panel" style={{marginBottom:16}}>
    <div className="rv-inline" style={{alignItems:'center',justifyContent:'space-between'}}><div><h2>Connection owner</h2><p className="muted">An agent's personal channels and the brokerage's office channels stay separate.</p></div><span className="badge">{scope==='agent'?<><UserCircle2 size={16}/> My Accounts</>:<><Building2 size={16}/> {officeName} — Office Accounts</>}</span></div>
    <div className="rv-inline" style={{gap:14,marginTop:14,flexWrap:'wrap'}}><span className="badge"><Facebook size={14}/> Facebook Pages</span><span className="badge"><Instagram size={14}/> Instagram Professional</span><span className="badge"><Megaphone size={14}/> Meta Ads Accounts</span></div>
-   <div className="notice" style={{marginTop:16}}><ShieldCheck size={19}/><div><b>Official Meta authorization—no passwords shared.</b><p>RealVolt only discovers assets that Meta grants to this user. Access tokens stay server-side. Publishing and paid campaigns remain disabled until provider setup, permissions, and review are complete.</p></div></div>
+   <div className="notice" style={{marginTop:16}}><ShieldCheck size={19}/><div><b>Official Meta authorization—no passwords shared.</b><p>RealVolt only discovers assets that Meta grants to this user. Access tokens stay server-side. Manual organic publishing is available as a pilot after setup. Paid campaigns remain disabled.</p></div></div>
    {error&&<p role="alert" className="notice"><AlertTriangle size={16}/> {error}</p>}
    <button className="btn primary" disabled={!!busy||!!error||loading||(scope==='brokerage'&&!officeId)} onClick={()=>void run('start',{scope,...(scope==='brokerage'&&officeId?{brokerage_id:officeId}:{})})} style={{marginTop:14}}><Link2 size={17}/>{busy==='start'?'Opening Meta…':`Authorize ${scope==='agent'?'my':'brokerage'} Meta accounts`}</button>
-   <p className="hint">The authorization button becomes operational after deploying the Meta connector and configuring your Meta developer application. We won't spend any advertising money during connection.</p>
+   <p className="hint">Use authorization to connect or refresh your accounts. No advertising money is spent during connection.</p>
   </section>
   <div className="rv-metric-grid" style={{marginBottom:16}}>{([
    ['Facebook Pages',accountAssets.filter(a=>a.asset_type==='facebook_page').length],
