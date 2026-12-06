@@ -3,8 +3,11 @@
 // Server-only secrets: META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION, APP_URL,
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never use service role or Meta secret in Next.js.
 import {createClient} from 'npm:@supabase/supabase-js@2';
+import {sealToken,readKey} from './token-crypto.mjs';
 
-const apiVersion=Deno.env.get('META_GRAPH_VERSION')||'v27.0';
+const apiVersion=Deno.env.get('META_GRAPH_VERSION')||'';
+const encryptionKey=Deno.env.get('RV_META_TOKEN_KEY')||'';
+const configured=()=>/^v[0-9]+\.0$/.test(apiVersion)&&!!appId&&!!appSecret&&!!appUrl&&!!supaUrl&&!!serviceKey; 
 const appId=Deno.env.get('META_APP_ID')||'';
 const appSecret=Deno.env.get('META_APP_SECRET')||'';
 const appUrl=Deno.env.get('APP_URL')||'';
@@ -12,7 +15,8 @@ const supaUrl=Deno.env.get('SUPABASE_URL')||'';
 const serviceKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const db=createClient(supaUrl,serviceKey,{auth:{persistSession:false}});
 const callbackUrl=`${supaUrl}/functions/v1/meta-connect`;
-const permissions=['pages_show_list','pages_read_engagement','pages_manage_posts','pages_manage_metadata','instagram_basic','instagram_content_publish','ads_read','ads_management','business_management','leads_retrieval'];
+// Discovery only: write/publishing/lead permissions will be requested in later releases.
+const permissions=['pages_show_list','pages_read_engagement','instagram_basic','ads_read'];
 const siteOrigin=()=>new URL(appUrl).origin;
 const cors={
  'Access-Control-Allow-Origin':appUrl?siteOrigin():'null',
@@ -31,7 +35,7 @@ async function graph(path:string,token:string,params:Record<string,string>={}){
  Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));
  const res=await fetch(u,{headers:{Authorization:`Bearer ${token}`}});
  const result=await res.json();
- if(!res.ok || result?.error)throw Error(`Meta Graph API request failed (${res.status}): ${result?.error?.message||'Unknown error'}`);
+ if(!res.ok || result?.error)throw Error(`Meta Graph API request failed (${res.status})`);
  return result;
 }
 async function graphList(path:string,token:string,fields:string){
@@ -47,9 +51,17 @@ async function graphList(path:string,token:string,fields:string){
 }
 async function sha256(value:string){const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')}
 async function authUser(req:Request){const jwt=req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];if(!jwt)throw Error('Login required');const {data,error}=await db.auth.getUser(jwt);if(error||!data.user)throw Error('Login required');return data.user}
+async function activeUser(userId:string){
+ const {data,error}=await db.auth.admin.getUserById(userId);
+ if(error||!data.user||!data.user.email_confirmed_at)return false;
+ if(data.user.banned_until&&new Date(data.user.banned_until).getTime()>Date.now())return false;
+ const inactive=await db.from('office_agents').select('user_id').eq('user_id',userId).eq('status','Inactive').limit(1);
+ if(inactive.error)throw inactive.error;
+ return !inactive.data?.length;
+}
 async function officeAllowed(userId:string,brokerageId:string){
- const {data,error}=await db.from('brokerage_members').select('user_id').eq('user_id',userId).eq('brokerage_id',brokerageId).eq('role','admin').maybeSingle();
- if(error)throw error;return !!data;
+ const {data,error}=await db.rpc('rv147_admin',{p_user:userId,p_brokerage:brokerageId});
+ if(error)throw error;return data===true;
 }
 async function canAccess(userId:string,connectionId:string){
  const {data,error}=await db.from('rv_meta_connections').select('id,owner_user_id,connection_scope,brokerage_id').eq('id',connectionId).maybeSingle();
@@ -61,9 +73,11 @@ async function post(req:Request){
  if(!appUrl||!supaUrl||!serviceKey)return json({error:'Connector environment is incomplete'},503);
  if(req.headers.get('origin')&&req.headers.get('origin')!==siteOrigin())return json({error:'Origin not allowed'},403);
  let user;try{user=await authUser(req)}catch{return json({error:'Sign in to RealVolt first'},401)}
+ if(!await activeUser(user.id))return json({error:'Active account required'},403);
  let body:any;try{body=await req.json()}catch{return json({error:'Invalid request'},400)}
  if(body?.action==='start'){
-  if(!appId||!appSecret)return json({error:'Meta developer application is not configured yet'},503);
+  if(!configured())return json({error:'Meta developer application is not configured yet'},503);
+  try{await readKey(encryptionKey)}catch{return json({error:'Meta token encryption is not configured'},503)}
   const scope=body.scope==='brokerage'?'brokerage':'agent';
   const brokerageId=scope==='brokerage'?String(body.brokerage_id||''):null;
   if(scope==='brokerage'&&(!brokerageId||!await officeAllowed(user.id,brokerageId)))return json({error:'Brokerage admin permission required'},403);
@@ -89,6 +103,8 @@ async function post(req:Request){
  if(body?.action==='default'){
   const id=String(body.connection_id||'');const assetId=String(body.asset_id||'');
   if(!id||!await canAccess(user.id,id))return json({error:'Connection unavailable'},403);
+  const {data:conn,error:connErr}=await db.from('rv_meta_connections').select('id').eq('id',id).eq('connection_status','connected').maybeSingle();
+  if(connErr)throw connErr;if(!conn)return json({error:'Reconnect Meta first'},409);
   const {data:asset,error}=await db.from('rv_meta_assets').select('id,asset_type').eq('id',assetId).eq('connection_id',id).eq('status','available').maybeSingle();
   if(error)throw error;if(!asset)return json({error:'Asset unavailable'},400);
   const {error:e1}=await db.from('rv_meta_assets').update({is_default:false}).eq('connection_id',id).eq('asset_type',asset.asset_type);
@@ -99,13 +115,15 @@ async function post(req:Request){
  return json({error:'Unsupported action'},400);
 }
 async function callback(req:Request){
- if(!appUrl||!supaUrl||!serviceKey||!appId||!appSecret)return json({error:'Connector environment is incomplete'},503);
+ if(!configured())return json({error:'Connector environment is incomplete'},503);
+ const key=await readKey(encryptionKey);
  const url=new URL(req.url);
  if(url.searchParams.get('error')||!url.searchParams.get('code')||!url.searchParams.get('state'))return redirect('cancelled');
  const stateHash=await sha256(url.searchParams.get('state')!);
  // Single-use state; consume before Meta exchange.
  const {data:state,error:stateErr}=await db.from('rv_meta_oauth_states').delete().eq('state_hash',stateHash).select('owner_user_id,connection_scope,brokerage_id,expires_at').maybeSingle();
  if(stateErr||!state||new Date(state.expires_at).getTime()<Date.now())return redirect('expired');
+ if(!await activeUser(state.owner_user_id))return redirect('unauthorized');
  if(state.connection_scope==='brokerage'&&(!state.brokerage_id||!await officeAllowed(state.owner_user_id,state.brokerage_id)))return redirect('unauthorized');
  try{
   const exchange=new URL(`${graphBase}/oauth/access_token`);
@@ -119,9 +137,9 @@ async function callback(req:Request){
   if(prolonged.ok&&longData.access_token){accessToken=String(longData.access_token);expires=Number(longData.expires_in||expires)}
   const profile=await graph('me',accessToken,{fields:'id,name'});
   let scopes:string[]=[];
-  try{const perms=await graph('me/permissions',accessToken);scopes=(perms.data||[]).filter((p:any)=>p.status==='granted').map((p:any)=>p.permission)}catch{ /* review permissions from user details later */ }
+  try{const perms=await graph('me/permissions',accessToken);scopes=(perms.data||[]).filter((p:any)=>p.status==='granted').map((p:any)=>p.permission)}catch{ throw Error('Could not verify granted Meta permissions'); }
   const row={owner_user_id:state.owner_user_id,connection_scope:state.connection_scope,brokerage_id:state.brokerage_id,
-   meta_user_id:String(profile.id),meta_user_name:String(profile.name||''),granted_scopes:scopes,connection_status:'connected',updated_at:new Date().toISOString()};
+   meta_user_id:String(profile.id),meta_user_name:String(profile.name||''),granted_scopes:scopes,connection_status:'needs_reauthorization',updated_at:new Date().toISOString()};
   // Compare brokerage id without ever treating an office connection as an agent connection.
   const finder=db.from('rv_meta_connections').select('id').eq('owner_user_id',state.owner_user_id)
    .eq('connection_scope',state.connection_scope).eq('meta_user_id',row.meta_user_id);
@@ -129,29 +147,23 @@ async function callback(req:Request){
     ?await finder.eq('brokerage_id',state.brokerage_id).maybeSingle()
     :await finder.is('brokerage_id',null).maybeSingle();
   if(findErr)throw findErr;
-  let id=found?.id;
-  if(id){const {error}=await db.from('rv_meta_connections').update(row).eq('id',id);if(error)throw error}
-  else{const {data:newConn,error}=await db.from('rv_meta_connections').insert(row).select('id').single();if(error)throw error;id=newConn.id}
-  const {error:tokErr}=await db.from('rv_meta_secret_tokens').upsert({connection_id:id,user_access_token:accessToken,expires_at:new Date(Date.now()+expires*1000).toISOString(),updated_at:new Date().toISOString()},{onConflict:'connection_id'});
-  if(tokErr)throw tokErr;
-  let pages:any[]=[];let ads:any[]=[];
-  try{pages=await graphList('me/accounts',accessToken,'id,name,access_token,instagram_business_account{id,username}') }catch(e){console.error('Meta pages unavailable',e)}
-  try{ads=await graphList('me/adaccounts',accessToken,'id,name,account_status,currency')}catch(e){console.error('Meta ad accounts unavailable',e)}
-  // Existing assets are marked unavailable before refreshing. Revoked assets cannot be used in new ads.
-  await db.from('rv_meta_assets').update({status:'inactive'}).eq('connection_id',id);
+  const id=found?.id||crypto.randomUUID();
+  const pages=scopes.includes('pages_show_list')?await graphList('me/accounts',accessToken,scopes.includes('instagram_basic')?'id,name,access_token,instagram_business_account{id,username}':'id,name,access_token'):[];
+  const ads=scopes.includes('ads_read')?await graphList('me/adaccounts',accessToken,'id,name,account_status,currency'):[];
   const assets=[
-   ...pages.map(p=>({connection_id:id,asset_type:'facebook_page',meta_asset_id:String(p.id),asset_name:String(p.name||'Facebook Page'),status:'available',extra:{}})),
-   ...pages.filter(p=>p.instagram_business_account?.id).map(p=>({connection_id:id,asset_type:'instagram_account',meta_asset_id:String(p.instagram_business_account.id),asset_name:String(p.instagram_business_account.username||'Instagram'),status:'available',extra:{facebook_page_id:String(p.id)}})),
-   ...ads.map(a=>({connection_id:id,asset_type:'ad_account',meta_asset_id:String(a.id),asset_name:String(a.name||a.id),status:Number(a.account_status)===1?'available':'restricted',extra:{currency:String(a.currency||'')}})),
+   ...await Promise.all(pages.map(async p=>({asset_type:'facebook_page',meta_asset_id:String(p.id),asset_name:String(p.name||'Facebook Page').slice(0,220),status:'available',extra:{},token:p.access_token?await sealToken(key,String(p.access_token),`page:${id}:${String(p.id)}`):null}))),
+   ...pages.filter(p=>p.instagram_business_account?.id).map(p=>({asset_type:'instagram_account',meta_asset_id:String(p.instagram_business_account.id),asset_name:String(p.instagram_business_account.username||'Instagram').slice(0,220),status:'available',extra:{facebook_page_id:String(p.id)}})),
+   ...ads.map(a=>({asset_type:'ad_account',meta_asset_id:String(a.id),asset_name:String(a.name||a.id).slice(0,220),status:Number(a.account_status)===1?'available':'restricted',extra:{currency:String(a.currency||'')}})),
   ];
-  if(assets.length){const {error}=await db.from('rv_meta_assets').upsert(assets,{onConflict:'connection_id,asset_type,meta_asset_id'});if(error)throw error}
-  // Store page publishing tokens behind service-role-only permissions.
-  for(const page of pages){if(!page.access_token)continue;
-   const {data:asset}=await db.from('rv_meta_assets').select('id').eq('connection_id',id).eq('asset_type','facebook_page').eq('meta_asset_id',String(page.id)).maybeSingle();
-   if(asset)await db.from('rv_meta_page_tokens').upsert({asset_id:asset.id,page_access_token:String(page.access_token),updated_at:new Date().toISOString()},{onConflict:'asset_id'});
-  }
+  const token=await sealToken(key,accessToken,`user:${id}`);
+  const {error:saveError}=await db.rpc('rv161_store_meta_connection',{
+   p_id:id,p_owner:state.owner_user_id,p_scope:state.connection_scope,p_brokerage:state.brokerage_id,
+   p_meta_user:row.meta_user_id,p_name:row.meta_user_name,p_scopes:scopes,p_token:token,
+   p_expiry:new Date(Date.now()+expires*1000).toISOString(),p_assets:assets
+  });
+  if(saveError)throw Error('Could not save Meta connection');
   return redirect('connected');
- }catch(e){console.error('Meta connection failed',e);return redirect('failed')}
+ }catch(e){console.error('Meta connection failed');return redirect('failed')}
 }
 Deno.serve(async req=>{
  try{
@@ -159,5 +171,5 @@ Deno.serve(async req=>{
   if(req.method==='POST')return await post(req);
   if(req.method==='GET')return await callback(req);
   return json({error:'Method not allowed'},405);
- }catch(error){console.error('Meta connector error',error);return json({error:'Meta connection could not be completed'},500)}
+ }catch(error){console.error('Meta connector error');return json({error:'Meta connection could not be completed'},500)}
 });

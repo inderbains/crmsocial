@@ -1,0 +1,17 @@
+# RealVolt 161 — Meta connection security (discovery pilot)
+Baseline: crmsocial-main (1)(2).zip. No frontend changes, no Hostinger redeploy needed for this patch. No posts, ads, leads or spend are created by this update.
+
+1. Verify migration 018 and 147 tables/functions exist (run VERIFY_161_READ_ONLY.sql first). If missing, stop; do not blindly rerun old migrations. Backup database securely. This migration removes legacy plaintext Meta tokens and invalidates pending OAuth states; existing Meta users must reconnect. Old backups may still contain plaintext; revoke old provider tokens where appropriate. Do not export tokens into chat.
+2. If an older meta-connect function is deployed, stop accepting connections during migration. Run 161_meta_connection_security.sql in Supabase SQL Editor. This is scoped to Meta tables and a service-only RPC.
+3. Create a fresh 32-byte Base64 secret in Windows PowerShell (not the email encryption key):
+   `$b = New-Object byte[] 32; $r = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); [Convert]::ToBase64String($b); $r.Dispose()`
+   Save as RV_META_TOKEN_KEY in Supabase Edge Function secrets; retain secure backup. Changing it requires reconnecting accounts. Keep existing APP_URL and other secrets.
+4. Configure Meta developer app separately, then set META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION (supported version shown in your Meta app dashboard; no guessed default). APP_URL must match the exact RealVolt site origin. Redirect URI: https://ilrylxpsbjxeluiuleyk.supabase.co/functions/v1/meta-connect . Do not share secret values. Discovery scopes: pages_show_list,pages_read_engagement,instagram_basic,ads_read. Provider app permissions and test roles must be configured. Publishing, lead retrieval and ads_management are deferred to later updates; later reauthorization will be required.
+5. Extract this ZIP; open PowerShell in the folder containing supabase. Deploy using:
+   `npx.cmd supabase functions deploy meta-connect --project-ref ilrylxpsbjxeluiuleyk --use-api --no-verify-jwt`
+   Public OAuth callback needs gateway JWT verification off; POST actions independently verify a Supabase access token and active account; OAuth state is random, hashed, single-use and expires in 10 minutes. Do not use this flag for unrelated functions. Verify settings in dashboard.
+6. Run VERIFY_161_READ_ONLY.sql again. Test in Social Studio > Connections using Meta test accounts. Confirm discovered Page/Instagram/Ad account, separate agent and brokerage views, disconnect, reconnect, invalid/expired callback and cross-account denial. Use test accounts only. Existing UI may show missing publishing permissions; expected at this stage. No commercial launch until review and tests.
+
+GitHub: retain the two function files under supabase/functions/meta-connect and the SQL under supabase (optional for immediate CLI deployment, recommended for source consistency). Never put tokens or secret values into GitHub.
+
+Limitations: Node WebCrypto round-trip, different IVs, context mismatch and invalid key tests passed; TypeScript transpilation syntax check only. Deno compilation, SQL execution and live Meta OAuth not tested. Discovery capped at 500 assets per type as before. Existing local disconnect deletes credentials, does not revoke provider-wide authorization. Concurrent reconnect/disconnect and all access controls require live testing. Meta review and supported API version still need configuration.
