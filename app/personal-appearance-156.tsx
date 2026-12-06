@@ -16,7 +16,10 @@ const presets = [
   ['Midnight', '#303b4c', '#303b4c', '#e0e5ed', '#f4f5f7'],
   ['Warm Sand', '#795a37', '#795a37', '#eee4d3', '#faf7f2'],
   ['Modern Purple', '#63438c', '#63438c', '#ede5f5', '#f8f5fb'],
-  ['Ocean Teal', '#17666b', '#17666b', '#deeeee', '#f3f8f8']
+  ['Ocean Teal', '#17666b', '#17666b', '#deeeee', '#f3f8f8'],
+  ['Luxury Gold', '#292929', '#b38b36', '#eee7d6', '#faf9f5'],
+  ['Burgundy', '#722f46', '#963e5b', '#f0e1e6', '#fcf6f8'],
+  ['Executive Navy', '#172c49', '#47688e', '#e0e7f0', '#f3f6fa']
 ];
 
 const fields = [
@@ -144,7 +147,15 @@ export default function PersonalAppearance({
           minWidth: 0
         }}
       >
-        <div className="crm-form-grid">
+        <div
+          className="crm-form-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+            gap: 10
+          }}
+        >
           {presets.map(
             ([name, primary, accent, panel, bg]) => (
               <button
@@ -163,14 +174,32 @@ export default function PersonalAppearance({
               >
                 <span
                   style={{
-                    display: 'inline-block',
-                    width: 24,
+                    display: 'inline-flex',
+                    width: 30,
                     height: 24,
                     borderRadius: 5,
-                    background: primary,
-                    border: `5px solid ${panel}`
+                    background: panel,
+                    padding: 3,
+                    gap: 2,
+                    overflow: 'hidden',
+                    flexShrink: 0
                   }}
-                />
+                >
+                  <span
+                    style={{
+                      flex: 1,
+                      borderRadius: 2,
+                      background: primary
+                    }}
+                  />
+                  <span
+                    style={{
+                      flex: 1,
+                      borderRadius: 2,
+                      background: accent
+                    }}
+                  />
+                </span>
 
                 {name}
               </button>
