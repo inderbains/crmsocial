@@ -13,17 +13,8 @@ async function graph(path:string,token:string,body?:FormData|URLSearchParams){
 }
 function checked<T>(r:{data:T;error:unknown}):T{if(r.error)throw Error('Database operation failed');return r.data;}
 async function digest(image:Uint8Array,caption:string){const c=new TextEncoder().encode(caption);const all=new Uint8Array(image.length+1+c.length);all.set(image);all.set(c,image.length+1);return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',all)),b=>b.toString(16).padStart(2,'0')).join('');}
-Deno.serve(async req=>{
- if(req.method==='OPTIONS')return new Response(null,{headers:cors});
- if(req.method!=='POST'||req.headers.get('origin')!==origin)return json({error:'Request not allowed'},403);
- try{
-  if(!/^v\d+\.0$/.test(version))return json({error:'Configure Meta Graph version'},503);
-  const jwt=req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];if(!jwt)return json({error:'Login required'},401);
-  const {data,error}=await db.auth.getUser(jwt);const user=data.user;if(error||!user||!user.email_confirmed_at||(user.banned_until&&new Date(user.banned_until)>new Date()))return json({error:'Active account required'},403);
+async function publishFor(user:{id:string},b:any){
   const inactive=checked(await db.from('office_agents').select('user_id').eq('user_id',user.id).eq('status','Inactive').limit(1));if(inactive?.length)return json({error:'Inactive account'},403);
-  const declared=Number(req.headers.get('content-length')||0);if(declared>7_200_000)return json({error:'Image too large'},413);
-  const raw=await req.text();if(raw.length>7_200_000)return json({error:'Image too large'},413);
-  const b=JSON.parse(raw);if(b.confirm!==true||typeof b.caption!=='string'||b.caption.length>2200||!Array.isArray(b.asset_ids)||b.asset_ids.length!==1||!b.asset_ids.every((x:unknown)=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x))||typeof b.image!=='string'||!b.image.startsWith('data:image/jpeg;base64,'))return json({error:'Invalid publishing request'},400);
   const image=Uint8Array.from(atob(b.image.slice(23)),c=>c.charCodeAt(0));if(image.length<4||image.length>5242880||image[0]!==255||image[1]!==216)return json({error:'JPEG required (max 5 MB)'},400);
   const asset=checked(await db.from('rv_meta_assets').select('id,connection_id,asset_type,meta_asset_id,asset_name,status,extra').eq('id',b.asset_ids[0]).maybeSingle());
   if(!asset||asset.status!=='available'||!['facebook_page','instagram_account'].includes(asset.asset_type)||!/^\d+$/.test(asset.meta_asset_id))return json({error:'Unavailable account'},403);
@@ -36,6 +27,13 @@ Deno.serve(async req=>{
   const pageSecret=checked(await db.from('rv_meta_page_tokens').select('page_access_token').eq('asset_id',page.id).maybeSingle());if(!pageSecret)return json({error:'Reconnect Meta to refresh Page access'},403);
   const token=await openToken(key,pageSecret.page_access_token,`page:${connection.id}:${pageId}`);
   const hash=await digest(image,b.caption);
+  if(b.schedule_at!==undefined){
+   const when=new Date(b.schedule_at);const delta=when.getTime()-Date.now();
+   if(typeof b.schedule_at!=='string'||!Number.isFinite(delta)||delta<60000||delta>366*86400000)return json({error:'Choose a future time at least one minute away, within one year.'},400);
+   const q=await db.from('rv_meta_schedule').insert({owner_user_id:user.id,asset_id:asset.id,asset_name:asset.asset_name,asset_type:asset.asset_type,scheduled_at:when.toISOString(),caption:b.caption,image:b.image,content_hash:hash}).select('id').single();
+   if(q.error)return json({error:q.error.code==='23505'?'This content is already scheduled for this account.':'Schedule could not be saved.'},409);
+   return json({status:'scheduled',id:q.data.id});
+  }
   const inserted=await db.from('rv_meta_publish_history').insert({owner_user_id:user.id,asset_type:asset.asset_type,meta_asset_id:asset.meta_asset_id,asset_name:asset.asset_name,content_hash:hash,caption:b.caption}).select('id').single();
   if(inserted.error){if(inserted.error.code==='23505'){const existing=checked(await db.from('rv_meta_publish_history').select('status,provider_id,detail').eq('owner_user_id',user.id).eq('asset_type',asset.asset_type).eq('meta_asset_id',asset.meta_asset_id).eq('content_hash',hash).single());return json({duplicate:true,...existing});}throw Error('Cannot reserve publishing history');}
   const id=inserted.data.id;let path='';let attempted=false;let status='failed',detail='',provider_id:string|null=null;
@@ -58,5 +56,37 @@ Deno.serve(async req=>{
   const saved=await db.from('rv_meta_publish_history').update({status,provider_id,detail}).eq('id',id).eq('owner_user_id',user.id);
   if(saved.error)return json({status:'uncertain',detail:'History update failed. Check Meta before retrying.'});
   return json({status,provider_id,detail});
+}
+async function runWorker(){
+ if(!/^v\d+\.0$/.test(version))return json({error:'Configure Meta Graph version'},503);
+ try{
+  const jobs=checked(await db.rpc('rv162b_claim_schedule'))||[];
+  for(const job of jobs){
+   let status='uncertain',detail='Check Meta before retrying.',provider_id:string|null=null;
+   try{
+    const a=await db.auth.admin.getUserById(job.owner_user_id);const u=a.data.user;
+    if(a.error||!u||!u.email_confirmed_at||(u.banned_until&&new Date(u.banned_until)>new Date())){status='failed';detail='Account unavailable.';}
+    else{const response=await publishFor(u,{asset_ids:[job.asset_id],image:job.image,caption:job.caption});const r=await response.json();status=['published','failed','uncertain'].includes(r.status)?r.status:r.status==='pending'?'uncertain':'failed';detail=r.detail||r.error||'';provider_id=r.provider_id||null;}
+   }catch{/* uncertain; never automatically retry */}
+   checked(await db.from('rv_meta_schedule').update({status,detail,provider_id,image:null,finished_at:new Date().toISOString()}).eq('id',job.id).eq('status','publishing'));
+  }
+  return json({processed:jobs.length});
+ }catch{return json({error:'Worker failed'},500);}
+}
+Deno.serve(async req=>{
+ if(req.method==='OPTIONS')return new Response(null,{headers:cors});
+ if(req.method==='POST'&&req.headers.get('x-rv-scheduler')){
+  const secret=Deno.env.get('RV_META_SCHEDULER_SECRET');if(!secret||secret.length<32||req.headers.get('x-rv-scheduler')!==secret)return json({error:'Forbidden'},403);
+  return runWorker();
+ }
+ if(req.method!=='POST'||req.headers.get('origin')!==origin)return json({error:'Request not allowed'},403);
+ try{
+  if(!/^v\d+\.0$/.test(version))return json({error:'Configure Meta Graph version'},503);
+  const jwt=req.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];if(!jwt)return json({error:'Login required'},401);
+  const {data,error}=await db.auth.getUser(jwt);const user=data.user;if(error||!user||!user.email_confirmed_at||(user.banned_until&&new Date(user.banned_until)>new Date()))return json({error:'Active account required'},403);
+  const declared=Number(req.headers.get('content-length')||0);if(declared>7_200_000)return json({error:'Image too large'},413);
+  const raw=await req.text();if(raw.length>7_200_000)return json({error:'Image too large'},413);
+  const b=JSON.parse(raw);if(b.confirm!==true||typeof b.caption!=='string'||b.caption.length>2200||!Array.isArray(b.asset_ids)||b.asset_ids.length!==1||!b.asset_ids.every((x:unknown)=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x))||typeof b.image!=='string'||!b.image.startsWith('data:image/jpeg;base64,'))return json({error:'Invalid publishing request'},400);
+  return await publishFor(user,b);
  }catch{return json({error:'Publishing request could not be completed. Check history before trying again.'},500);}
 });
