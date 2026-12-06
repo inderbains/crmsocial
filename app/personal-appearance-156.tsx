@@ -10,17 +10,19 @@ import {
   type Appearance
 } from './office-theme';
 
+
 const presets = [
   ['Classic Green', '#193e32', '#da2c00', '#e7eddf', '#f6f7f2'],
-  ['Royal Blue', '#194b8c', '#194b8c', '#e2ebf8', '#f4f7fb'],
-  ['Midnight', '#303b4c', '#303b4c', '#e0e5ed', '#f4f5f7'],
-  ['Warm Sand', '#795a37', '#795a37', '#eee4d3', '#faf7f2'],
-  ['Modern Purple', '#63438c', '#63438c', '#ede5f5', '#f8f5fb'],
-  ['Ocean Teal', '#17666b', '#17666b', '#deeeee', '#f3f8f8'],
+  ['Royal Blue', '#194b8c', '#e68a24', '#e2ebf8', '#f4f7fb'],
+  ['Midnight', '#303b4c', '#16a69a', '#e0e5ed', '#f4f5f7'],
+  ['Warm Sand', '#795a37', '#287d78', '#eee4d3', '#faf7f2'],
+  ['Modern Purple', '#63438c', '#d88b32', '#ede5f5', '#f8f5fb'],
+  ['Ocean Teal', '#17666b', '#e56b45', '#deeeee', '#f3f8f8'],
   ['Luxury Gold', '#292929', '#b38b36', '#eee7d6', '#faf9f5'],
-  ['Burgundy', '#722f46', '#963e5b', '#f0e1e6', '#fcf6f8'],
-  ['Executive Navy', '#172c49', '#47688e', '#e0e7f0', '#f3f6fa']
+  ['Burgundy', '#722f46', '#bd9848', '#f0e1e6', '#fcf6f8'],
+  ['Executive Navy', '#172c49', '#c47b45', '#e0e7f0', '#f3f6fa']
 ];
+
 
 const fields = [
   ['primary_color', 'Primary colour'],
