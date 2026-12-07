@@ -88,6 +88,6 @@ export function draftFromProperty(base:Draft, id:string, property:{address?:stri
  return {...base,listingId:id,listingAddress:addr,listingPrice:formatted,
   beds:property.beds||'',baths:property.baths||'',propertyArea:property.area||'',
   agentName:property.agent||'',agentPhone:property.phone||'',agentEmail:property.email||'',brokerageName:property.brokerage||'',
-  photo:property.photos?.[0]||base.photo,photoGallery:property.photos||[],photoSource:property.photos?.length?'property':base.photoSource,
-  caption:[base.title,addr,formatted,'Contact '+(property.agent||'me')+' to learn more or request a showing.',(templates[base.template]?.category==='Just sold'||/just sold/i.test(templates[base.template]?.name||''))?'#RealEstate #JustSold':'#RealEstate #JustListed'].filter(Boolean).join('\n')};
+  photo:property.photos?.[0]||photos[templates[base.template]?.photo||0],photoGallery:property.photos||[],photoSource:property.photos?.length?'property':'sample',
+  caption:[base.title,addr,base.showPrice===false||templates[base.template]?.category==='Just sold'?'':formatted,'Contact '+(property.agent||'me')+' to learn more or request a showing.',(templates[base.template]?.category==='Just sold'||/just sold/i.test(templates[base.template]?.name||''))?'#RealEstate #JustSold':'#RealEstate #JustListed'].filter(Boolean).join('\n')};
 }
