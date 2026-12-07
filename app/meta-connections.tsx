@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Facebook,Instagram,Megaphone,Link2,ShieldCheck,RefreshCw,AlertTriangle,CheckCircle2,Building2,UserCircle2,Unplug,ArrowUpRight} from 'lucide-react';
+import GoogleAds164 from './google-ads-164';
 import {getSupabase} from '../lib/supabase';
 
 type Connection={id:string;owner_user_id:string;connection_scope:'agent'|'brokerage';brokerage_id:string|null;meta_user_name:string;meta_user_id:string;connection_status:string;granted_scopes:string[];connected_at:string};
@@ -84,5 +85,6 @@ export default function MetaConnections({userId,notify,onOpenAds,initialScope='a
    <div className="rv-template-card"><b>Meta Ads Manager</b><p>Choose a verified Ad Account, assign a Page and Instagram identity, select Housing category, plan budget and review campaigns before launch.</p></div>
    <div className="rv-template-card"><b>Lead generation</b><p>Meta Lead Ads and landing-page leads can be attributed to the correct agent and imported into the CRM when lead retrieval is enabled.</p></div>
   </div></section>
+  {scope==='agent'&&<GoogleAds164 userId={userId}/>}
  </>;
 }
