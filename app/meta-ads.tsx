@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Megaphone,RefreshCw,Plus,Copy,ShieldCheck} from 'lucide-react';
+import AdsAnalytics171 from './ads-analytics-171';
 import MetaAdsLive169 from './meta-ads-live-169';
 import {getSupabase} from '../lib/supabase';
 import {adTypes,suggestAdCopy,type AdType,type MatchingProperty} from '../lib/marketing';
@@ -62,6 +63,7 @@ export default function MetaAds({userId,notify,onDesign}:{userId:string;notify:(
  async function copy(p:Plan){try{await navigator.clipboard.writeText(`${p.headline}\n\n${p.description}\n\n${p.destination_url}`);notify('Ad copy copied.')}catch{notify('Clipboard unavailable.')}}
  return <><div className="headrow"><div><h1>Meta Ads Manager</h1><p>Build paid-ad plans with property photos, your designs, budgets and approved Meta identities.</p></div><button className="btn primary" disabled={!!error} onClick={()=>newPlan('Just listed')}><Plus size={16}/> New campaign</button></div>
  <div className="notice"><ShieldCheck size={19}/><div><b>Campaign planning — no publishing or advertising charges.</b><p>Meta advertising requires an approved application, an authorized Ad Account and appropriate permissions. All residential real-estate ads must use the Housing Special Ad Category. The "area" field is for campaign notes, not restricted targeting.</p></div></div>
+ <AdsAnalytics171 key={userId} userId={userId} assets={assets.filter(a=>connections.some(c=>c.id===a.connection_id&&c.connection_scope==='agent'&&c.owner_user_id===userId))}/>
  <MetaAdsLive169 userId={userId} notify={notify} assets={assets.filter(a=>connections.some(c=>c.id===a.connection_id&&c.connection_scope==='agent'&&c.owner_user_id===userId))}/>
  {error&&<div className="notice" role="alert">{error}</div>}
  <div className="rv-metric-grid"><div className="panel"><strong>{plans.length}</strong><p>Campaign plans</p></div><div className="panel"><strong>{plans.filter(p=>p.status==='Ready for review').length}</strong><p>Ready for review</p></div><div className="panel"><strong>{connections.length}</strong><p>Authorized connections visible</p></div></div>
