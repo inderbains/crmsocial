@@ -1,0 +1,9 @@
+'use client';
+import {useState} from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
+type Quote={kind:string;plan:string;unit_cents:number;members:number;free_members:number;estimated_cents:number;checkout_allowed:boolean;banned:boolean};
+export default function Billing175B({sb,user}:{sb:SupabaseClient;user:string}){
+ const [q,setQ]=useState<Quote|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[url,setUrl]=useState('');
+ async function run(checkout:boolean){setBusy(true);setMsg('');setUrl('');try{if(checkout){const r=await sb.functions.invoke('rv-saas-checkout',{body:{user_id:user}});if(r.error||!r.data?.test_mode||typeof r.data.url!=='string'||!r.data.url.startsWith('https://checkout.stripe.com/'))throw new Error('Test checkout unavailable');setUrl(r.data.url);}else{setQ(null);const r=await sb.rpc('rv175b_quote',{p_user:user});if(r.error)throw r.error;setQ(r.data as Quote);}}catch(e){setMsg(e instanceof Error?e.message:'Billing request failed');}finally{setBusy(false);}}
+ return <section><h4>RealVolt subscription billing — TEST ONLY</h4><p>Estimates before tax. No live charge or access change.</p><button disabled={busy} onClick={()=>void run(false)}>Refresh subscription estimate</button>{q&&<><p>{q.plan} · CAD ${(q.unit_cents/100).toFixed(2)} per month · {q.members} registered account(s), {q.free_members} complimentary</p><p>Estimated monthly total: CAD ${(q.estimated_cents/100).toFixed(2)}</p><button disabled={busy||!q.checkout_allowed} onClick={()=>void run(true)}>Prepare test checkout</button>{q.kind==='brokerage'&&<p>Brokerage seat estimate only; confirmed billable roster required before checkout.</p>}</>}{url&&<p><a href={url} target="_blank" rel="noopener noreferrer">Open Stripe test checkout</a></p>}{msg&&<p role="alert">{msg}</p>}</section>;
+}
