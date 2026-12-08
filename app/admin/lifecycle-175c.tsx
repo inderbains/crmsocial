@@ -1,0 +1,10 @@
+'use client';
+import {useState} from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {evaluate,type Access,type Payment} from './lifecycle-rules-175c';
+export default function Lifecycle175C({sb,user,banned}:{sb:SupabaseClient;user:string;banned:boolean}){
+ const [access,setAccess]=useState<Access|null>(null),[payment,setPayment]=useState<Payment>('unknown'),[failed,setFailed]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function refresh(){setBusy(true);setError('');setAccess(null);try{const r=await sb.rpc('rv175_get_access',{p_user:user});if(r.error)throw new Error(r.error.message);setAccess(r.data as Access);}catch(e){setError(e instanceof Error?e.message:'Unable to load access');}finally{setBusy(false);}}
+ const result=access?evaluate(access,banned,payment,failed):null;
+ return <section><h4>Subscription lifecycle — simulation only</h4><p>Uses saved complimentary arrangements. Payment inputs below are hypothetical, not Stripe verification. No access changes or reminders are sent.</p><button disabled={busy} onClick={()=>void refresh()}>Refresh lifecycle preview</button>{error&&<p role="alert">{error}</p>}{access&&result&&<><p>Evaluation date (Vancouver): {access.today}</p><p>Effective complimentary expiry: {result.permanent?'Permanent':result.expiry||'None'}</p><label>Simulated payment status<select value={payment} onChange={e=>setPayment(e.target.value as Payment)}><option value="unknown">Unverified</option><option value="failed">Failed payment</option><option value="paid">Confirmed payment (simulation)</option></select></label>{payment==='failed'&&<label>First failed payment date<input type="date" max={access.today} value={failed} onChange={e=>setFailed(e.target.value)}/></label>}<p>Decision: <strong>{result.decision}</strong></p><p>Grace period deadline: {result.deadline||'Not applicable'}</p><p>Expiry reminder dates: {result.reminders.join(' · ')||'Not applicable'}</p><p>Five business days excludes weekends only; statutory holidays and actual Stripe settlement must be verified before enforcement. Existing sessions are not revoked.</p></>}</section>;
+}
