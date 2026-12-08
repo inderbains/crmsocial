@@ -1,0 +1,8 @@
+# Update 172 — Property marketing pilot
+Requires Update 162C and its existing publishing/scheduling setup. The workspace replacement is based on the 162C file (later supplied 163–171 patches do not contain this file). If you independently edited it, merge the import and PropertyMarketing172 insertion rather than overwriting your changes.
+
+Upload app/property-marketing-172.tsx (new), app/realvolt-workspace.tsx (replace), lib/property-marketing-172.ts (new), lib/designs.ts (replace) to matching GitHub folders. No SQL, Edge Function, API key or PowerShell required. Existing publish/schedule controls remain. 
+
+Social Studio > create post > choose your property page or enter details and upload an authorized photo > enter agent and brokerage > Property marketing > choose type > verify status/permission > Generate property post. Review graphic, caption, price and branding; use existing Publish to Meta controls to confirm or schedule. Open house time is event time, not publication time. No background trigger from transactions, DDF or MLS. No automatic public posting from status changes. Sold price omitted by default. When switching to a property with no photos, sample photo replaces any previous property photo and publishing is blocked by existing publisher. Review all information before publication.
+
+Validation: strict TypeScript compilation for pure helper and designs, six helper assertions, syntax transpilation for both TSX files. Full Next build and live publishing not run. Test account isolation, saved drafts, all four types, scheduling and cancel/reschedule during joint testing. Existing 162C publish time is locally held; changing template/headline remounts publisher. Always review chosen time before confirming.
