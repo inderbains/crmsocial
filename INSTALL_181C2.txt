@@ -1,0 +1,33 @@
+RealVolt 181C.2 — TEST ONLY, existing dummy project.
+This temporary bridge exchanges one exact approved Clerk identity for an ordinary
+Supabase Auth session using admin.generateLink + verifyOtp (no email sent).
+It does NOT implement Clerk-native RLS or a production login system. The existing
+Supabase refresh token can survive Clerk logout, revocation, or disabling this
+bridge; the two sessions remain independent. Do not deploy this to real data.
+
+Before installing: ensure the previously exposed test refresh token was revoked;
+confirm no real client data or live payment/mail connections are present. Keep
+Clerk third-party Supabase integration disabled. Never promote the test account
+to administrator or enable MFA during this experiment. The prior 181B6/181C1 RPCs
+must be installed. Do not run new SQL or overwrite existing code.
+
+1. Upload only app/ to the repository root, preserving the folder structure.
+2. In Hostinger set RV_CLERK_WORKSPACE_BRIDGE_ENABLED=true; keep existing pilot and
+   link-probe flags and origin. Deploy from latest GitHub commit, not previous source.
+3. Confirm build contains /clerk-pilot/open-workspace and its /exchange route.
+4. Open a fresh Incognito window. Do not log in to original Supabase login.
+   Sign into https://realvolt.ca/clerk-pilot/ as real2volt@gmail.com.
+5. Open https://realvolt.ca/clerk-pilot/open-workspace/ and click Open RealVolt workspace.
+   Check existing CRM and Transactions, then create/edit/delete dummy data only.
+   Do not submit to Back Office or send mail, sign documents, or process money.
+6. Sign out in the workspace (revokes Supabase refresh session); separately sign
+   out of Clerk through /clerk-pilot/. Close ALL Incognito windows.
+7. Turn RV_CLERK_WORKSPACE_BRIDGE_ENABLED=false and redeploy. Disabling the bridge
+   alone does not invalidate a previously issued Supabase token. Supabase access
+   tokens may remain valid until their expiration. Revoke test sessions if needed.
+8. Negative test while enabled: a different Clerk account must be BLOCKED and
+   never receive a Supabase session. No new records or permissions should be added.
+
+This is not the final authentication migration. A production solution needs
+Clerk-native authorization or a reviewed session lifecycle with revocation,
+provisioning, all roles, writes, storage, RPCs, and Edge Functions tested.
