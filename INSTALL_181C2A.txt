@@ -1,0 +1,1 @@
+Replace only app/clerk-pilot/open-workspace/enter.tsx in GitHub. Deploy latest main commit. Retry with approved dummy account in fresh Incognito. If blocked send the new diagnostic text, not any tokens. All server-side checks unchanged. No SQL or env changes. Test only; sign out of both systems after testing and disable bridge.

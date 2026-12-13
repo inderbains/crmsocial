@@ -11,8 +11,22 @@ export default function EnterWorkspace() {
     try {
       const db = getSupabase();
       if (!db) throw new Error('Supabase browser configuration missing.');
+      // This bridge uses the same default storage key as the existing browser client.
+      const storageKey = 'sb-ilrylxpsbjxeluiuleyk-auth-token';
+      let hadStoredSession: boolean;
+      try { hadStoredSession = window.localStorage.getItem(storageKey) !== null; }
+      catch { throw new Error('Browser session storage is unavailable. Allow site storage and retry.'); }
       const current = await db.auth.getSession();
-      if (current.error || current.data.session) throw new Error('An old RealVolt session exists or could not be checked. Use a new Incognito window with no legacy login.');
+      if (current.data.session) throw new Error('BLOCKED — an existing RealVolt session is active. Sign out of the original RealVolt account first.');
+      if (current.error) {
+        const missing = current.error.name === 'AuthSessionMissingError' || current.error.code === 'session_not_found';
+        // A missing session is expected in a clean browser. Never ignore other errors or stale stored sessions.
+        if (!missing || hadStoredSession || window.localStorage.getItem(storageKey) !== null) {
+          const code = current.error.code || current.error.name || 'unknown';
+          throw new Error('Session check failed (' + (/^[A-Za-z0-9_-]{1,80}$/.test(code) ? code : 'unknown') + '). No new session issued.');
+        }
+      }
+      if (hadStoredSession || window.localStorage.getItem(storageKey) !== null) throw new Error('BLOCKED — existing or stale RealVolt session storage detected. Sign out of the original account and retry.');
       const response = await fetch('/clerk-pilot/open-workspace/exchange/', { method: 'POST', credentials: 'same-origin', headers: { 'X-RV-Bridge': '181c2' }, cache: 'no-store' });
       const body = await response.json();
       if (!response.ok) throw new Error(typeof body.message === 'string' ? body.message : 'Bridge rejected.');
