@@ -10,8 +10,11 @@ const ORIGIN = 'https://realvolt.ca';
 const DB = 'https://ilrylxpsbjxeluiuleyk.supabase.co';
 const ISSUER = 'https://positive-pheasant-9496.clerk.accounts.dev';
 const SUBJECT = 'user_3NPFeARbd2e7k7V6LTxSJ2pxAiM';
-type Result = { status: 'ok'; contact: number; listing: number; price: number | null } | { status: 'signin' | 'blocked' | 'unavailable' };
-
+type Result =
+  | { status: 'ok'; contact: number; listing: number; price: number | null }
+  | { status: 'signin' }
+  | { status: 'blocked' }
+  | { status: 'unavailable' };
 async function load(): Promise<Result> {
   try {
     const { userId, sessionId, sessionClaims } = await auth();
