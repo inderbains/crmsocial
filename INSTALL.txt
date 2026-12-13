@@ -1,8 +1,8 @@
-RealVolt 181B.6 — Live linked identity diagnostic (dummy data only)
-1. Ensure Clerk direct third-party database authentication is disabled in the existing Supabase project. Revoke the previously exposed test Supabase session. Keep Supabase Auth enabled.
-2. Run supabase/181B6_test_link_probe.sql in the existing test project's SQL Editor. Expect PASS - restricted diagnostic installed.
-3. Upload the app folder to the GitHub root. No other app files, dependencies or database policies change.
-4. Hostinger: add RV_CLERK_LINK_PROBE_ENABLED=true and redeploy. Existing SUPABASE_SERVICE_ROLE_KEY is used only inside the server-side diagnostic; never make it public. Existing pilot origin, development keys and host checks remain required.
-5. Sign out of the Clerk pilot and sign in as real2volt@gmail.com; visit https://realvolt.ca/clerk-pilot/linked-account/. Expect PASS. Test again signed out and with another Clerk user; neither should pass. This proves live server-verified identity matches the fixed approved database mapping; it does not test Clerk JWT authorization through Supabase, workspace RLS, account migration or financial permissions.
-6. Disable RV_CLERK_LINK_PROBE_ENABLED and redeploy after testing. Remove diagnostic with DROP FUNCTION public.rv_181b6_test_link_probe(); No existing mappings or user records need be deleted.
-Limitations: static review only; run full Next build and execute SQL to validate. No client data or payment/email operations. Service role bypasses RLS; never reuse this diagnostic client for workspace access.
+181B.8 — temporary dual-session read diagnostic, dummy database only
+Upload app folder to repository root, retaining paths. No SQL, npm or new env vars.
+Requires existing 181B.6 RPC, pilot flags and development keys. Keep direct Clerk third-party database access disabled.
+Deploy; sign into original RealVolt as real2volt@gmail.com and Clerk pilot as the same approved account, in the same browser (not incognito unless both sessions are there).
+Open https://realvolt.ca/clerk-pilot/workspace-check/ and click Run workspace test.
+Expected: five PASS results. Sign out of Clerk and repeat with an unlinked test user: BLOCKED.
+The diagnostic uses the service role only for the existing mapping RPC. Reads use the original authenticated Supabase JWT and existing RLS. The legacy token goes to a same-origin server POST and is not stored or returned by this code. Do not enable request-body logging. No new sessions are created. No general workspace access or writes are enabled. Other-user counts should be zero; the prior audit found other users' dummy records. No proof of Clerk-only login or general permissions yet.
+Rollback: remove app/clerk-pilot/workspace-check/ and redeploy. Disable RV_CLERK_LINK_PROBE_ENABLED to hide both diagnostics when done.
