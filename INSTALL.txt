@@ -1,8 +1,8 @@
-RealVolt Fix 115 — Focused Agent Management
-Based on Fix 114. Includes its app changes, including separate Active / Pending / Former lists and archive actions. Requires existing Fix 110 and earlier office/invitation changes.
-1. If Fix 114 SQL is NOT installed, run supabase/114_archive_agent.sql then VERIFY_114_READ_ONLY.sql (4 true checks). These are unchanged from Fix 114. If already installed, skip SQL.
-2. Replace app/back-office.tsx and app/AgentDirectory113.module.css in the existing app folder. Do not upload these files to the repository root. No edge function changes.
-3. After successful Hostinger build, hard-refresh. Agent Management directory and editor both display Agent Management · 115. If absent, verify the deployed commit.
-4. Test Active/Pending/Former, Add agent (editor alone; no list under it), Cancel (returns to original screen), Save profile (Pending), Save & send invitation (Pending, invitation sent), invitation acceptance in separate agent account, refresh (Active), edit, archive eligible agent. Existing archive restrictions apply.
-5. Existing compensation fields, save logic, accounting and transaction flows preserved; no new SQL or bank operations. External profile navigation consumed once so refresh does not reopen closed profile.
-Validation: TypeScript transpile and source assertions, comparison of financial branches/imports with Fix 114. No production build, live database or browser testing performed.
+RealVolt 181B.6 — Live linked identity diagnostic (dummy data only)
+1. Ensure Clerk direct third-party database authentication is disabled in the existing Supabase project. Revoke the previously exposed test Supabase session. Keep Supabase Auth enabled.
+2. Run supabase/181B6_test_link_probe.sql in the existing test project's SQL Editor. Expect PASS - restricted diagnostic installed.
+3. Upload the app folder to the GitHub root. No other app files, dependencies or database policies change.
+4. Hostinger: add RV_CLERK_LINK_PROBE_ENABLED=true and redeploy. Existing SUPABASE_SERVICE_ROLE_KEY is used only inside the server-side diagnostic; never make it public. Existing pilot origin, development keys and host checks remain required.
+5. Sign out of the Clerk pilot and sign in as real2volt@gmail.com; visit https://realvolt.ca/clerk-pilot/linked-account/. Expect PASS. Test again signed out and with another Clerk user; neither should pass. This proves live server-verified identity matches the fixed approved database mapping; it does not test Clerk JWT authorization through Supabase, workspace RLS, account migration or financial permissions.
+6. Disable RV_CLERK_LINK_PROBE_ENABLED and redeploy after testing. Remove diagnostic with DROP FUNCTION public.rv_181b6_test_link_probe(); No existing mappings or user records need be deleted.
+Limitations: static review only; run full Next build and execute SQL to validate. No client data or payment/email operations. Service role bypasses RLS; never reuse this diagnostic client for workspace access.
