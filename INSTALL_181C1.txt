@@ -1,0 +1,10 @@
+RealVolt 181C.1 — restricted Clerk-only workspace preview
+Dummy data only. No production access. Back up database and repository first.
+1. Keep direct Clerk third-party database access disabled and original Supabase Auth enabled.
+2. Run supabase/181c1_clerk_only_preview.sql in the existing dummy database. Expected PASS.
+3. Upload app folder to the repository root. No dependency changes. Do not overwrite other files.
+4. Hostinger: set RV_CLERK_WORKSPACE_PREVIEW_ENABLED=true. Existing pilot and link probe flags must remain true. Redeploy and check build.
+5. Open a new Incognito browser window. Do NOT log into original RealVolt. Open https://realvolt.ca/clerk-pilot/ and sign in as real2volt@gmail.com. Then open https://realvolt.ca/clerk-pilot/workspace-preview/. Expected PASS with the two dummy records.
+6. Sign out of Clerk. Open preview again: sign-in required. Sign in as unlinked test account: BLOCKED. Repeat with approved identity to confirm.
+7. Disable RV_CLERK_WORKSPACE_PREVIEW_ENABLED after testing. To remove the SQL: DROP FUNCTION IF EXISTS public.rv_181c1_dummy_workspace();
+Limitations: The fixed server-only service-role RPC uses explicit ownership and role checks and does not exercise existing RLS under a Clerk JWT. No Supabase session is minted, no broad data is returned, no writes enabled. Main dashboard and login remain unchanged. Production native Clerk authorization needs mapped UUID policies, verified write and admin checks and session lifecycle review. No live build or database execution performed by author.
