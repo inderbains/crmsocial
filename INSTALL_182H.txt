@@ -1,0 +1,12 @@
+REALVOLT 182H — deploy existing 182G brokerage email routes
+This package contains the existing 182G Edge Function code and its dependencies, not new application changes. No SignVolt files are changed.
+Prerequisites: 182G SQL passed, 182G Hostinger build successful, RV_MAIL_ORIGIN and matching RV_MAIL_BRIDGE_SECRET configured in Supabase and Hostinger, APP_URL correctly set. Do not disclose secrets.
+Extract and open PowerShell at the folder containing supabase, not inside supabase.
+Deploy one at a time:
+npx.cmd supabase functions deploy agent-office --project-ref ilrylxpsbjxeluiuleyk --use-api --no-verify-jwt --import-map supabase/functions/agent-office/deno.json
+npx.cmd supabase functions deploy closing-packet --project-ref ilrylxpsbjxeluiuleyk --use-api --no-verify-jwt --import-map supabase/functions/closing-packet/deno.json
+Existing application auth checks remain in place; gateway JWT verification is intentionally disabled as in existing config. Only deploy to the current dummy-data test project.
+Run diagnostics/182G_find_brokerage.sql read-only. Choose one dummy brokerage and a verified admin email under your control. Set RV_RESEND_BROKERAGE_PILOT_ID in Hostinger to that brokerage UUID and redeploy. Edit both placeholders in optional/182G_assign_test_brokerage.sql before running once (do not run unedited). The address is brokerage-test@realvolt.ca, not info@realvolt.ca, which remains assigned to the personal pilot.
+Back Office > Brokerage Mailbox: send brokerage test email to own verified admin address. Test a new dummy invitation to an address you control; check shared Sent history. Test a dummy approved closing with your verified admin email as saved lawyer address; preview and explicitly send CIR/letter and permitted PDFs. Check inbox and brokerage Sent. Do not send client documents or real lawyer emails yet. Shared receiving is not enabled.
+CRM personal test: send to approved test account from a dummy contact; verify personal Sent history and Gmail. Scheduled CRM and Open House follow-ups require a configured worker, dummy records, consent, and reviewed queue. Do not enable lead alerts yet or deploy platform admin codes until recovery access is verified. Do not delete legacy credentials until all paths are migrated and outstanding envelopes reconciled.
+Validation: local dependency presence checked; deployment and email delivery not tested here.

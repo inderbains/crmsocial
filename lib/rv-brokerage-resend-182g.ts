@@ -2,7 +2,6 @@ import {db,emailOK,env} from './rv-mail-server';
 import {deliverResend,type ResendAttachment} from './rv-resend-server';
 export const brokeragePilot=(id:string)=>!!process.env.RV_RESEND_BROKERAGE_PILOT_ID?.trim()&&id===process.env.RV_RESEND_BROKERAGE_PILOT_ID.trim();
 export async function brokerageSender(user:string,id:string){
- if(!brokeragePilot(id))throw new Error('Managed brokerage mail is not enabled for this brokerage');
  const r=await db().rpc('rv182g_brokerage_sender',{p_user:user,p_brokerage:id});
  const rows=r.data as {id:string;email:string;display_name:string}[]|null;
  if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email)||!rows[0].email.endsWith('@realvolt.ca'))throw new Error('Assign one approved managed brokerage sender');

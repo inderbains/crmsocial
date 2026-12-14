@@ -1,5 +1,5 @@
 import {actor,db} from '@/lib/rv-mail-server';
-import {personalSender} from '@/lib/rv-managed-mail-182f';
+import {personalSender,provisionManaged,pilotMail} from '@/lib/rv-managed-mail-182f';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const reply=(v:object,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
@@ -12,10 +12,12 @@ export async function GET(req:Request){try{
  s.from('rv182f_drafts').select('id,recipient,subject,body,updated_at').eq('user_id',u.id).order('updated_at',{ascending:false}).limit(100),
  s.from('rv_mail_schedule').select('id,recipient,subject,status,due_at,contact_id').eq('user_id',u.id).order('due_at',{ascending:false}).limit(100)]);
  if(inbox.error||sent.error||drafts.error||scheduled.error)return reply({error:'Mailbox storage unavailable. Install 182F SQL.'},503);
- return reply({sender,inbox:inbox.data,sent:sent.data,drafts:drafts.data,scheduled:scheduled.data});
+ return reply({sender,testOnly:!pilotMail(u.id),inbox:inbox.data,sent:sent.data,drafts:drafts.data,scheduled:scheduled.data});
  }catch{return reply({error:'Managed mailbox unavailable for this account'},403);}}
 export async function POST(req:Request){try{
- const u=await actor(req),s=db(),sender=await personalSender(u.id);const raw=await req.text();if(raw.length>40000)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
+ const u=await actor(req),s=db();const raw=await req.text();if(raw.length>40000)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
+ if(b.action==='provision'){await provisionManaged(u.id);return reply({ok:true});}
+ const sender=await personalSender(u.id);
  if(b.action==='draft'){
  const recipient=String(b.recipient||''),subject=String(b.subject||''),body=String(b.body||'');if(recipient.length>254||subject.length>180||body.length>10000)return reply({error:'Draft too long'},400);
  if(b.id&&!uuid.test(b.id))return reply({error:'Invalid draft'},400);

@@ -6,8 +6,11 @@ const reply=(v:object,status=200)=>Response.json(v,{status,headers:{'Cache-Contr
 const domainOK=(s:string)=>s.length<=253&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(s)&&s!=='realvolt.ca'&&!s.endsWith('.realvolt.ca');
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 async function context(req:Request){
- const u=await actor(req),s=db(),id=process.env.RV_RESEND_DOMAIN_PILOT_BROKERAGE_ID||'';
- if(!uuid.test(id))throw new Error('Pilot not enabled');
+ const u=await actor(req),s=db();
+ const m=await s.from('brokerage_members').select('brokerage_id').eq('user_id',u.id).eq('role','admin');
+ if(m.error||m.data?.length!==1)throw new Error('Single authorized brokerage required');
+ const id=String(m.data[0].brokerage_id);
+ if(!uuid.test(id))throw new Error('Brokerage unavailable');
  const check=async()=>{const r=await s.rpc('rv147_admin',{p_user:u.id,p_brokerage:id});if(r.error||r.data!==true)throw new Error('Brokerage access denied');};
  await check();return {u,s,id,check};
 }
@@ -23,7 +26,7 @@ export async function GET(req:Request){try{const {s,id}=await context(req);const
 export async function POST(req:Request){try{
  const {u,s,id,check}=await context(req);const raw=await req.text();if(raw.length>2048)return reply({error:'Request too large'},413);const b=JSON.parse(raw);const limit=await s.rpc('rv_mail_connection_attempt',{p_user:u.id});if(limit.error)return reply({error:'Request limit reached'},429);
  const current=await s.from('rv182f_domains').select('*').eq('brokerage_id',id).maybeSingle();if(current.error)throw new Error('Registry unavailable');const d=current.data;
- if(b.action==='begin'){const domain=String(b.domain||'').trim().toLowerCase();if(d||!domainOK(domain))return reply({error:'Enter a valid unused domain; only one domain per pilot brokerage'},400);await check();const saved=await s.from('rv182f_domains').insert({brokerage_id:id,domain,ownership_token:'rv-'+random()});if(saved.error)return reply({error:'Domain unavailable or already registered'},409);return reply({ok:true});}
+ if(b.action==='begin'){const domain=String(b.domain||'').trim().toLowerCase();if(d||!domainOK(domain))return reply({error:'Enter a valid unused domain; only one domain per brokerage'},400);await check();const saved=await s.from('rv182f_domains').insert({brokerage_id:id,domain,ownership_token:'rv-'+random()});if(saved.error)return reply({error:'Domain unavailable or already registered'},409);return reply({ok:true});}
  if(!d)return reply({error:'Add a domain first'},400);
  if(b.action==='register'){
   if(d.state!=='ownership_pending'||d.provider_id)return reply({error:'Domain already registered or requires platform review'},409);
