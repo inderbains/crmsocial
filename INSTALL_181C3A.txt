@@ -1,0 +1,39 @@
+REALVOLT 181C.3A - BRANDED MAIN LOGIN PILOT (DUMMY DATA ONLY)
+
+Prerequisites: working 181C.2 and 181C.2A; only approved real2volt test account.
+Back up GitHub main branch. The included replacements for MarketingLanding.tsx and
+realvolt-workspace.tsx are based on the last supplied full archive (3) plus pilot
+patches. If either has been edited since that archive, merge the small changes
+rather than overwrite unrelated work. The other existing pilot files use 181C.2A.
+
+1. Extract ZIP. Upload app, components, lib folders to GitHub repository root,
+   preserving relative paths. Do not upload this instruction file if not desired.
+2. Hostinger environment: add NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT=true.
+   Keep RV_CLERK_WORKSPACE_BRIDGE_ENABLED=true and previous pilot flags during
+   dummy-data testing. Do not enable direct Clerk database integration yet.
+3. Deploy latest GitHub commit (not previous deployment source). Build must pass.
+4. Fresh browser: ensure legacy Supabase login is signed out. At realvolt.ca click
+   Log in > Try new RealVolt login. Or visit /clerk-pilot/main-login/ directly.
+   Sign in as approved real2volt test user. It should automatically attempt to
+   open /workspace/. If an old session is active, sign out of the old workspace
+   and retry. No auto-switch or automatic email matching is permitted.
+5. Verify dummy CRM and draft listing; edit and save dummy data only. Never send
+   live emails, sign live documents or process payments in this test.
+6. Use the workspace Sign out button in the same tab. It signs out the local
+   Supabase session, then attempts Clerk sign-out. Confirm both are signed out.
+   If the finish page asks, click Complete sign-out. Other tabs and sessions are
+   not automatically revoked by this UX. If you used older bridge routes, sign out
+   of both systems explicitly.
+7. Negative test: unlinked Clerk user must not open the workspace through the
+   new route. Original login remains accessible independently.
+8. After test, sign out/revoke the test sessions and set
+   NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT=false and
+   RV_CLERK_WORKSPACE_BRIDGE_ENABLED=false, then deploy latest source again.
+   Disabling flags alone does not revoke previously issued Supabase sessions.
+
+LIMITATIONS: This is an opt-in development pilot, not production single-session
+SSO. It retains the existing fixed-user exchange, separate Supabase session,
+existing RLS and legacy login. No new account provisioning, administrator access,
+permanent token bridge, removal of Clerk branding, or production authentication
+cutover is included. Clerk development branding remains visible. Full production
+build and live testing are required. No SQL or dependencies changed.

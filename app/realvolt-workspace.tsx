@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LayoutDashboard,Sparkles,CalendarDays,Files,Link2,Palette,Plus,ArrowUpRight,X,Zap,LogOut,House,Menu,Building2,ShieldCheck} from 'lucide-react';
 import {getSupabase} from '../lib/supabase';
+import {PILOT_ENTERED_KEY,PILOT_LOGOUT_KEY,PILOT_DUMMY_UID} from '../lib/rv-clerk-main-login-pilot';
 import {defaultBrand,newDraft,draftFromProperty,photos,templates,designFormats,exportFilename,type Brand,type Draft,type DesignFormat} from '../lib/designs';
 import type {PropertyData} from '../lib/properties';
 import DesignCanvas from './design-canvas';
@@ -165,7 +166,14 @@ export default function Workspace(){
   if(nextSection!==sectionView)rememberNavigation(page,nextSection);
   setMobileMenuOpen(false);setProfileAgent('');setSectionView(nextSection);window.scrollTo(0,0);
  };
- async function signOut(){if(!allowNavigation())return;const {error}=await getSupabase()!.auth.signOut();if(error)notify(error.message)}
+ async function signOut(){
+  if(!allowNavigation())return;
+  let pilot=false;
+  try{pilot=user?.id===PILOT_DUMMY_UID&&sessionStorage.getItem(PILOT_ENTERED_KEY)==='1';}catch{/* UI marker only */}
+  const {error}=await getSupabase()!.auth.signOut(pilot?{scope:'local'}:undefined);
+  if(error){notify(error.message);return;}
+  if(pilot){try{sessionStorage.removeItem(PILOT_ENTERED_KEY);sessionStorage.setItem(PILOT_LOGOUT_KEY,'1');}catch{/* completion page has explicit button */}window.location.assign('/clerk-pilot/finish-sign-out/');}
+ }
  const navigate=(p:Page)=>{setNotificationDeal(undefined);setNotificationFocus(undefined);if(p==='Back Office'&&!isBrokerageAdmin){notify('Only verified brokerage administrators can open Back Office.');return;}if(!allowNavigation())return;const nextSection=p==='Transactions'?'All transactions':p==='Back Office'?'Dashboard':p==='SignVolt'?'All requests':'Overview';if(p!==page||nextSection!==sectionView)rememberNavigation(p,nextSection);setMobileMenuOpen(false);setProfileAgent('');setPage(p);setSectionView(nextSection);window.scrollTo(0,0)};
  const designAd=(type:AdType)=>{const ix:Record<AdType,number>={'Just listed':11,'Just sold':12,'Open house':1,'Price reduction':8,'Buyer leads':10,'Seller leads':9};setEditor(newDraft(ix[type]));};
  const heading=(title:string,sub:string,button=true)=><div className="headrow"><div><h1>{title}</h1><p>{sub}</p></div>{button&&<button className="btn primary" onClick={()=>setEditor(newDraft(0))}>＋ Create a post</button>}</div>;

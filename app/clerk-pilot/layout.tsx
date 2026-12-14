@@ -1,5 +1,6 @@
 import { ClerkProvider } from '@clerk/nextjs';
 import { notFound } from 'next/navigation';
+import RealVoltLogo from '../../components/rv-brand/RealVoltLogo';
 import { clerkPilotOrigin } from '../../lib/rv-clerk-pilot-181';
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +20,8 @@ export default function PilotLayout({ children }: { children: React.ReactNode })
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
       }}>
         <div style={{ width: '100%', textAlign: 'center' }}>
-          <h1 style={{ margin: '0 0 8px', fontSize: 'clamp(24px, 4vw, 30px)', color: '#193e32' }}>RealVolt · Clerk pilot</h1>
-          <p style={{ margin: 0 }}>Development authentication only. No access to existing client, brokerage or accounting records.</p>
+          <a href="/" aria-label="RealVolt home" style={{display:'inline-block',marginBottom:12,textDecoration:'none'}}><RealVoltLogo size="large"/></a>
+          <p style={{ margin: 0 }}>Development test environment. Approved dummy account only for workspace access.</p>
         </div>
         <div style={{ width: '100%', minWidth: 0, display: 'grid', justifyItems: 'center' }}>
           {children}
