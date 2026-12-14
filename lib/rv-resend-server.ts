@@ -10,8 +10,8 @@ export function resendSystemIdentity(env:NodeJS.ProcessEnv=process.env){
  if(!env.RESEND_API_KEY?.startsWith('re_'))throw new Error('Configure RESEND_API_KEY on the server');
  return {from,name};
 }
-export async function deliverResend(m:ResendMessage, apiKey:string, request:typeof fetch=fetch):Promise<ResendResult>{
- if(!apiKey.startsWith('re_')||!email(m.from)||!m.from.toLowerCase().endsWith('@realvolt.ca')||!email(m.to)||!m.name||m.name.length>100||/[\r\n<>]/.test(m.name)||!m.subject||m.subject.length>250||/[\r\n]/.test(m.subject)||!m.text||m.text.length>20000||!m.idempotencyKey||m.idempotencyKey.length>256||! /^[A-Za-z0-9._/-]+$/.test(m.idempotencyKey)|| (m.replyTo!==undefined&&!email(m.replyTo)))throw new Error('Invalid managed email request');
+export async function deliverResend(m:ResendMessage, apiKey:string, request:typeof fetch=fetch, authorizedDomain='realvolt.ca'):Promise<ResendResult>{
+ if(!apiKey.startsWith('re_')||!email(m.from)||m.from.toLowerCase().split('@')[1]!==authorizedDomain||!email(m.to)||!m.name||m.name.length>100||/[\r\n<>]/.test(m.name)||!m.subject||m.subject.length>250||/[\r\n]/.test(m.subject)||!m.text||m.text.length>20000||!m.idempotencyKey||m.idempotencyKey.length>256||! /^[A-Za-z0-9._/-]+$/.test(m.idempotencyKey)|| (m.replyTo!==undefined&&!email(m.replyTo)))throw new Error('Invalid managed email request');
  const attachments=m.attachments||[];
  if(attachments.length>24||attachments.some(a=>!a.filename||a.filename.length>200||! /^[A-Za-z0-9._-]+$/.test(a.filename)||! /^[A-Za-z0-9+/]+={0,2}$/.test(a.content)||Buffer.from(a.content,'base64').subarray(0,5).toString()!=='%PDF-')||attachments.reduce((n,a)=>n+Buffer.from(a.content,'base64').length,0)>10*1024*1024)throw new Error('Invalid PDF attachments or size exceeds 10 MB');
  const payload={from:`${m.name} <${m.from}>`,to:[m.to],subject:m.subject,text:m.text,...(m.html?{html:m.html}:{}),...(m.replyTo?{reply_to:m.replyTo}:{}),...(attachments.length?{attachments}: {})};

@@ -1,10 +1,11 @@
 import {db,emailOK,env} from './rv-mail-server';
+import {customSendingKey} from './rv-custom-domain-182k';
 import {deliverResend,type ResendAttachment} from './rv-resend-server';
 export const brokeragePilot=(id:string)=>!!process.env.RV_RESEND_BROKERAGE_PILOT_ID?.trim()&&id===process.env.RV_RESEND_BROKERAGE_PILOT_ID.trim();
 export async function brokerageSender(user:string,id:string){
  const r=await db().rpc('rv182g_brokerage_sender',{p_user:user,p_brokerage:id});
  const rows=r.data as {id:string;email:string;display_name:string}[]|null;
- if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email)||!rows[0].email.endsWith('@realvolt.ca'))throw new Error('Assign one approved managed brokerage sender');
+ if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email))throw new Error('Assign one approved managed brokerage sender');
  return rows[0];
 }
 export async function brokerageRecipient(user:string,to:string){
@@ -13,11 +14,12 @@ export async function brokerageRecipient(user:string,to:string){
 }
 export async function sendBrokerage(user:string,id:string,expected:string,to:string,subject:string,text:string,requestId:string,attachments:ResendAttachment[]=[]){
  const sender=await brokerageSender(user,id);if(sender.email!==expected)throw new Error('Brokerage sender changed; prepare the message again');
- await brokerageRecipient(user,to);const store=db(),key=env('RESEND_API_KEY');
+ await brokerageRecipient(user,to);const store=db();
+ const transport=sender.email.endsWith('@realvolt.ca')?{key:env('RESEND_API_KEY'),domain:'realvolt.ca'}:await customSendingKey(user,id,sender.email);
  const reserve=await store.rpc('rv182g_reserve_brokerage',{p_user:user,p_brokerage:id,p_sender:sender.email,p_recipient:to,p_subject:subject,p_request:requestId});
  if(reserve.error||!reserve.data)throw new Error('Sending permission changed, duplicate request or limit reached');
  const mailId=String(reserve.data);let status:'accepted'|'failed'|'unknown'='unknown';
- try{status=(await deliverResend({from:sender.email,name:sender.display_name,to,subject,text,replyTo:sender.email,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:'rv182g/brokerage/'+mailId},key)).status;}catch{status='failed';}
+ try{status=(await deliverResend({from:sender.email,name:sender.display_name,to,subject,text,replyTo:sender.email,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:'rv182g/brokerage/'+mailId},transport.key,fetch,transport.domain)).status;}catch{status='failed';}
  const saved=await store.from('rv_brokerage_mail_log').update({status}).eq('id',mailId).eq('brokerage_id',id).select('id').maybeSingle();
  if(saved.error||!saved.data||status!=='accepted')throw new Error('Delivery not confirmed; check brokerage Sent history before retrying');
  return {status,id:mailId};
