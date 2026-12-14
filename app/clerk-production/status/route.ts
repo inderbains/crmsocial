@@ -1,34 +1,48 @@
-import { clerkClient } from '@clerk/nextjs/server';
+import { createPublicKey, verify } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { clerkProductionVerificationOrigin, PRODUCTION_ISSUER } from '../../../lib/rv-clerk-production-183';
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const headers = { 'Cache-Control': 'private, no-store' };
-function reasonCode(value: unknown): string {
-  return typeof value === "string" && /^[a-z][a-z0-9_-]{0,79}$/i.test(value) ? value.toUpperCase().replace(/-/g, "_") : "UNKNOWN";
-}
 function reply(code: string, status: number) {
-  return NextResponse.json({ verified: status === 200, code }, { status, headers });
+  return NextResponse.json({ verified: status === 200, code }, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 export async function POST(request: Request) {
   const origin = clerkProductionVerificationOrigin();
   if (!origin || request.headers.get('host')?.toLowerCase() !== new URL(origin).host) return reply('DISABLED', 404);
   if (request.headers.get('origin') !== origin) return reply('ORIGIN_MISMATCH', 403);
   const bearer = request.headers.get('authorization');
-  if (!bearer || !/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)) return reply('TOKEN_MISSING', 401);
+  if (!bearer || bearer.length > 16384 || !/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)) return reply('TOKEN_MISSING_OR_INVALID', 401);
+  const [h, p, s] = bearer.slice(7).split('.');
+  let header, claims;
   try {
-    const client = await clerkClient();
-    const tokenRequest = new Request(`${origin}/clerk-production/status/`, { method: "POST", headers: { authorization: bearer, host: new URL(origin).host, origin, "x-forwarded-proto": "https", "x-forwarded-host": new URL(origin).host } });
-    const result = await client.authenticateRequest(tokenRequest, { authorizedParties: [origin], acceptsToken: 'session_token', secretKey: process.env.CLERK_SECRET_KEY, publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY });
-    if (!result.isAuthenticated) return reply(`CLERK_${reasonCode((result as { reason?: unknown }).reason)}`, 401);
-    const session = result.toAuth();
-    if (!session || !session.userId || !session.sessionId || !session.sessionClaims) return reply('SESSION_FIELDS_MISSING_OR_PENDING', 401);
-    const claims = session.sessionClaims;
-    if (claims.iss !== PRODUCTION_ISSUER) return reply('ISSUER_MISMATCH', 401);
-    if (claims.azp !== origin) return reply('PARTY_MISMATCH', 401);
-    if (claims.sub !== session.userId || claims.sid !== session.sessionId || claims.act) return reply('SESSION_MISMATCH', 401);
-    return reply('VERIFIED', 200);
-  } catch (error) {
-    const reason = error && typeof error === 'object' && 'reason' in error ? reasonCode(error.reason) : 'UNKNOWN';
-    return reply(`SERVER_VERIFICATION_FAILED_${reason}`, 503);
-  }
+    header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
+    claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+  } catch { return reply('TOKEN_PARSE_FAILED', 401); }
+  if (!header || !claims || header.alg !== 'RS256' || header.typ !== 'JWT' || typeof header.kid !== 'string') return reply('TOKEN_HEADER_INVALID', 401);
+  // Never use a URL or a verification key supplied by the token.
+  try {
+    const response = await fetch(`${PRODUCTION_ISSUER}/.well-known/jwks.json`, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500) });
+    if (!response.ok) return reply('JWKS_HTTP_FAILURE', 503);
+    const data = await response.json();
+    const keys = Array.isArray(data?.keys) ? data.keys : [];
+    const matches = keys.filter((k: any) => k?.kid === header.kid && k.kty === 'RSA' && (!k.alg || k.alg === 'RS256') && (!k.use || k.use === 'sig'));
+    if (matches.length !== 1) return reply('SIGNING_KEY_NOT_FOUND', 401);
+    const key = createPublicKey({ key: matches[0], format: 'jwk' });
+    if (!verify('RSA-SHA256', Buffer.from(`${h}.${p}`), key, Buffer.from(s, 'base64url'))) return reply('SIGNATURE_INVALID', 401);
+  } catch { return reply('JWKS_OR_CRYPTO_FAILURE', 503); }
+  if (claims.iss !== PRODUCTION_ISSUER) return reply('ISSUER_MISMATCH', 401);
+  if (claims.azp !== origin) return reply('PARTY_MISMATCH', 401);
+  const now = Math.floor(Date.now() / 1000);
+  if (![claims.exp, claims.nbf, claims.iat].every(Number.isSafeInteger) || claims.exp <= now || claims.nbf > now + 5 || claims.iat > now + 5 || claims.exp <= claims.iat) return reply('TOKEN_TIME_INVALID', 401);
+  if (typeof claims.sub !== 'string' || !/^user_[A-Za-z0-9]+$/.test(claims.sub) || typeof claims.sid !== 'string' || !/^sess_[A-Za-z0-9]+$/.test(claims.sid) || claims.act || (claims.sts && claims.sts !== 'active')) return reply('SESSION_FIELDS_INVALID', 401);
+  // Confirm the session is active in the instance identified by the configured secret.
+  try {
+    const response = await fetch(`https://api.clerk.com/v1/sessions/${encodeURIComponent(claims.sid)}`, { headers: { Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}` }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4500) });
+    if (response.status === 401 || response.status === 403) return reply('BACKEND_KEY_REJECTED', 503);
+    if (response.status === 404) return reply('BACKEND_SESSION_NOT_FOUND', 401);
+    if (!response.ok) return reply('BACKEND_SESSION_HTTP_FAILURE', 503);
+    const session = await response.json();
+    if (session.id !== claims.sid || session.user_id !== claims.sub || session.status !== 'active') return reply('BACKEND_SESSION_NOT_ACTIVE', 401);
+  } catch { return reply('BACKEND_SESSION_REQUEST_FAILED', 503); }
+  return reply('VERIFIED', 200);
 }
