@@ -15,6 +15,8 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     if (!origin || request.headers.get('host')?.toLowerCase() !== new URL(origin).host) {
       return new NextResponse('Not found', {status: 404});
     }
+    // This exact endpoint verifies its explicit bearer token independently.
+    if (path.replace(/\/$/, '') === '/clerk-production/status') return NextResponse.next();
     return clerkMiddleware({authorizedParties: [origin]})(request, event);
   }
 
