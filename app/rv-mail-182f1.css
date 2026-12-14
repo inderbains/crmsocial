@@ -1,0 +1,50 @@
+/* Scoped to RealVolt Mail; does not change the workspace or social connection UI. */
+.rvmail182f1 {--rvm-green:var(--primary,#193e32);--rvm-line:var(--border,#dce4df);--rvm-muted:var(--muted,#66776e);--rvm-text:var(--ink,#18342a);color:var(--rvm-text);container-type:inline-size;min-width:0;overflow:hidden;padding:0!important;}
+.rvmail182f1 * {box-sizing:border-box;}
+.rvmail182f1 .rvm-header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:22px 24px;border-bottom:1px solid var(--rvm-line);}
+.rvmail182f1 h2,.rvmail182f1 h3,.rvmail182f1 p {margin:0;}
+.rvmail182f1 .rvm-header p {margin-top:5px;font-size:13px;color:var(--rvm-muted);overflow-wrap:anywhere;}
+.rvmail182f1 .rvm-layout {display:grid;grid-template-columns:176px minmax(0,1fr);min-height:540px;}
+.rvmail182f1 .rvm-nav {display:flex;flex-direction:column;gap:6px;padding:16px 12px;background:var(--bg,#f6f7f2);border-right:1px solid var(--rvm-line);}
+.rvmail182f1 .rvm-nav-item {display:flex;align-items:center;gap:10px;min-height:42px;width:100%;padding:10px 12px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:14px;text-align:left;border-radius:9px;cursor:pointer;}
+.rvmail182f1 .rvm-nav-item small {margin-left:auto;font-weight:600;}
+.rvmail182f1 .rvm-nav-item:hover,.rvmail182f1 .rvm-nav-item.rvm-active {background:color-mix(in srgb,var(--rvm-green) 10%,transparent);font-weight:650;}
+.rvmail182f1 .rvm-compose-nav,.rvmail182f1 .rvm-compose-nav:hover,.rvmail182f1 .rvm-compose-nav.rvm-active {background:var(--rvm-green);color:white;font-weight:650;margin-bottom:8px;}
+.rvmail182f1 .rvm-content {min-width:0;padding:24px;}
+.rvmail182f1 .rvm-title {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+.rvmail182f1 .rvm-title h3 {font-size:19px;font-weight:700;}
+.rvmail182f1 .rvm-subtle,.rvmail182f1 .rvm-footnote {color:var(--rvm-muted);font-size:12px;overflow-wrap:anywhere;}
+.rvmail182f1 .rvm-form {display:grid;gap:14px;}
+.rvmail182f1 .rvm-form .rvm-title {margin-bottom:0;}
+.rvmail182f1 .rvm-field {display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600;}
+.rvmail182f1 .rvm-address {grid-template-columns:72px minmax(0,1fr);align-items:center;}
+.rvmail182f1 .rvm-field input,.rvmail182f1 .rvm-field textarea,.rvmail182f1 .rvm-search input {font:inherit;font-weight:400;font-size:14px;min-width:0;width:100%;color:inherit;background:var(--panel,#fff);border:1px solid var(--rvm-line);border-radius:8px;padding:11px 13px;outline-offset:2px;}
+.rvmail182f1 .rvm-field input:focus,.rvmail182f1 .rvm-field textarea:focus,.rvmail182f1 .rvm-search input:focus {outline:2px solid var(--rvm-green);}
+.rvmail182f1 .rvm-body textarea {display:block;min-height:270px;resize:vertical;line-height:1.6;}
+.rvmail182f1 .rvm-tools {border:1px solid var(--rvm-line);border-radius:9px;padding:12px 14px;font-size:14px;}
+.rvmail182f1 .rvm-tools summary {cursor:pointer;font-weight:600;}
+.rvmail182f1 .rvm-tools label {overflow-wrap:anywhere;}
+.rvmail182f1 .rvm-options {display:grid;gap:12px;border:1px solid var(--rvm-line);padding:14px;border-radius:9px;}
+.rvmail182f1 .rvm-check {display:flex;align-items:center;gap:8px;font-size:14px;}
+.rvmail182f1 .rvm-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
+.rvmail182f1 .rvm-actions .btn,.rvmail182f1 .rvm-refresh,.rvmail182f1 .rvm-reading>.btn {display:inline-flex;align-items:center;gap:7px;}
+.rvmail182f1 .rvm-actions .rvm-subtle {margin-left:auto;}
+.rvmail182f1 .rvm-search {display:flex;align-items:center;gap:10px;color:var(--rvm-muted);margin-bottom:12px;}
+.rvmail182f1 .rvm-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:220px;gap:10px;text-align:center;padding:30px 15px;color:var(--rvm-muted);font-size:14px;}
+.rvmail182f1 .rvm-empty b {color:var(--rvm-text);font-size:16px;}
+.rvmail182f1 .rvm-message-row {display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr) minmax(80px,auto);align-items:center;gap:14px;width:100%;border:0;border-bottom:1px solid var(--rvm-line);padding:14px 6px;text-align:left;font:inherit;font-size:13px;color:inherit;background:transparent;cursor:pointer;}
+.rvmail182f1 .rvm-message-row:hover,.rvmail182f1 .rvm-unread {background:color-mix(in srgb,var(--rvm-green) 6%,transparent);}
+.rvmail182f1 .rvm-row-person,.rvmail182f1 .rvm-row-main b,.rvmail182f1 .rvm-row-main>span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rvmail182f1 .rvm-row-main {min-width:0;display:grid;gap:4px;}
+.rvmail182f1 .rvm-row-main>span,.rvmail182f1 .rvm-row-date {color:var(--rvm-muted);font-size:12px;}
+.rvmail182f1 .rvm-row-date {text-align:right;}
+.rvmail182f1 .rvm-row-date small {display:block;}
+.rvmail182f1 .rvm-reading {display:grid;gap:16px;justify-items:start;min-width:0;}
+.rvmail182f1 .rvm-reading h3,.rvmail182f1 .rvm-meta {overflow-wrap:anywhere;min-width:0;max-width:100%;}
+.rvmail182f1 .rvm-meta {display:grid;gap:5px;font-size:13px;color:var(--rvm-muted);}
+.rvmail182f1 .rvm-message {width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;border-top:1px solid var(--rvm-line);padding:20px 0;min-height:180px;}
+.rvmail182f1 .rvm-scheduled {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--rvm-line);overflow-wrap:anywhere;}
+.rvmail182f1 .rvm-scheduled p {font-size:13px;color:var(--rvm-muted);margin-top:5px;}
+.rvmail182f1 .rvm-alert {margin:14px 24px;padding:12px;border:1px solid #e2b6a7;border-radius:8px;color:#9b3524;overflow-wrap:anywhere;}
+.rvmail182f1 .rvm-footnote {margin-top:24px;line-height:1.5;}
+@container (max-width:760px) {.rvmail182f1 .rvm-layout {grid-template-columns:minmax(0,1fr);min-height:0;}.rvmail182f1 .rvm-nav {flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--rvm-line);padding:10px;}.rvmail182f1 .rvm-nav-item {width:auto;}.rvmail182f1 .rvm-compose-nav {margin-bottom:0;}.rvmail182f1 .rvm-content {padding:16px;}.rvmail182f1 .rvm-message-row {grid-template-columns:minmax(0,1fr) auto;}.rvmail182f1 .rvm-row-main {grid-row:2;grid-column:1/-1;}.rvmail182f1 .rvm-row-date {grid-row:1;grid-column:2;}.rvmail182f1 .rvm-address {grid-template-columns:minmax(0,1fr);}.rvmail182f1 .rvm-header {padding:16px;}}

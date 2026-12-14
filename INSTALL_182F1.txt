@@ -1,0 +1,11 @@
+RealVolt 182F.1 — Mail interface cleanup
+Prerequisite: Update 182F is deployed.
+Upload these three files to the corresponding GitHub paths:
+  app/rv-mail.tsx
+  app/rv-mail-182f1.css (new file)
+  app/email-studio-166.tsx
+Deploy the latest GitHub main branch on Hostinger.
+No SQL, environment variables, DNS or edge-function changes.
+Test: open RealVolt Mail, Compose, enter recipient, subject, and message, save a draft, reopen it, and send a dummy message to the approved test address. Verify Sent and external inbox. Test the templates/signature section and CRM/Open House embedded composer.
+Existing backend endpoints, pilot restrictions and social-media connections unchanged. Inbound receiving, attachment retrieval, remaining module integration and legacy credential cutover are not implemented by this UI patch.
+TSX transpile syntax check passed; complete TypeScript build and visual/browser verification remain pending.
