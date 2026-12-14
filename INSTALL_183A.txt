@@ -1,0 +1,9 @@
+183A — Production identity verification (not general workspace authentication)
+Base: crmsocial-main (6).zip. No email, accounting, CRM or database policy changes.
+1. Back up the current deployment settings in a password manager. Do not share keys.
+2. Upload proxy.ts plus app/clerk-production and lib/rv-clerk-production-183.ts to the matching GitHub paths. Do not upload diagnostics into the app.
+3. Keep development keys/flags until the code builds. Then set the existing NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to the verified production instance keys, set RV_CLERK_PRODUCTION_VERIFY=true and NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT=false. Set RV_CLERK_PILOT_ENABLED=false, RV_CLERK_WORKSPACE_BRIDGE_ENABLED=false and RV_CLERK_LINK_PROBE_ENABLED=false. Redeploy.
+4. Test https://realvolt.ca/clerk-production/ with a new dummy production account (email or Google), then sign out. Expected: Production identity verified. No workspace or database access granted. Existing workspaces remain accessible with original Supabase login at https://realvolt.ca/?rv_legacy_login=1. Do not enable Clerk third-party access in Supabase.
+5. Run diagnostics/183_authorization_inventory.sql in Supabase SQL Editor (read-only) and export CSV. It inventories actual database policies, functions and defaults; no credentials or data rows. Needed for next phase, not to enable this screen.
+Rollback: restore prior development keys and all original flags (including main pilot flag); set RV_CLERK_PRODUCTION_VERIFY=false; redeploy. Existing development bridge code remains unchanged. No dummy accounts are deleted. Do not remove old Supabase credentials yet.
+No final production workspace authorization, automatic role provisioning, or account linking is included. Do not invite real users until those are implemented and tested.
