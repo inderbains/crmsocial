@@ -1,1 +1,6 @@
-183B.2: replace proxy.ts, app/clerk-production/production-session.tsx and app/clerk-production/status/route.ts. Redeploy with current production keys and all workspace flags off. Keep production Supabase integration disabled. Test /clerk-production/; report displayed error code if any. No database changes. Syntax checked only; full build and live verification required.
+183B.3 — session request context and safe diagnostics. Requires 183B.2.
+Replace the two app files at their existing paths. Keep proxy.ts from 183B.2.
+Redeploy. Visit /clerk-production/ and retry. If verification fails, capture only the displayed HTTP/code, never the token.
+Keep workspace bridge and production Supabase integration disabled. No SQL or env changes.
+This patch retains issuer, authorized party and session checks; it does not grant workspace access.
+Syntax checked only; full build and live test required.

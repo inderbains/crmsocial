@@ -23,7 +23,7 @@ export default function ProductionSession() {
       if (active) { setDetail('Verification timed out'); setState('unavailable'); }
     }, 15000);
     Promise.resolve().then(async () => {
-      const token = await getToken();
+      const token = await getToken({ skipCache: true });
       if (!token) throw new Error('TOKEN_UNAVAILABLE');
       return fetch('/clerk-production/status/', { method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error', headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
     })
