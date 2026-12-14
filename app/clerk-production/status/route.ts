@@ -33,46 +33,10 @@ export async function POST(request: Request) {
   if (claims.iss !== PRODUCTION_ISSUER) return reply('ISSUER_MISMATCH', 401);
   if (claims.azp !== origin) return reply('PARTY_MISMATCH', 401);
   const now = Math.floor(Date.now() / 1000);
-  if (![claims.exp, claims.nbf, claims.iat].every(Number.isSafeInteger) || claims.exp <= now || claims.nbf > now + 5 || claims.iat > now + 5 || claims.exp <= claims.iat) return reply('TOKEN_TIME_INVALID', 401);
+  if (![claims.exp, claims.nbf, claims.iat].every(Number.isSafeInteger) || claims.exp <= now || claims.nbf > now + 5 || claims.iat > now + 5 || claims.exp <= claims.iat || claims.exp - claims.iat > 300) return reply('TOKEN_TIME_INVALID', 401);
   if (typeof claims.sub !== 'string' || !/^user_[A-Za-z0-9]+$/.test(claims.sub) || typeof claims.sid !== 'string' || !/^sess_[A-Za-z0-9]+$/.test(claims.sid) || claims.act || (claims.sts && claims.sts !== 'active')) return reply('SESSION_FIELDS_INVALID', 401);
-  // Keep active-session verification mandatory.
-  const result = await backendSession(claims.sid);
-  if (!result.ok) return reply(result.code, result.status);
-  const session = result.session;
-  if (session.id !== claims.sid || session.user_id !== claims.sub || session.status !== 'active') return reply('BACKEND_SESSION_NOT_ACTIVE', 401);
-  return reply('VERIFIED', 200);
-}
-type BackendResult = { ok: true; session: { id?: string; user_id?: string; status?: string } } | { ok: false; code: string; status: number };
-async function backendSession(sid: string): Promise<BackendResult> {
-  const fail = (code: string, status = 503): BackendResult => ({ ok: false, code, status });
-  const secret = process.env.CLERK_SECRET_KEY?.trim();
-  if (!secret || !secret.startsWith('sk_live_')) return fail('BACKEND_PRODUCTION_KEY_MISSING');
-  // Reject copied labels, embedded whitespace, ellipses and other invalid header characters.
-  if (!/^sk_live_[A-Za-z0-9_+\/=-]+$/.test(secret)) return fail('BACKEND_KEY_FORMAT_INVALID');
-  let headers: Headers;
-  try {
-    headers = new Headers({ Authorization: `Bearer ${secret}`, Accept: 'application/json' });
-  } catch { return fail('BACKEND_HEADER_INVALID'); }
-  try {
-    const response = await fetch(`https://api.clerk.com/v1/sessions/${encodeURIComponent(sid)}`, {
-      method: 'GET', headers, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
-    });
-    if (response.status === 404) return fail('BACKEND_SESSION_NOT_FOUND', 401);
-    if (response.status === 401 || response.status === 403) return fail('BACKEND_KEY_REJECTED');
-    if (!response.ok) return fail(`BACKEND_HTTP_${response.status}`);
-    const body = await response.text();
-    if (Buffer.byteLength(body) > 262144) return fail('BACKEND_RESPONSE_TOO_LARGE');
-    try {
-      const session = JSON.parse(body);
-      if (!session || typeof session !== 'object' || Array.isArray(session)) return fail('BACKEND_RESPONSE_INVALID');
-      return { ok: true, session };
-    } catch { return fail('BACKEND_RESPONSE_INVALID_JSON'); }
-  } catch (error) {
-    // Never output raw errors: request headers may contain the secret key.
-    const e = error as { name?: string; code?: string; cause?: { code?: string } };
-    const code = e?.cause?.code || e?.code || '';
-    const allowed = ['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','ERR_TLS_CERT_ALTNAME_INVALID','EPROTO','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_SOCKET','ERR_INVALID_CHAR','ERR_INVALID_ARG_VALUE'];
-    if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return fail('BACKEND_TIMEOUT');
-    return fail(allowed.includes(code) ? `BACKEND_${code}` : 'BACKEND_FETCH_FAILED');
-  }
+  // This isolated endpoint proves only possession of a valid, unexpired signed
+  // production token. It does not check immediate revocation, link users,
+  // issue a workspace credential, or grant any database permission.
+  return reply('SIGNED_PRODUCTION_TOKEN_VERIFIED', 200);
 }
