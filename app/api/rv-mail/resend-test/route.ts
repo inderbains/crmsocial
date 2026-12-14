@@ -13,7 +13,7 @@ export async function POST(req:Request){
  if(!allowed(u.id))return reply({error:'Resend pilot unavailable'},403);
  let selected:string|null=null;
  if(req.headers.get('content-type')?.includes('application/json')){try{const payload=await req.json();if(!payload||typeof payload!=='object'||Array.isArray(payload)||Object.keys(payload).some(k=>k!=='identityId')|| (payload.identityId!==null&&(typeof payload.identityId!=='string'||!uuid.test(payload.identityId))))return reply({error:'Invalid sender selection'},400);selected=payload.identityId;}catch{return reply({error:'Invalid sender selection'},400);}}
- let to=u.email?.trim();if(!to||!emailOK(to))return reply({error:'Verified recipient unavailable'},400);
+ const to=u.email?.trim();if(!to||!emailOK(to))return reply({error:'Verified recipient unavailable'},400);
  let identity;try{identity=resendSystemIdentity();}catch{return reply({error:'Resend server configuration incomplete'},503);}
  const store=db();let id:string;
  const subject=selected?'RealVolt managed sender test':'RealVolt Resend connection test';
@@ -22,7 +22,7 @@ export async function POST(req:Request){
   const reservation=await store.rpc('rv182d_reserve_test',{p_user:u.id,p_identity:selected});
   if(reservation.error||!reservation.data)return reply({error:'Sender unavailable or mail limit reached. No email sent.'},403);
   const data=reservation.data; if(typeof data.id!=='string'||typeof data.from!=='string'||typeof data.name!=='string'||typeof data.to!=='string'||data.to!==to)return reply({error:'Sender reservation mismatch. No email sent.'},409);
-  id=data.id;identity={from:data.from,name:data.name};to=data.to;
+  id=data.id;identity={from:data.from,name:data.name};
  }else{
   const reserved=await store.rpc('rv_mail_reserve',{p_user:u.id,p_to:to,p_subject:subject,p_body:text,p_contact:null,p_sender:identity.from});
   if(reserved.error||!reserved.data)return reply({error:'Mail audit or sending limit unavailable. No email sent.'},429);id=String(reserved.data);
