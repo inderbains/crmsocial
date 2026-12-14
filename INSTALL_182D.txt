@@ -1,0 +1,6 @@
+182D — Managed sender registry and approved-account test selector
+1. Back up Supabase. Run supabase/182D_managed_sender_identities.sql once as postgres, in full, no text selection. Expected PASS and info@realvolt.ca. If SQL fails, stop; do not upload application files yet. This is a new table and two service-only RPCs, no existing policy edits.
+2. Upload only app/ contents to matching GitHub paths. Deploy latest source. No new environment variable, package or edge function required.
+3. Sign into the approved account, open RealVolt Mail, select RealVolt (info@realvolt.ca), send one test and check inbox. The system sender remains selectable. No arbitrary From/To or content accepted.
+4. Registry supports brokerage identities, restricted to current verified brokerage admins using rv147_admin. No brokerage identity is seeded or self-service assignment exposed yet; owner provisioning and management UI follow after testing. No inbox or reply address is provisioned. Keep native Clerk access disabled and legacy email routes unchanged.
+5. Rollback application by reverting the two app files to 182C. Registry can be left unused. Unset RV_RESEND_PILOT_USER_ID and redeploy to disable the test. Do not drop registry or outbox data after use without review.
