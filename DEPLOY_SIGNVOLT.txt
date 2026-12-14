@@ -1,0 +1,4 @@
+Open PowerShell in this extracted folder (the one containing supabase).
+Run:
+npx.cmd supabase functions deploy signvolt --project-ref ilrylxpsbjxeluiuleyk --use-api --no-verify-jwt --import-map supabase/functions/signvolt/deno.json
+This deploys only SignVolt. Do not use --prune. No SQL or GitHub changes needed for this deployment bundle.
