@@ -1,0 +1,2 @@
+182K.1 — Email Centre settings
+Requires deployed 182I, 182J, 182J.1 and 182K (including 182K SQL). Upload both app files preserving paths, deploy latest GitHub source. No SQL or environment changes in this patch. Settings tab appears in the main mailbox, not contact composer. Personal identity shown read-only; custom brokerage settings reuse the existing server authorization and existing BrokerageMail component. Personal custom domains and general activation remain pending. No change to legacy cutover or social media. Syntax check only; full build and live testing pending.

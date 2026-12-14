@@ -1,8 +1,9 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import EmailStudio166 from './email-studio-166';
+import MailSettings182K1 from './mail-settings-182k1';
 import {getSupabase} from '../lib/supabase';
-import {Inbox,Send,FileText,Clock,Trash2,Plus,RefreshCw,Search,ArrowLeft,Mail,Reply,Forward} from 'lucide-react';
+import {Inbox,Send,FileText,Clock,Trash2,Plus,RefreshCw,Search,ArrowLeft,Mail,Reply,Forward,Settings} from 'lucide-react';
 import './rv-mail-182f1.css';
 export async function socialLogin(provider:'google'|'azure'){const db=getSupabase();if(!db)throw new Error('Supabase configuration missing');const r=await db.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+'/workspace?mail=onboarding',...(provider==='azure'?{scopes:'email'}:{})}});if(r.error)throw r.error;}
 type Message={id:string;recipient:string;subject:string;body:string;sender?:string;status?:string;created_at?:string;received_at?:string;updated_at?:string;read_at?:string|null;trashed?:boolean;attachment_count?:number;contact_id?:string|null};
@@ -19,17 +20,17 @@ export default function RealVoltMail({contact,notify,requireConsent=false}:{requ
  async function send(e:FormEvent){e.preventDefault();if(!data||!confirm((due?'Schedule':'Send')+' from '+data.sender.email+'?'))return;await run(async()=>{const r=await api(transport,{action:due?'schedule':'send',dueAt:due?new Date(due).toISOString():undefined,to:contact?.email||to,contactId:contact?.id,requireConsent,subject,body,branded,marketing,senderName,mailingAddress});if(!['accepted','queued'].includes(r.status))throw new Error('Delivery not confirmed. Check Sent before retrying.');if(draft){try{await api(mailbox,{action:'deleteDraft',id:draft});}catch{notify('Message submitted; saved draft could not be removed.');}}notify(r.status==='queued'?'Email scheduled':'Accepted by Resend. Delivery not yet confirmed.');setDraft(null);setSubject('');setBody('');setDue('');setFolder(r.status==='queued'?'Scheduled':'Sent');});}
  const rows=(folder==='Inbox'?data?.inbox.filter(m=>!m.trashed):folder==='Trash'?data?.inbox.filter(m=>m.trashed):folder==='Drafts'?data?.drafts:folder==='Sent'?data?.sent:[])||[];
  const visible=rows.filter(m=>(!contact||m.contact_id===contact.id)&&[m.subject,m.sender,m.recipient,m.body].join(' ').toLowerCase().includes(search.toLowerCase()));
- const folders=contact?['Compose','Sent','Scheduled']:['Compose','Inbox','Sent','Drafts','Scheduled','Trash'];
- const icons={Compose:Plus,Inbox,Sent:Send,Drafts:FileText,Scheduled:Clock,Trash:Trash2};
+ const folders=contact?['Compose','Sent','Scheduled']:['Compose','Inbox','Sent','Drafts','Scheduled','Trash','Settings'];
+ const icons={Compose:Plus,Inbox,Sent:Send,Drafts:FileText,Scheduled:Clock,Trash:Trash2,Settings};
  const folderCount=(f:string)=>f==='Inbox'?data?.inbox.filter(m=>!m.trashed&&!m.read_at).length:undefined;
  const dateLabel=(m:Message)=>{const d=new Date(m.received_at||m.created_at||m.updated_at||'');return Number.isNaN(d.getTime())?'':d.toLocaleString();};
  return <section className={'rvmail182f1 panel'+(contact?' rvmail-embedded':'')} aria-label={contact?'Email '+contact.full_name:'RealVolt Mail'}>
   <header className="rvm-header"><div><h2>{contact?'Email '+contact.full_name:'RealVolt Mail'}</h2>{data?.testOnly&&<p>Mailbox created. During testing, send only to your verified login email. Scheduling and client delivery remain restricted.</p>}{data&&<p>{data.sender.display_name} <span>&lt;{data.sender.email}&gt;</span></p>}</div><button type="button" className="btn rvm-refresh" disabled={busy} onClick={()=>void load()}><RefreshCw size={16}/> Refresh</button></header>
   {error&&<div className="rvm-alert" role="alert">{error}</div>}
   {!data?<div className="rvm-empty"><Mail size={32}/><p>{error?'Managed mailbox could not be loaded. Refresh to try again.':'Loading your managed mailbox…'}</p></div>:<div className="rvm-layout">
-   <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=folderCount(f);return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(folder===f?' rvm-active':'')} aria-current={folder===f?'page':undefined} onClick={()=>{if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}}}><Icon size={17}/><span>{f==='Compose'?'Compose':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
+   <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=folderCount(f);return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(folder===f?' rvm-active':'')} aria-current={folder===f?'page':undefined} onClick={()=>{if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}}}><Icon size={17}/><span>{f==='Settings'?'Email Settings':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
    <div className="rvm-content">
-    {folder==='Compose'?<form className="rvm-form" onSubmit={send}>
+    {folder==='Settings'&&!contact?<MailSettings182K1 sender={data.sender} notify={notify}/>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
      <div className="rvm-title"><h3>{draft?'Edit draft':'New message'}</h3><span className="rvm-subtle">{data.sender.email}</span></div>
      <label className="rvm-field rvm-address"><span>To</span><input type="email" required value={contact?.email||to} readOnly={!!contact} placeholder="Recipient email address" onChange={e=>setTo(e.target.value)}/></label>
      <label className="rvm-field rvm-address"><span>Subject</span><input required maxLength={180} value={subject} placeholder="Enter a subject" onChange={e=>setSubject(e.target.value)}/></label>
