@@ -4,6 +4,7 @@ import { clerkMiddleware } from '@clerk/nextjs/server';
 import { rewriteAgentWebsite } from './lib/rv-agent-site/routing';
 import { clerkProductionVerificationOrigin } from './lib/rv-clerk-production-183';
 import { clerkPilotOrigin } from './lib/rv-clerk-pilot-181';
+import { isLegacyLoginEntry, mainLoginPilotAvailable } from './lib/rv-clerk-routing-183b';
 
 export function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
@@ -15,6 +16,17 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
       return new NextResponse('Not found', {status: 404});
     }
     return clerkMiddleware({authorizedParties: [origin]})(request, event);
+  }
+
+  // Recover stale login links without opening disabled pilot/bridge endpoints.
+  // Use the canonical host, never an untrusted request URL or redirect parameter.
+  if (request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      isLegacyLoginEntry(path) && !mainLoginPilotAvailable()) {
+    const target = new URL(path.replace(/\/$/, '') === '/register' ? '/' : '/?rv_legacy_login=1', 'https://realvolt.ca');
+    const response = NextResponse.redirect(target, 307);
+    response.headers.set('Cache-Control', 'no-store');
+    return response;
   }
 
   const authRoutes = [

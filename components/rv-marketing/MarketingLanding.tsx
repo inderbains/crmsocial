@@ -58,13 +58,13 @@ export default function MarketingLanding() {
     return () => window.removeEventListener('keydown', onEscape);
   }, [mode, busy]);
 
-  // Explicit fallback for accounts not yet migrated. Normal Login goes directly to Clerk.
+  // Explicit fallback for accounts not yet migrated. Only the development pilot uses Clerk here.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('rv_legacy_login') === '1') setMode('login');
   }, []);
 
   function openAuth(next: AuthMode, selected: Plan = 'agent') {
-    if (next === 'login' && MAIN_LOGIN_PILOT && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
+    if (next === 'login' && MAIN_LOGIN_PILOT && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
       window.location.assign('/clerk-pilot/main-login/');
       return;
     }
