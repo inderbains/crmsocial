@@ -11,7 +11,7 @@ async function context(req:Request){
 }
 export async function GET(req:Request){try{const {s,id}=await context(req);const [c,h]=await Promise.all([s.from('rv_brokerage_mailboxes').select('email,provider,updated_at').eq('brokerage_id',id).maybeSingle(),s.from('rv_brokerage_mail_log').select('id,sender,recipient,subject,status,created_at').eq('brokerage_id',id).order('created_at',{ascending:false}).limit(30)]);if(c.error||h.error)return reply({error:'Shared mailbox storage unavailable'},503);return reply({connection:c.data,history:h.data});}catch{return reply({error:'Brokerage access unavailable'},403);}}
 export async function POST(req:Request){try{
- const {u,s,id,check}=await context(req);const raw=await req.text();if(raw.length>20000)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
+ const {u,s,id,check}=await context(req);const raw=await req.text();if(raw.length>20000)return reply({error:'Request too large'},413);const b=JSON.parse(raw);if(['oauth','connect','disconnect'].includes(b.action))return reply({error:'Legacy mailbox connection setup is retired. Use RealVolt Mail.'},410);
  const limit=await s.rpc('rv_mail_connection_attempt',{p_user:u.id});if(limit.error)return reply({error:'Request limit reached or unavailable'},429);
  if(b.action==='oauth'){
   const email=String(b.email||'').trim().toLowerCase();if(!emailOK(email)||b.authorized!==true||!['google','microsoft'].includes(b.provider))throw new Error('Invalid mailbox authorization');

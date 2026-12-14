@@ -1,0 +1,14 @@
+RealVolt 182F: source-level mail routing inventory (from uploaded project)
+- app/rv-mail.tsx / app/api/rv-mail/route.ts / lib/rv-mail-server.ts: managed personal pilot, CRM/Open House manual composer, new scheduled mail. Previous provider paths retained outside pilot; callback/setup retired.
+- app/api/rv-mail/worker/route.ts: uses shared sendMail; existing scheduled sends bound to old identity require review.
+- supabase/146_open_house_thank_you.sql: still queries rv_mail_connections; must replace trigger sender lookup prior to credential removal.
+- app/api/rv-mail/internal/route.ts + supabase/functions/signvolt/index.ts: included 182E pilot; old signing requests still use legacy bridge. Test invitations, verification code, completion and attachments.
+- app/api/rv-mail/brokerage/route.ts: old shared send still uses provider; connection creation blocked; UI shows history and domain enrollment only.
+- app/api/rv-mail/brokerage/closing/route.ts and supabase/functions/closing-packet/index.ts: lawyer/CIR/completion transport depends on brokerage mailbox and approved closing payload. Must migrate sender lookup and reservation together; retain admin assignment, reviewed packet, attachment verification and idempotency.
+- supabase/functions/agent-office/index.ts: agent invitations uses INVITATION_EMAIL_PROVIDER, Gmail fallback / Resend. Must use system mail with audited metadata and no sensitive invite token in Sent body.
+- supabase/functions/platform-admin-email/index.ts: verification code uses PLATFORM_EMAIL_PROVIDER, Gmail fallback / Resend. Keep OTP confidential.
+- app/api/rv-lead-alerts/worker/route.ts: Meta lead alert SMTP; replace with system Resend transport and audit.
+- app/email-center.tsx: campaign drafts and saved searches remain; old preferred sender UI removed. Mass sends not enabled. Maintain consent, unsubscribe and limits.
+- Supabase Auth fallback password/reset/verification email: separate auth provider mail, do not delete until Clerk migration complete. Do not remove Google sign-in just because Gmail mail integration is retired.
+- lib/rv-mail-smtp.ts and nodemailer: remove only after all remaining imports/edge functions switched. RV_MAIL_ENCRYPTION_KEY is also used for marketing unsubscribe tokens; do not delete it with old credentials.
+- Cleanup after successful all-module tests: disable workers during cutover, reconcile pending sends, revoke OAuth grants at providers, delete old SMTP/OAuth stored secrets and obsolete env keys, preserve audit tables and consent history. No automatic destructive cleanup in 182F.

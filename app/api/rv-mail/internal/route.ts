@@ -1,5 +1,6 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {db,env,emailOK,sendMail} from '@/lib/rv-mail-server';
+import {managedSignVolt} from '@/lib/rv-signvolt-resend-182e';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
@@ -7,6 +8,7 @@ export async function POST(req:Request){
  try{
  const secret=env('RV_MAIL_BRIDGE_SECRET');if(secret.length<32||!timingSafeEqual(Buffer.from(digest(req.headers.get('x-rv-mail-secret')||'')),Buffer.from(digest(secret))))return Response.json({error:'Unauthorized'},{status:401});
  const raw=await req.text();if(raw.length>15_000_000)return Response.json({error:'Message exceeds size limit'},{status:413});const b=JSON.parse(raw);const owner=String(b.owner||'');if(!/^[0-9a-f-]{36}$/i.test(owner))throw new Error('Invalid mailbox owner');
+ if(b.action==='managed-signvolt-lookup'||b.action==='managed-signvolt-send')return await managedSignVolt(b,owner);
  const store=db();const c=await store.from('rv_mail_connections').select('email,provider').eq('user_id',owner).single();if(c.error||!c.data)throw new Error('Connect the sending mailbox in RealVolt Mail');
  if(!b.expectedSender||String(b.expectedSender).toLowerCase()!==c.data.email.toLowerCase())throw new Error('Connected mailbox does not match the required sender');
  if(b.action==='lookup')return Response.json({email:c.data.email,provider:c.data.provider});

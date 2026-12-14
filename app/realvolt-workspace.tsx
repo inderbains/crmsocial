@@ -216,7 +216,7 @@ export default function Workspace(){
  {page==='Back Office'&&isBrokerageAdmin&&sectionView==='Office Marketing Dashboard'&&<OfficeMarketingDashboard userId={user.id}/>}
  {page==='Back Office'&&isBrokerageAdmin&&sectionView==='Office DDF & Listings'&&<DdfHub surface="office" userId={user.id} brand={brand} notify={notify} onPropertyPages={()=>navigate('Property Pages')}/>}
  {page==='Back Office'&&isBrokerageAdmin&&sectionView==='Brokerage Mailbox'&&<BrokerageMail notify={notify}/>}
- {page==='Email Centre'&&<><div className="headrow"><div><h1>Email Centre</h1><p>Connect your professional mailbox, send emails and review activity.</p></div></div><RealVoltMail key={user.id} notify={notify}/></>}
+ {page==='Email Centre'&&<><div className="headrow"><div><h1>RealVolt Mail</h1><p>Inbox, Sent, Drafts and email correspondence.</p></div></div><RealVoltMail key={user.id} notify={notify}/></>}
  {page==='My profile & billing'&&(sectionView==='Appearance & Theme'?<PersonalAppearance key={user.id} userId={user.id} notify={notify}/>:<AgentAccount userId={user.id} notify={notify}/>)}
  {page==='Automations'&&<MarketingAutomation userId={user.id} notify={notify}/>}
  {page==='Email & Alerts'&&<EmailCenter userId={user.id} notify={notify} onOpenMail={()=>navigate('Email Centre')}/>}

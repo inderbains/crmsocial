@@ -1,0 +1,11 @@
+import {db} from './rv-mail-server';
+export type ManagedIdentity={id:string;email:string;display_name:string;kind:string};
+export const pilotMail=(owner:string)=>!!process.env.RV_RESEND_PILOT_USER_ID?.trim()&&owner===process.env.RV_RESEND_PILOT_USER_ID.trim();
+export async function personalSender(owner:string):Promise<ManagedIdentity>{
+ if(!pilotMail(owner))throw new Error('Managed mailbox is not enabled for this account');
+ const r=await db().rpc('rv182d_sender_options',{p_user:owner});
+ const rows=(r.data||[]) as ManagedIdentity[];
+ const eligible=rows.filter(x=>x.kind==='personal'&&x.email==='info@realvolt.ca');
+ if(r.error||eligible.length!==1)throw new Error('Managed sender unavailable');
+ return eligible[0];
+}
