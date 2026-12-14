@@ -1,0 +1,10 @@
+REALVOLT 182C — RESEND TRANSPORT AND RESTRICTED LIVE TEST
+Base: crmsocial-main (4).zip. Only four application files are changed/added.
+1. Upload app and lib contents into matching paths on GitHub main. Do not replace the whole project.
+2. Hostinger server environment: RESEND_API_KEY (secret), RV_RESEND_FROM_EMAIL=notifications@realvolt.ca, RV_RESEND_FROM_NAME=RealVolt.
+3. Add RV_RESEND_PILOT_USER_ID=efedc0c6-e6f3-4ff2-aadc-eb16b194edd4 (existing approved dummy account). Empty/unset disables test.
+4. Deploy latest GitHub source (not previous deployment). Sign in using existing approved dummy account and open RealVolt Mail / Email & Alerts. Click Send Resend test email. It only sends to the authenticated user's verified email, using existing outbox rate limit and history. Confirm once. Check the Resend dashboard and recipient inbox/spam. If uncertain do not retry until checking Resend.
+5. If test panel is missing, check all server variables and that the approved account is signed in. No API key should be shown in screenshots or saved in GitHub.
+No SQL, npm install, Supabase Edge Function deployment, or legacy credential deletion in this patch. Existing email flows stay unchanged, including SignVolt and closing packets. Individual sender provisioning, reply routing/inbox, module migration, delivery webhooks and removal of old integrations are subsequent work. API acceptance is not inbox delivery.
+Checks: four TS/TSX syntax checks; 11 transport mock checks. No full project build, live API request or live database test was performed.
+Rollback: unset RV_RESEND_PILOT_USER_ID and redeploy. To remove the patch, revert the GitHub commit(s) for the four application files.
