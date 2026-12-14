@@ -1,0 +1,6 @@
+181C.3E — Auth loading fix
+Extract and upload the three source files to their exact existing paths on main.
+Deploy latest GitHub source. No SQL, environment, or dependency changes.
+Verify /login and /register in a signed-out browser, then sign in with the approved dummy account and test logout.
+UI only: existing development warnings, account restrictions, redirects and bridge are retained.
+Full typecheck and browser testing required after installation.

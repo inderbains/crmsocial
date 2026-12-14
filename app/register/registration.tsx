@@ -9,6 +9,7 @@ export default async function Registration() {
   if (!MAIN_LOGIN_PILOT || clerkPilotOrigin() !== 'https://realvolt.ca' || process.env.RV_CLERK_WORKSPACE_BRIDGE_ENABLED !== 'true' || process.env.RV_CLERK_LINK_PROBE_ENABLED !== 'true') notFound();
   if ((await auth()).userId) redirect('/login/');
   return <SignUp
+    fallback={<div data-rv-auth-mounting="true" role="status" aria-label="Loading registration" style={{height:1,width:1}}/>}
     routing="path"
     path="/register"
     signInUrl="/login/"
