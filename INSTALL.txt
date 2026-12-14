@@ -1,8 +1,2 @@
-181B.8 — temporary dual-session read diagnostic, dummy database only
-Upload app folder to repository root, retaining paths. No SQL, npm or new env vars.
-Requires existing 181B.6 RPC, pilot flags and development keys. Keep direct Clerk third-party database access disabled.
-Deploy; sign into original RealVolt as real2volt@gmail.com and Clerk pilot as the same approved account, in the same browser (not incognito unless both sessions are there).
-Open https://realvolt.ca/clerk-pilot/workspace-check/ and click Run workspace test.
-Expected: five PASS results. Sign out of Clerk and repeat with an unlinked test user: BLOCKED.
-The diagnostic uses the service role only for the existing mapping RPC. Reads use the original authenticated Supabase JWT and existing RLS. The legacy token goes to a same-origin server POST and is not stored or returned by this code. Do not enable request-body logging. No new sessions are created. No general workspace access or writes are enabled. Other-user counts should be zero; the prior audit found other users' dummy records. No proof of Clerk-only login or general permissions yet.
-Rollback: remove app/clerk-pilot/workspace-check/ and redeploy. Disable RV_CLERK_LINK_PROBE_ENABLED to hide both diagnostics when done.
+183B.1 — isolated production session display and diagnostic
+Replace app/clerk-production/page.tsx. Add app/clerk-production/production-session.tsx and app/clerk-production/status/route.ts. Preserve 183B proxy and layout. Keep production keys and all workspace flags false. Keep production third-party Supabase integration removed until authorization audit is resolved. Rebuild Hostinger. Open /clerk-production/; signed-in browser should show server verification result. A 401/503 is diagnostic, not authorization. No database access is granted. Test original login separately. Rollback: restore original page and delete two new files. Syntax transpilation checked, no full dependency build or live test performed.
