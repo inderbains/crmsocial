@@ -14,7 +14,7 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
   const reserve=await store.rpc('rv182g_reserve_brokerage',{p_user:owner,p_brokerage:a.data.brokerage_id,p_sender:system.from,p_recipient:to,p_subject:subject,p_request:request,p_profile:profile});
   if(reserve.error||!reserve.data)throw new Error('Invitation authorization or audit unavailable');const id=String(reserve.data);
   const result=await deliverResend({...system,to,subject,text,html,idempotencyKey:'rv182g/invite/'+id},env('RESEND_API_KEY'));
-  const saved=await store.from('rv_brokerage_mail_log').update({status:result.status}).eq('id',id).eq('brokerage_id',a.data.brokerage_id).select('id').maybeSingle();
+  const saved=await store.from('rv_brokerage_mail_log').update({status:result.status,provider_id:result.providerId??null}).eq('id',id).eq('brokerage_id',a.data.brokerage_id).select('id').maybeSingle();
   if(saved.error||!saved.data||result.status!=='accepted')throw new Error('Invitation delivery unconfirmed; check brokerage Sent before retrying');return Response.json({status:'accepted',id});
  }
  // This action is only reachable by the secret-authenticated Edge bridge after the platform OTP RPC authorizes the session.

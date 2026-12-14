@@ -1,3 +1,4 @@
+import {archiveSentFiles} from './rv-mail-archive-182n';
 import {managedOutboundLive} from './rv-outbound-182l';
 import {db,emailOK,env} from './rv-mail-server';
 import {customSendingKey} from './rv-custom-domain-182k';
@@ -20,9 +21,9 @@ export async function sendBrokerage(user:string,id:string,expected:string,to:str
  const transport=sender.email.endsWith('@realvolt.ca')?{key:env('RESEND_API_KEY'),domain:'realvolt.ca'}:await customSendingKey(user,id,sender.email);
  const reserve=await store.rpc('rv182g_reserve_brokerage',{p_user:user,p_brokerage:id,p_sender:sender.email,p_recipient:to,p_subject:subject,p_request:requestId});
  if(reserve.error||!reserve.data)throw new Error('Sending permission changed, duplicate request or limit reached');
- const mailId=String(reserve.data);let status:'accepted'|'failed'|'unknown'='unknown';
- try{status=(await deliverResend({from:sender.email,name:sender.display_name,to,subject,text,replyTo:sender.email,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:'rv182g/brokerage/'+mailId},transport.key,fetch,transport.domain)).status;}catch{status='failed';}
- const saved=await store.from('rv_brokerage_mail_log').update({status}).eq('id',mailId).eq('brokerage_id',id).select('id').maybeSingle();
+ const mailId=String(reserve.data);await archiveSentFiles('brokerage',mailId,attachments);let providerId:string|undefined;let status:'accepted'|'failed'|'unknown'='unknown';
+ try{const result=await deliverResend({from:sender.email,name:sender.display_name,to,subject,text,replyTo:sender.email,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:'rv182g/brokerage/'+mailId},transport.key,fetch,transport.domain);status=result.status;providerId=result.providerId;}catch{status='failed';}
+ const saved=await store.from('rv_brokerage_mail_log').update({status,provider_id:providerId??null,body:text}).eq('id',mailId).eq('brokerage_id',id).select('id').maybeSingle();
  if(saved.error||!saved.data||status!=='accepted')throw new Error('Delivery not confirmed; check brokerage Sent history before retrying');
  return {status,id:mailId};
 }

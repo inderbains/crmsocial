@@ -37,7 +37,7 @@ export async function POST(req:Request){
      if(reserved.error||!reserved.data)throw new Error('Alert audit unavailable');
      const mailId=String(reserved.data);
      const result=await deliverResend({...sender,to:u.email,subject,text,idempotencyKey:'rv182g/lead/'+mailId},env('RESEND_API_KEY'));
-     const logged=await store.from('rv_mail_outbox').update({status:result.status}).eq('id',mailId).eq('user_id',job.owner_user_id).select('id').maybeSingle();
+     const logged=await store.from('rv_mail_outbox').update({status:result.status,provider_id:result.providerId??null}).eq('id',mailId).eq('user_id',job.owner_user_id).select('id').maybeSingle();
      if(logged.error||!logged.data)throw new Error('Alert delivery unconfirmed');status=result.status;
     }
    }

@@ -9,7 +9,7 @@ export async function GET(req:Request){try{
  const u=await actor(req),s=db();const sender=await personalSender(u.id);
  const [inbox,sent,drafts,scheduled]=await Promise.all([
  s.from('rv182f_inbox').select('id,recipient,sender,subject,body,attachment_count,received_at,read_at,trashed').eq('user_id',u.id).eq('identity_id',sender.id).order('received_at',{ascending:false}).limit(100),
- s.from('rv_mail_outbox').select('id,recipient,sender,subject,body,created_at,status,contact_id').eq('user_id',u.id).order('created_at',{ascending:false}).limit(100),
+ s.from('rv_mail_outbox').select('id,recipient,sender,subject,body,created_at,status,contact_id,provider_id').eq('user_id',u.id).order('created_at',{ascending:false}).limit(100),
  s.from('rv182f_drafts').select('id,recipient,subject,body,updated_at').eq('user_id',u.id).order('updated_at',{ascending:false}).limit(100),
  s.from('rv_mail_schedule').select('id,recipient,subject,status,due_at,contact_id').eq('user_id',u.id).order('due_at',{ascending:false}).limit(100)]);
  if(inbox.error||sent.error||drafts.error||scheduled.error)return reply({error:'Mailbox storage unavailable. Install 182F SQL.'},503);

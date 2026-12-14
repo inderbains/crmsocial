@@ -1,8 +1,9 @@
 'use client';
+import CustomReceiving,{type ReceivingSettings} from './custom-receiving-182n';
 import {useEffect,useState} from 'react';
 import {getSupabase} from '../lib/supabase';
 type DNS={type:string;name:string;value:string;status?:string;ttl?:string;priority?:number};
-type Settings={identity:{email:string;display_name:string};independent:boolean;canChoose:boolean;domain:{domain:string;token:string;state:string;email:string|null;senderState:string;enabled:boolean;records:DNS[];providerStatus:string}|null};
+type Settings={identity:{email:string;display_name:string};independent:boolean;canChoose:boolean;domain:{domain:string;token:string;state:string;email:string|null;senderState:string;enabled:boolean;records:DNS[];providerStatus:string;receiving?:ReceivingSettings|null}|null};
 async function api(body?:object):Promise<Settings>{const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');const r=await fetch('/api/rv-mail/personal-settings/',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},cache:'no-store',...(body?{body:JSON.stringify(body)}:{})});const x=await r.json();if(!r.ok)throw new Error(x.error||'Email settings unavailable');return x;}
 export default function PersonalEmailSettings({sender,notify,onChange}:{sender:{email:string;display_name:string};notify:(s:string)=>void;onChange:()=>void}){
  const [data,setData]=useState<Settings|null>(null),[mode,setMode]=useState<'realvolt'|'custom'>('realvolt'),[name,setName]=useState(sender.display_name),[local,setLocal]=useState(sender.email.split('@')[0]),[domain,setDomain]=useState(''),[customLocal,setCustomLocal]=useState('info'),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -32,6 +33,7 @@ export default function PersonalEmailSettings({sender,notify,onChange}:{sender:{
  <button type="button" className="btn" disabled={busy} onClick={()=>void load().catch(e=>setError((e as Error).message))}>Refresh verification</button>
  {d.state==='verified'&&d.senderState==='none'&&<form className="rvm-form" onSubmit={e=>{e.preventDefault();void run({action:'activate',local:customLocal},'Custom test sender enabled');}}><label className="rvm-field"><span>Custom email address</span><input required value={customLocal} maxLength={64} onChange={e=>setCustomLocal(e.target.value)}/></label><p>{customLocal}@{d.domain}</p><button className="btn primary" disabled={busy}>Enable custom test sender</button></form>}
  {d.senderState==='ready'&&<><p><b>{d.email}</b> · {d.enabled?'Enabled for test delivery':'Disabled'}</p><button type="button" className="btn" disabled={busy} onClick={()=>void run(d.enabled?{action:'disable'}:{action:'activate',local:d.email?.split('@')[0]},d.enabled?'Custom test sender disabled':'Custom test sender enabled')}>{d.enabled?'Use RealVolt only':'Enable custom test sender'}</button>{d.enabled&&<button type="button" className="btn primary" disabled={busy} onClick={()=>void run({action:'test'},'Test accepted by email provider; check your verified login inbox')}>Send test email to myself</button>}</>}
+ {d.senderState==='ready'&&<CustomReceiving data={d.receiving} busy={busy} onAction={action=>void run({action,confirm:true},'Receiving settings updated')}/>}
  {['creating','review_required'].includes(d.senderState)&&<p>Sender setup requires platform review.</p>}
  </>}
  </div>}

@@ -1,3 +1,4 @@
+import {receivingRecords,prepareReceiving,approveReceiving} from '@/lib/rv-receiving-settings-182n';
 import {actor,db,random,seal,unseal,emailOK} from '@/lib/rv-mail-server';
 import {personalSender} from '@/lib/rv-managed-mail-182f';
 import {customAddress,domainProvider,verifiedDomain} from '@/lib/rv-custom-domain-182k';
@@ -16,7 +17,7 @@ async function context(req:Request){
  return {u,s,identity,check,independent:await check()};
 }
 async function owns(d:Domain){try{const resolver=new Resolver({timeout:3000,tries:2});return (await resolver.resolveTxt('_realvolt-verify.'+d.domain+'.')).some(r=>r.join('')===d.ownership_token);}catch{return false;}}
-async function remote(d:Domain){if(!d.provider_id||!uuid.test(d.provider_id))throw new Error('Provider reference unavailable');const p=await domainProvider('/domains/'+d.provider_id);if(p.id!==d.provider_id||p.name!==d.domain||p.capabilities?.sending!=='enabled'||p.capabilities?.receiving!=='disabled')throw new Error('Provider domain mismatch');return p;}
+async function remote(d:Domain){if(!d.provider_id||!uuid.test(d.provider_id))throw new Error('Provider reference unavailable');const p=await domainProvider('/domains/'+d.provider_id);if(p.id!==d.provider_id||p.name!==d.domain||p.capabilities?.sending!=='enabled'||!['enabled','disabled'].includes(p.capabilities?.receiving))throw new Error('Provider domain mismatch');return p;}
 async function verify(d:Domain){if(!d.provider_id)throw new Error('Connect your domain first');await verifiedDomain({...d,provider_id:d.provider_id,brokerage_id:d.user_id});}
 const aad=(d:Domain,email:string)=>'rv182k2:'+d.user_id+':'+d.provider_id+':'+email;
 export async function GET(req:Request){try{
@@ -24,7 +25,7 @@ export async function GET(req:Request){try{
  const q=await s.from(table).select('user_id,domain,ownership_token,provider_id,state,email,sender_state,enabled').eq('user_id',u.id).maybeSingle();if(q.error)throw new Error('Settings storage unavailable');
  const d=q.data as Domain|null;let records:object[]=[];let providerStatus='';
  if(independent&&d?.provider_id){try{const p=await remote(d);providerStatus=String(p.status);records=(Array.isArray(p.records)?p.records:[]).filter((r:any)=>['TXT','CNAME','MX'].includes(r.type)&&typeof r.name==='string'&&typeof r.value==='string'&&r.name!=='@'&&r.name!==d.domain&&r.name!==d.domain+'.'&&r.record!=='Receiving').map((r:any)=>({type:r.type,name:r.name,value:r.value,status:r.status,ttl:r.ttl,priority:r.priority}));}catch{providerStatus='Verification unavailable';}}
- return reply({identity,independent,canChoose:identity.email==='agent-'+u.id.replace(/-/g,'')+'@realvolt.ca',domain:independent&&d?{domain:d.domain,token:d.ownership_token,state:d.state,email:d.email,senderState:d.sender_state,enabled:d.enabled,records,providerStatus}:null});
+ return reply({identity,independent,canChoose:identity.email==='agent-'+u.id.replace(/-/g,'')+'@realvolt.ca',domain:independent&&d?{domain:d.domain,token:d.ownership_token,state:d.state,email:d.email,senderState:d.sender_state,enabled:d.enabled,records,providerStatus,receiving:d.provider_id?await receivingRecords({...d,brokerage_id:d.user_id,provider_id:d.provider_id}):null}:null});
  }catch{return reply({error:'Personal email settings unavailable'},403);}}
 export async function POST(req:Request){try{
  const {u,s,identity,check}=await context(req);const raw=await req.text();if(raw.length>2048)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
@@ -39,6 +40,11 @@ export async function POST(req:Request){try{
   const r=await s.from(table).insert({user_id:u.id,domain,ownership_token:'rv-'+random()});if(r.error)throw new Error('Domain unavailable or already assigned');return reply({ok:true});
  }
  if(!d)throw new Error('Connect your domain first');
+ if(b.action==='prepareReceiving'||b.action==='approveReceiving'){
+  if(b.confirm!==true||d.state!=='verified'||!d.provider_id||d.sender_state!=='ready'||!await check())throw new Error('Create and verify your custom mailbox first');
+  const domain={...d,brokerage_id:d.user_id,provider_id:d.provider_id};
+  if(b.action==='prepareReceiving')await prepareReceiving(domain);else await approveReceiving(u.id,null,domain);return reply({ok:true});
+ }
  if(b.action==='register'){
   if(d.state!=='ownership_pending'||d.provider_id||!await owns(d))throw new Error('Add the ownership TXT record first, or contact support if registration is already in progress');
   if(!process.env.RV_RESEND_MANAGEMENT_API_KEY?.startsWith('re_'))throw new Error('Platform domain management key not configured');

@@ -1,12 +1,1 @@
-PASS syntax/imports: agent-charges-110.tsx
-PASS syntax/imports: agent-full-statement-110.tsx
-PASS syntax/imports: agent-reports.tsx
-PASS syntax/imports: back-office-dashboard.tsx
-PASS syntax/imports: back-office.tsx
-PASS syntax/imports: office-agent-profile.tsx
-PASS syntax/imports: office-bank-reconciliation.tsx
-PASS syntax/imports: office-expense-report-109.tsx
-PASS syntax/imports: private-agent-expenses-109.tsx
-PASS syntax/imports: realvolt-workspace.tsx
-PASS 11 targeted source assertions
-PASS 10 additional targeted source assertions
+26 TypeScript/TSX files passed transpile syntax checks; 14 mock attachment/transport checks passed. No database or network requests performed.

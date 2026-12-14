@@ -11,13 +11,19 @@ export async function domainProvider(path:string,method='GET',body?:object){
  if(!r.ok)throw new Error('Domain provider operation failed');return await r.json();
 }
 type Domain={brokerage_id:string;domain:string;ownership_token:string;provider_id:string;state:string};
-export async function verifiedDomain(d:Domain){
+export async function verifiedDomain(d:Domain,requireReceiving=false){
  if(!uuid.test(d.provider_id)||!d.ownership_token||!d.domain||d.domain==='realvolt.ca'||d.domain.endsWith('.realvolt.ca')||!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d.domain))throw new Error('Domain configuration invalid');
  const resolver=new Resolver({timeout:3000,tries:2});
  const txt=await resolver.resolveTxt('_realvolt-verify.'+d.domain+'.');
  if(!txt.some(r=>r.join('')===d.ownership_token))throw new Error('Domain ownership record missing');
  const p=await domainProvider('/domains/'+d.provider_id);
- if(p.id!==d.provider_id||p.name!==d.domain||p.status!=='verified'||p.capabilities?.sending!=='enabled'||p.capabilities?.receiving!=='disabled')throw new Error('Domain not verified for sending');
+ if(p.id!==d.provider_id||p.name!==d.domain||p.status!=='verified'||p.capabilities?.sending!=='enabled'||!['enabled','disabled'].includes(p.capabilities?.receiving))throw new Error('Domain not verified for sending');
+ if(requireReceiving){
+  if(p.capabilities?.receiving!=='enabled')throw new Error('Domain receiving not enabled');
+  const expected=(Array.isArray(p.records)?p.records:[]).filter((r:any)=>r.type==='MX'&&(r.record==='Receiving'||['@',d.domain,d.domain+'.'].includes(r.name))&&typeof r.value==='string').map((r:any)=>r.value.toLowerCase().replace(/\.$/,''));
+  const actual=await resolver.resolveMx(d.domain+'.');
+  if(!expected.length||!actual.length||!actual.every(r=>expected.includes(r.exchange.toLowerCase().replace(/\.$/,'')))||!expected.every((host:string)=>actual.some(r=>r.exchange.toLowerCase().replace(/\.$/,'')===host)))throw new Error('Receiving MX does not match the approved provider');
+ }
 }
 async function admin(user:string,id:string){
  const s=db();const [a,u,inactive]=await Promise.all([s.rpc('rv147_admin',{p_user:user,p_brokerage:id}),s.auth.admin.getUserById(user),s.from('office_agents').select('id').eq('user_id',user).eq('status','Inactive').limit(1)]);
