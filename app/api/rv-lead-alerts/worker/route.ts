@@ -1,3 +1,4 @@
+import {managedOutboundLive} from '@/lib/rv-outbound-182l';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {db,env,emailOK} from '@/lib/rv-mail-server';
 import {deliverResend,resendSystemIdentity} from '@/lib/rv-resend-server';
@@ -8,7 +9,7 @@ export async function POST(req:Request){
  try {
   const secret=env('RV_LEAD_ALERT_WORKER_SECRET');
   if(secret.length<32||!timingSafeEqual(digest(secret),digest(req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1]||'')))return Response.json({error:'Unauthorized'},{status:401});
-  if(process.env.RV_RESEND_LEAD_ALERTS_ENABLED!=='true')return Response.json({error:'Managed lead alerts are not enabled'},{status:503});
+  if(!managedOutboundLive()||process.env.RV_RESEND_LEAD_ALERTS_ENABLED!=='true')return Response.json({error:'Managed lead alerts are not enabled'},{status:503});
   const sender=resendSystemIdentity();
   const origin=new URL(env('RV_MAIL_ORIGIN'));if(origin.protocol!=='https:')throw new Error('Invalid alert configuration');
   const store=db();

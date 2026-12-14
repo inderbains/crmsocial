@@ -1,3 +1,4 @@
+import {signVoltOutbound} from '@/lib/rv-signvolt-outbound-182m';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {db,env,emailOK,sendMail} from '@/lib/rv-mail-server';
 import {managedSystem} from '@/lib/rv-system-mail-182g';
@@ -10,6 +11,7 @@ export async function POST(req:Request){
  const secret=env('RV_MAIL_BRIDGE_SECRET');if(secret.length<32||!timingSafeEqual(Buffer.from(digest(req.headers.get('x-rv-mail-secret')||'')),Buffer.from(digest(secret))))return Response.json({error:'Unauthorized'},{status:401});
  const raw=await req.text();if(raw.length>15_000_000)return Response.json({error:'Message exceeds size limit'},{status:413});const b=JSON.parse(raw);const owner=String(b.owner||'');if(!/^[0-9a-f-]{36}$/i.test(owner))throw new Error('Invalid mailbox owner');
  if(b.action==='managed-agent-invite'||b.action==='managed-platform-code')return await managedSystem(b,owner);
+ if(b.action==='managed-signvolt-v2-lookup'||b.action==='managed-signvolt-v2-send')return await signVoltOutbound(b,owner);
  if(b.action==='managed-signvolt-lookup'||b.action==='managed-signvolt-send')return await managedSignVolt(b,owner);
  const store=db();const c=await store.from('rv_mail_connections').select('email,provider').eq('user_id',owner).single();if(c.error||!c.data)throw new Error('Connect the sending mailbox in RealVolt Mail');
  if(!b.expectedSender||String(b.expectedSender).toLowerCase()!==c.data.email.toLowerCase())throw new Error('Connected mailbox does not match the required sender');

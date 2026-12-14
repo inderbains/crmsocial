@@ -1,6 +1,6 @@
 import {actor,db} from '@/lib/rv-mail-server';
 import {personalSender,provisionManaged} from '@/lib/rv-managed-mail-182f';
-import {personalLive,personalOutboundIdentity} from '@/lib/rv-outbound-182l';
+import {managedOutboundLive,personalOutboundIdentity} from '@/lib/rv-outbound-182l';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const reply=(v:object,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
@@ -15,7 +15,7 @@ export async function GET(req:Request){try{
  if(inbox.error||sent.error||drafts.error||scheduled.error)return reply({error:'Mailbox storage unavailable. Install 182F SQL.'},503);
  let outgoing=sender, senderUnavailable=false;
  try{outgoing=await personalOutboundIdentity(u.id);}catch{senderUnavailable=true;}
- return reply({sender:outgoing,baseSender:sender,senderUnavailable,testOnly:!personalLive(u.id),inbox:inbox.data,sent:sent.data,drafts:drafts.data,scheduled:scheduled.data});
+ return reply({sender:outgoing,baseSender:sender,senderUnavailable,testOnly:!managedOutboundLive(),inbox:inbox.data,sent:sent.data,drafts:drafts.data,scheduled:scheduled.data});
  }catch{return reply({error:'Managed mailbox unavailable for this account'},403);}}
 export async function POST(req:Request){try{
  const u=await actor(req),s=db();const raw=await req.text();if(raw.length>40000)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
