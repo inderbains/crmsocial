@@ -15,14 +15,10 @@ export default async function MainLogin() {
       process.env.RV_CLERK_WORKSPACE_BRIDGE_ENABLED !== 'true' ||
       process.env.RV_CLERK_LINK_PROBE_ENABLED !== 'true') notFound();
   const { userId, sessionId, sessionClaims } = await auth();
-  if (!userId) return <>
-    <SignIn fallback={<div data-rv-auth-mounting="true" role="status" aria-label="Loading sign-in" style={{height:1,width:1}}/>} routing="hash" signUpUrl="/register/" forceRedirectUrl={DEST} appearance={{variables:{colorPrimary:'#193e32'}}}/>
-    <a className="rv-auth-back" href="/">Back to RealVolt</a>
-  </>;
+  if (!userId) return <SignIn fallback={<div data-rv-auth-mounting="true" role="status" aria-label="Loading sign-in" style={{height:1,width:1}}/>} routing="hash" signUpUrl="/register/" forceRedirectUrl={DEST} appearance={{variables:{colorPrimary:'#193e32'}}}/>;
   const approved = userId === SUBJECT && !!sessionId && sessionClaims?.iss === ISSUER && sessionClaims?.sub === SUBJECT && sessionClaims?.sid === sessionId && !sessionClaims?.act;
   const recovery = <div style={{display:'flex',gap:16,alignItems:'center',flexWrap:'wrap'}}>
     <SignOutButton redirectUrl={DEST}><button type="button" style={{background:'#193e32',color:'white',border:0,borderRadius:8,padding:'10px 16px'}}>Sign out</button></SignOutButton>
-    <a href="/">Back to RealVolt</a>
   </div>;
   if (approved) return <EnterWorkspace autoEnter recovery={recovery}/>;
   return <section style={{background:'white',border:'1px solid #dce4d8',borderRadius:16,padding:24,width:'100%',boxSizing:'border-box'}}>

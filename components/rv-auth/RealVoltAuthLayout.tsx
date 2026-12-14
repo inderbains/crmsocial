@@ -16,8 +16,7 @@ export default function RealVoltAuthLayout({ children }: { children: React.React
       display: 'flex', flexDirection: 'column', alignItems: 'center',
     }}>
       <style>{`
-        .rv-auth-frame:has([data-rv-auth-mounting]) .rv-auth-heading,
-        .rv-auth-frame:has([data-rv-auth-mounting]) .rv-auth-back { visibility: hidden; }
+        .rv-auth-frame:has([data-rv-auth-mounting]) .rv-auth-heading { visibility: hidden; }
       `}</style>
       <ClerkLoaded>
       <div className="rv-auth-frame" style={{
@@ -25,7 +24,7 @@ export default function RealVoltAuthLayout({ children }: { children: React.React
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
       }}>
         <div className="rv-auth-heading" style={{ width: '100%', textAlign: 'center' }}>
-          <a href="/" aria-label="RealVolt home" style={{display:'inline-block',marginBottom:12,textDecoration:'none'}}><RealVoltLogo size="large"/></a>
+          <a href="/" aria-label="RealVolt home" title="Go to RealVolt homepage" style={{display:'inline-block',marginBottom:12,textDecoration:'none',cursor:'pointer'}}><RealVoltLogo size="large"/></a>
           <p style={{ margin: 0 }}>Development test environment. Approved dummy account only for workspace access.</p>
         </div>
         <div style={{ width: '100%', minWidth: 0, display: 'grid', justifyItems: 'center' }}>
@@ -35,9 +34,9 @@ export default function RealVoltAuthLayout({ children }: { children: React.React
       </ClerkLoaded>
       <ClerkFailed>
         <section role="alert" style={{margin:'auto',maxWidth:400,textAlign:'center',padding:24}}>
+          <a href="/" aria-label="RealVolt home" title="Go to RealVolt homepage" style={{display:'inline-block',textDecoration:'none',cursor:'pointer'}}><RealVoltLogo size="large"/></a>
           <h2>Unable to load sign-in</h2>
           <p>Please refresh this page and try again.</p>
-          <a href="/">Back to RealVolt</a>
         </section>
       </ClerkFailed>
     </div>
