@@ -4,16 +4,37 @@ import { clerkMiddleware } from '@clerk/nextjs/server';
 import { rewriteAgentWebsite } from './lib/rv-agent-site/routing';
 import { clerkPilotOrigin } from './lib/rv-clerk-pilot-181';
 
-// Existing public agent-site routing stays unchanged outside the pilot.
 export function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
-  if (path === '/clerk-pilot' || path.startsWith('/clerk-pilot/')) {
+
+  const authRoutes = [
+    '/clerk-pilot',
+    '/login',
+    '/register',
+    '/logout',
+  ];
+
+  if (authRoutes.some(base =>
+    path === base || path.startsWith(base + '/')
+  )) {
     const origin = clerkPilotOrigin();
-    if (!origin || request.headers.get('host')?.toLowerCase() !== new URL(origin).host.toLowerCase()) {
+
+    if (
+      !origin ||
+      request.headers.get('host')?.toLowerCase() !==
+      new URL(origin).host.toLowerCase()
+    ) {
       return new NextResponse('Not found', { status: 404 });
     }
-    return clerkMiddleware({ authorizedParties: [origin] })(request, event);
+
+    return clerkMiddleware({
+      authorizedParties: [origin]
+    })(request, event);
   }
+
   return rewriteAgentWebsite(request) || NextResponse.next();
 }
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)']
+};
