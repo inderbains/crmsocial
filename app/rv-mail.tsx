@@ -30,7 +30,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false}:{requ
   {!data?<div className="rvm-empty"><Mail size={32}/><p>{error?'Managed mailbox could not be loaded. Refresh to try again.':'Loading your managed mailbox…'}</p></div>:<div className="rvm-layout">
    <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=folderCount(f);return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(folder===f?' rvm-active':'')} aria-current={folder===f?'page':undefined} onClick={()=>{if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}}}><Icon size={17}/><span>{f==='Settings'?'Email Settings':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
    <div className="rvm-content">
-    {folder==='Settings'&&!contact?<MailSettings182K1 sender={data.sender} notify={notify}/>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
+    {folder==='Settings'&&!contact?<MailSettings182K1 sender={data.sender} notify={notify} onChange={()=>void load()}/>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
      <div className="rvm-title"><h3>{draft?'Edit draft':'New message'}</h3><span className="rvm-subtle">{data.sender.email}</span></div>
      <label className="rvm-field rvm-address"><span>To</span><input type="email" required value={contact?.email||to} readOnly={!!contact} placeholder="Recipient email address" onChange={e=>setTo(e.target.value)}/></label>
      <label className="rvm-field rvm-address"><span>Subject</span><input required maxLength={180} value={subject} placeholder="Enter a subject" onChange={e=>setSubject(e.target.value)}/></label>
