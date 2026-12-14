@@ -1,7 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.89.0';
 async function brokerageClosingMail(token:string,body:Record<string,unknown>){
  const origin=Deno.env.get('RV_MAIL_ORIGIN'),secret=Deno.env.get('RV_MAIL_BRIDGE_SECRET');if(!origin||!secret)throw new Error('Configure RealVolt Mail bridge');
- const r=await fetch(origin.replace(/\/$/,'')+'/api/rv-mail/brokerage/closing',{method:'POST',headers:{'Content-Type':'application/json','x-rv-mail-secret':secret,Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Brokerage mail unavailable');return data;
+ const r=await fetch(origin.replace(/\/$/,'')+'/api/rv-mail/brokerage/closing/',{method:'POST',headers:{'Content-Type':'application/json','x-rv-mail-secret':secret,Authorization:'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(60000)});const data=await r.json();if(!r.ok)throw new Error(data.error||'Brokerage mail unavailable');return data;
 }
 import {packetTexts,calculateClosing} from '../_shared/calculations.mjs';
 import {textPDF} from '../_shared/pdf.mjs';

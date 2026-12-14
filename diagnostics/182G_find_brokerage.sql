@@ -1,0 +1,1 @@
+SELECT b.id AS brokerage_id,b.name AS brokerage_name,u.email AS admin_email FROM public.brokerages b JOIN public.brokerage_members m ON m.brokerage_id=b.id AND m.role='admin' JOIN auth.users u ON u.id=m.user_id WHERE public.rv147_admin(u.id,b.id) ORDER BY b.name,u.email;

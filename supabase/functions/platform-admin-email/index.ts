@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.89.0';
-import nodemailer from 'npm:nodemailer@^9';
+import {mailBridge} from '../_shared/rv-mail-bridge.ts';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 const reply=(ok:boolean,status=200)=>new Response(JSON.stringify({ok}),{status,headers:{...cors,'Content-Type':'application/json'}});
 function code(){const a=new Uint32Array(1);do{crypto.getRandomValues(a);}while(a[0]>=4294000000);return String(a[0]%1000000).padStart(6,'0');}
@@ -19,16 +19,7 @@ Deno.serve(async req=>{
   const otp=code();const issued=await db.rpc('rv_platform_email_issue',{p_user:u.data.user.id,p_session:session,p_code:otp});
   if(issued.error||issued.data!==true)return reply(false,429);
   const text=`Your RealVolt platform administrator verification code is ${otp}. It expires in 10 minutes. Do not share this code. If you did not request it, change your password and review your account security.`;
-  const subject='RealVolt admin verification code';
-  const provider=(Deno.env.get('PLATFORM_EMAIL_PROVIDER')||Deno.env.get('INVITATION_EMAIL_PROVIDER')||'resend').trim().toLowerCase();
-  if(provider==='gmail'){
-   const user=(Deno.env.get('GMAIL_SMTP_USER')||'').trim(),pass=(Deno.env.get('GMAIL_APP_PASSWORD')||'').replace(/\s+/g,'');if(!user||!pass)return reply(false,503);
-   const smtp=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user,pass},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:20000,tls:{servername:'smtp.gmail.com'}});
-   try{const r=await smtp.sendMail({from:{name:'RealVolt Security',address:user},to:u.data.user.email,subject,text});if(!r.accepted?.length)return reply(false,502);}finally{smtp.close();}
-  }else if(provider==='resend'){
-   const key=Deno.env.get('RESEND_API_KEY'),from=Deno.env.get('CLOSING_FROM_EMAIL');if(!key||!from)return reply(false,503);
-   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:[u.data.user.email],subject,text})});if(!r.ok)return reply(false,502);
-  }else return reply(false,503);
+  await mailBridge({action:'managed-platform-code',owner:u.data.user.id,to:u.data.user.email,body:text,requestId:crypto.randomUUID()});
   return reply(true);
  }catch{return reply(false,502);}
 });

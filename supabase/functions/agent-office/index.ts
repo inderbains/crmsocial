@@ -1,6 +1,6 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.89.0';
 import Stripe from 'npm:stripe@17.7.0';
-import nodemailer from 'npm:nodemailer@^9';
+import {mailBridge} from '../_shared/rv-mail-bridge.ts';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{...cors,'Content-Type':'application/json'}});
 Deno.serve(async(req:Request)=>{if(req.method==='OPTIONS')return new Response('ok',{headers:cors});if(req.method!=='POST')return reply({error:'POST required'},405);
@@ -38,37 +38,8 @@ if(body.action==='invite'){if(!admin)return reply({error:'Brokerage admin requir
  const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));
  const safeUrl=esc(inviteUrl.toString());
  const inviteHtml=`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px;color:#193e32"><h2 style="font-size:26px">realvolt.</h2><h1 style="font-size:24px">You're invited to RealVolt</h1><p>Hello ${esc(String(a.full_name||'Agent'))},</p><p>Your brokerage has invited you to join its RealVolt workspace. Verify your invited email, create your password and accept your brokerage invitation.</p><p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;background:#193e32;color:white;padding:15px 22px;border-radius:8px;text-decoration:none;font-weight:bold">Accept invitation &amp; create profile</a></p><p style="font-size:13px">If the button does not open, copy this entire link into your browser:</p><p style="font-size:12px;overflow-wrap:anywhere;word-break:break-all"><a href="${safeUrl}">${safeUrl}</a></p><p>If you did not expect this invitation, contact your brokerage. Keep this one-time link private.</p></div>`;
- const provider=(Deno.env.get('INVITATION_EMAIL_PROVIDER')||'resend').trim().toLowerCase();
- if(provider==='gmail'){
-   const gmailUser=(Deno.env.get('GMAIL_SMTP_USER')||'').trim();
-   const gmailPassword=(Deno.env.get('GMAIL_APP_PASSWORD')||'').replace(/\s+/g,'');
-   if(!gmailUser||!gmailPassword) return reply({error:'Configure GMAIL_SMTP_USER and GMAIL_APP_PASSWORD in Supabase Edge Function Secrets'},503);
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmailUser)) return reply({error:'Invalid Gmail sender email'},503);
-   const smtp=nodemailer.createTransport({
-     host:'smtp.gmail.com', port:465, secure:true,
-     auth:{user:gmailUser,pass:gmailPassword},
-     connectionTimeout:15000, greetingTimeout:15000, socketTimeout:20000,
-     tls:{servername:'smtp.gmail.com'}
-   });
-   try{
-     const receipt=await smtp.sendMail({
-       from:{name:'RealVolt Invitations',address:gmailUser},to:a.email,
-       subject:'Your brokerage invitation to RealVolt', text:inviteText, html:inviteHtml
-     });
-     if(!receipt.accepted?.length) throw new Error('Recipient was not accepted');
-   }catch(e){
-     // Do not expose SMTP credentials or links through server logs or the response.
-     return reply({error:'Gmail could not send the invitation. Check Gmail 2-Step Verification, App Password, and Edge Function logs.'},502);
-   }finally{ smtp.close(); }
- }else if(provider==='resend'){
-   const key=Deno.env.get('RESEND_API_KEY'),from=Deno.env.get('CLOSING_FROM_EMAIL');
-   if(!key||!from) return reply({error:'Configure invitation email sender'},503);
-   const r=await fetch('https://api.resend.com/emails',{
-     method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'agent-invite/'+a.id+'/'+String(body.request_id||crypto.randomUUID())},
-     body:JSON.stringify({from,to:[a.email],subject:'Your brokerage invitation to RealVolt',text:inviteText,html:inviteHtml})
-   });
-   if(!r.ok) return reply({error:'Invitation email was rejected by Resend'},502);
- }else{return reply({error:'Set INVITATION_EMAIL_PROVIDER to gmail or resend'},503)}
+ try{await mailBridge({action:'managed-agent-invite',owner:u.data.user.id,profileId:a.id,to:a.email,body:inviteText,html:inviteHtml,requestId:crypto.randomUUID()});}
+ catch{return reply({error:'Invitation delivery unconfirmed. Check Brokerage Sent before requesting a new invitation.'},502);}
  const saved=await db.from('office_agents').update({invitation_sent_at:new Date().toISOString()}).eq('id',a.id);if(saved.error)throw saved.error;return reply({status:'Invitation email accepted by provider'})}
 if(!['checkout','portal'].includes(body.action))return reply({error:'Invalid action'},400);
 if(a.user_id!==u.data.user.id||a.status!=='Active')return reply({error:'Only the enrolled agent can manage their card'},403);
