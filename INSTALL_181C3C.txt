@@ -1,0 +1,5 @@
+RealVolt 181C.3C — Seamless login transition
+
+Upload the app folder to the repository root, preserving paths. Deploy the latest GitHub main commit. No SQL, dependency or environment changes. Based on 181C.3A enter.tsx and 181C.3B main-login/page.tsx. The approved-account restriction, session checks, exchange endpoint, session verification and logout behavior are unchanged. During automatic entry only a RealVolt logo on a neutral background is visible. On failure, retry and sign-out/back controls are available; nonapproved accounts remain blocked with the legacy fallback. Manual workspace diagnostic retains controls.
+
+Test: log out, click normal Login, authenticate as approved dummy account, confirm direct dashboard entry with no intermediate diagnostic panel. Check blocked account and existing-session error still surface recovery controls. No real emails/payments. This remains a development-only bridge, not general-user login. Full build and browser verification pending.

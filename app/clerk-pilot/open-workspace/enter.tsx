@@ -1,17 +1,19 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import RealVoltLogo from '../../../components/rv-brand/RealVoltLogo';
 import { PILOT_ENTERED_KEY } from '../../../lib/rv-clerk-main-login-pilot';
 import { getSupabase } from '../../../lib/supabase';
 const UID = 'efedc0c6-e6f3-4ff2-aadc-eb16b194edd4';
-export default function EnterWorkspace({autoEnter=false}:{autoEnter?:boolean} = {}) {
+export default function EnterWorkspace({autoEnter=false,recovery}:{autoEnter?:boolean; recovery?:ReactNode} = {}) {
   const autoStarted = useRef(false);
   const running = useRef(false);
   const [busy,setBusy] = useState(false);
+  const [failed,setFailed] = useState(false);
   const [message,setMessage] = useState('Use a fresh Incognito window for this test.');
   async function enter() {
     if (running.current) return;
     running.current = true;
-    setBusy(true); setMessage('Verifying approved account…');
+    setFailed(false); setBusy(true); setMessage('Verifying approved account…');
     try {
       const db = getSupabase();
       if (!db) throw new Error('Supabase browser configuration missing.');
@@ -43,7 +45,7 @@ export default function EnterWorkspace({autoEnter=false}:{autoEnter?:boolean} = 
       window.location.assign('/workspace/');
     } catch (e) {
       if (autoEnter) {try {sessionStorage.removeItem(PILOT_ENTERED_KEY);} catch {/* UI marker only */}}
-      setMessage(e instanceof Error ? e.message : 'Workspace could not be opened.'); setBusy(false); running.current=false;
+      setMessage(e instanceof Error ? e.message : 'Workspace could not be opened.'); setBusy(false); setFailed(true); running.current=false;
     }
   }
   useEffect(()=>{
@@ -53,5 +55,17 @@ export default function EnterWorkspace({autoEnter=false}:{autoEnter?:boolean} = 
     // One automatic attempt per mount; the existing button provides explicit retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[autoEnter]);
-  return <><button type="button" disabled={busy} onClick={enter} style={{background:'#193e32',color:'white',border:0,padding:'12px 18px',borderRadius:8}}>{busy?'Opening…':'Open RealVolt workspace'}</button><p role="status">{message}</p></>;
+  // Keep the normal login transition quiet from first render until navigation.
+  // The manual diagnostic route still shows its explicit controls.
+  if (autoEnter && !failed) return <div role="status" aria-live="polite" aria-label="Signing in to RealVolt"
+    style={{position:'fixed',inset:0,zIndex:10000,background:'#f6f7f2',display:'grid',placeItems:'center',padding:16,boxSizing:'border-box'}}>
+    <div aria-hidden="true"><RealVoltLogo size="large"/></div>
+  </div>;
+  const controls = <><button type="button" disabled={busy} onClick={enter} style={{background:'#193e32',color:'white',border:0,padding:'12px 18px',borderRadius:8}}>{busy?'Opening…':autoEnter?'Try again':'Open RealVolt workspace'}</button><p role={autoEnter?'alert':'status'}>{message}</p></>;
+  if (!autoEnter) return controls;
+  return <section style={{background:'white',border:'1px solid #dce4d8',borderRadius:16,padding:24,width:'100%',boxSizing:'border-box'}}>
+    <h2 style={{marginTop:0}}>Unable to open your workspace</h2>
+    {controls}
+    {recovery}
+  </section>;
 }
