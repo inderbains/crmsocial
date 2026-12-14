@@ -21,7 +21,7 @@ export default function ProductionSession() {
     const timer = setTimeout(() => {
       controller.abort();
       if (active) { setDetail('Verification timed out'); setState('unavailable'); }
-    }, 15000);
+    }, 30000);
     Promise.resolve().then(async () => {
       const token = await getToken({ skipCache: true });
       if (!token) throw new Error('TOKEN_UNAVAILABLE');
