@@ -1,3 +1,4 @@
+import {managedOutboundLive} from './rv-outbound-182l';
 import {db,emailOK,env} from './rv-mail-server';
 import {customSendingKey} from './rv-custom-domain-182k';
 import {deliverResend,type ResendAttachment} from './rv-resend-server';
@@ -10,7 +11,8 @@ export async function brokerageSender(user:string,id:string){
 }
 export async function brokerageRecipient(user:string,to:string){
  const r=await db().auth.admin.getUserById(user);const verified=r.data?.user?.email;
- if(r.error||!r.data?.user?.email_confirmed_at||!verified||to.toLowerCase()!==verified.toLowerCase()||!emailOK(to))throw new Error('Brokerage pilot: use your verified admin email as the test recipient');
+ if(r.error||!r.data?.user?.email_confirmed_at||!verified||(r.data.user.banned_until&&Date.parse(r.data.user.banned_until)>Date.now())||!emailOK(to))throw new Error('Verified active account and valid recipient required');
+ if(!managedOutboundLive()&&to.toLowerCase()!==verified.toLowerCase())throw new Error('Brokerage pilot: use your verified admin email as the test recipient');
 }
 export async function sendBrokerage(user:string,id:string,expected:string,to:string,subject:string,text:string,requestId:string,attachments:ResendAttachment[]=[]){
  const sender=await brokerageSender(user,id);if(sender.email!==expected)throw new Error('Brokerage sender changed; prepare the message again');

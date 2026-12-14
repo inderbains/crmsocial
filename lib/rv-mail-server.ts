@@ -1,5 +1,5 @@
 import {deliverResend} from './rv-resend-server';
-import {personalSender,pilotMail} from './rv-managed-mail-182f';
+import {personalOutbound,personalLive} from './rv-outbound-182l';
 import {smtpTransport,type SmtpCredentials} from './rv-mail-smtp';
 import {createClient} from '@supabase/supabase-js';
 import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto';
@@ -16,14 +16,14 @@ export function config(provider:Provider){const g=provider==='google';const pref
 export async function exchange(provider:Provider,params:Record<string,string>){const c=config(provider);const r=await fetch(c.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.id,client_secret:c.secret,...params}),signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Mailbox authorization failed. Reconnect your account.');return await r.json() as {access_token:string;refresh_token?:string;scope?:string};}
 export function emailOK(v:string){return v.length<=254&&/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(v);}
 export async function identity(provider:Provider,access:string){const r=await fetch(provider==='google'?'https://openidconnect.googleapis.com/v1/userinfo':'https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName',{headers:{Authorization:'Bearer '+access},signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Cannot verify mailbox identity');const v=await r.json();const email=String(provider==='google'&&v.email_verified===true?v.email:provider==='microsoft'?v.mail||v.userPrincipalName:'').toLowerCase();if(!emailOK(email))throw new Error('No verified mailbox address');return email;}
-export async function sendMail(owner:string,to:string,subject:string,body:string,contactId:string|null,attachments: {filename:string;content:string}[]=[],privateBody=false,expectedSender?:string,html?:string){const store=db();if(pilotMail(owner)){
- const identity=await personalSender(owner);
+export async function sendMail(owner:string,to:string,subject:string,body:string,contactId:string|null,attachments: {filename:string;content:string}[]=[],privateBody=false,expectedSender?:string,html?:string){const store=db();if(personalLive(owner)){
+ const {identity,key,domain}=await personalOutbound(owner);
  if(expectedSender&&expectedSender!==identity.email)throw new Error('Mailbox changed; prior scheduled send needs review');
- const key=env('RESEND_API_KEY');if(!key.startsWith('re_'))throw new Error('Resend configuration incomplete');
+ if(!key.startsWith('re_'))throw new Error('Resend configuration incomplete');
  const reservation=await store.rpc('rv_mail_reserve',{p_user:owner,p_to:to,p_subject:subject,p_body:privateBody?'System message (content omitted)':body,p_contact:contactId,p_sender:identity.email});
  if(reservation.error||!reservation.data)throw new Error('Mail audit or sending limit unavailable');
  const id=String(reservation.data);
- const result=await deliverResend({from:identity.email,name:identity.display_name,to,subject,text:body,html,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:`rv182f/mail/${id}`},key);
+ const result=await deliverResend({from:identity.email,name:identity.display_name,to,subject,text:body,html,attachments:attachments.map(a=>({...a,filename:a.filename.replace(/[^A-Za-z0-9._-]/g,'_')})),idempotencyKey:`rv182f/mail/${id}`},key,fetch,domain);
  const logged=await store.from('rv_mail_outbox').update({status:result.status}).eq('id',id).eq('user_id',owner).select('id').maybeSingle();
  if(logged.error||!logged.data)throw new Error('Delivery status uncertain; check Resend before retrying');
  return {status:result.status,id};

@@ -1,0 +1,15 @@
+REALVOLT 182L — SHARED OUTBOUND ROUTING (release preparation)
+
+Base: user-provided crmsocial-main (5)(1).zip plus supplied 182F through 182K2 patches; live GitHub tree not independently verified. If you changed any of the six files since the listed patches, merge rather than overwrite unrelated changes. Back up the current code.
+
+Prerequisites: 182I, 182J, 182K, 182K2 SQL and application changes deployed. Existing Resend keys and mail encryption configuration remain unchanged.
+
+Install: upload app and lib folders, preserving all paths. Commit and deploy latest GitHub source. Do not upload this instruction file if unnecessary. No SQL or Edge Function deployment for this update.
+
+IMPORTANT: RV_MANAGED_EMAIL_LIVE is a platform-wide server-only release gate, defaults OFF. Leave unset or false now. Do NOT set true until authorization, custom-domain ownership, consent, approved closing attachments, scheduled jobs, account suspension, provider failures and cross-tenant isolation have been tested in an isolated environment. It is not a per-brokerage variable. The previous pilot behavior is retained while off. Do not delete legacy credentials yet.
+
+What the gate prepares: personal compose/CRM and existing scheduler routes use the authorized personal sender, including a verified independent custom address if active. The UI confirms the actual sender; scheduled jobs keep their expected sender and cannot silently change it. Brokerage compose and approved closing delivery may accept non-self recipients when the gate is on; existing brokerage authorization, reservation limits and custom domain verification remain. If a selected custom sender is invalid, outgoing mail is blocked, and the personal inbox remains available. Keys remain server-side; mailbox JSON returns identity only.
+
+Not included: SignVolt general multi-account migration (existing pilot remains), Open House automatic queue expansion (current queue is pilot-specific), lead alert activation, custom-domain receiving, inbound MX/webhooks, legacy credential deletion, delivery webhooks or production Clerk. Existing system invitation routes are unchanged. The gate does not activate those pending functions. Legacy internal send routes remain and must be migrated before credential cleanup. Existing unprocessed jobs need review before activation. Provider acceptance is not delivery confirmation.
+
+Validation: 6 files passed TypeScript transpilation syntax checks and 11 simulated sender-selection scenarios passed with mocked dependencies. Full application type check/build, live database and provider integration have not been verified. No messages were sent during these checks.
