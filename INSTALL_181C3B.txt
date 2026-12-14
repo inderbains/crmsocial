@@ -1,0 +1,8 @@
+181C.3B — Direct login navigation
+Requires deployed and tested 181C.3A. Back up the two changed files before uploading.
+Upload app and components folders at repository root; merge if independently edited.
+Keep NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT=true and existing flags unchanged. Deploy latest GitHub commit.
+Signed-out desktop/mobile homepage Log in goes directly to existing Clerk main-login route. No extra Try new RealVolt login button. Existing signed-in users still see Open dashboard.
+Legacy account fallback: https://realvolt.ca/?rv_legacy_login=1 (also linked on unapproved account screen). Signup and brokerage onboarding remain on their existing paths, pending migration.
+Test approved dummy account, login, logout, unapproved account rejection and fallback. No new SQL/dependencies. For rollback set NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT=false and deploy latest GitHub source; existing sessions are not revoked by this change.
+This is UI routing only, not general Clerk access. Existing bridge restrictions, role checks and development labels remain. No production readiness claim. Full build and live tests needed.

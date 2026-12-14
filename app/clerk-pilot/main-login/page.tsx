@@ -23,7 +23,7 @@ export default async function MainLogin() {
   const approved = userId === SUBJECT && !!sessionId && sessionClaims?.iss === ISSUER && sessionClaims?.sub === SUBJECT && sessionClaims?.sid === sessionId && !sessionClaims?.act;
   return <section style={{background:'white',border:'1px solid #dce4d8',borderRadius:16,padding:24,width:'100%',boxSizing:'border-box'}}>
     <h2 style={{marginTop:0}}>{approved ? 'Opening your workspace' : 'Workspace not available'}</h2>
-    {approved ? <EnterWorkspace autoEnter/> : <p>This account is not linked to the approved dummy workspace. Existing accounts can still use the original RealVolt login.</p>}
+    {approved ? <EnterWorkspace autoEnter/> : <p>This account is not linked to the approved dummy workspace. Existing accounts can still use the <a href="/?rv_legacy_login=1">original RealVolt login</a>.</p>}
     <div style={{display:'flex',gap:16,alignItems:'center',flexWrap:'wrap'}}>
       <SignOutButton redirectUrl={DEST}><button type="button" style={{background:'#193e32',color:'white',border:0,borderRadius:8,padding:'10px 16px'}}>Sign out of Clerk</button></SignOutButton>
       <a href="/">Back to RealVolt</a>
