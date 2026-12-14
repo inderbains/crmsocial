@@ -1,10 +1,11 @@
 // One platform-wide release gate. Never expose this flag or provider keys to clients.
 import {db,env,unseal} from './rv-mail-server';
-import {personalSender,pilotMail} from './rv-managed-mail-182f';
+import {personalSender,pilotMail,provisionManaged} from './rv-managed-mail-182f';
 import {verifiedDomain} from './rv-custom-domain-182k';
 export const managedOutboundLive=()=>process.env.RV_MANAGED_EMAIL_LIVE==='true';
 export const personalLive=(owner:string)=>managedOutboundLive()||pilotMail(owner);
 export async function personalOutbound(owner:string){
+ if(managedOutboundLive())await provisionManaged(owner);
  const base=await personalSender(owner);
  if(!managedOutboundLive())return {identity:base,key:env('RESEND_API_KEY'),domain:'realvolt.ca'};
  const store=db();

@@ -1,4 +1,3 @@
-import nodemailer from 'npm:nodemailer@^9';
 import {mailBridge} from '../_shared/rv-mail-bridge.ts';
 import {createClient} from '@supabase/supabase-js';import {PDFDocument} from 'pdf-lib';
 import {sha256,validateFields,validateValues,paintPDF,consentText} from '../_shared/signvolt/pdf.mjs';import {textPDF} from '../_shared/pdf.mjs';
@@ -11,31 +10,18 @@ const pilotOwner=(id:string)=>!!Deno.env.get('RV_SIGNVOLT_RESEND_PILOT_USER_ID')
 const managedSender=(e:any)=>e.sender_email==='info@realvolt.ca';
 const managedLookup=async(owner:string)=>{if(!pilotOwner(owner))throw new Error('SignVolt Resend pilot unavailable');return await mailBridge({action:'managed-signvolt-lookup',owner});};
 const mask=(s:string)=>s.replace(/^(.{1,2}).*(@.*)$/,'$1***$2');
-// Explicit provider selection; never use an agent mailbox for security codes.
-function platformEmailConfig(){
- const provider=(Deno.env.get('PLATFORM_EMAIL_PROVIDER')||Deno.env.get('INVITATION_EMAIL_PROVIDER')||'resend').trim().toLowerCase();
- if(provider==='gmail'){
-  const user=(Deno.env.get('GMAIL_SMTP_USER')||'').trim(),pass=(Deno.env.get('GMAIL_APP_PASSWORD')||'').replace(/\s+/g,'');
-  if(!user||!pass)throw new Error('Configure platform Gmail verification-code email');
-  return {provider:'gmail' as const,user,pass};
- }
- if(provider==='resend'){
-  const api=Deno.env.get('RESEND_API_KEY'),from=Deno.env.get('CLOSING_FROM_EMAIL');
-  if(!api||!from)throw new Error('Configure platform Resend verification-code email');
-  return {provider:'resend' as const,api,from};
- }
- throw new Error('Unsupported platform email provider');
-}
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});if(req.method!=='POST')return json({error:'POST required'},405);
  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
  async function bytes(path:string){const r=await db.storage.from('signvolt-files').download(path);if(r.error)throw r.error;return new Uint8Array(await r.data.arrayBuffer())}
  async function put(path:string,data:Uint8Array){if(data.length>20*1024*1024)throw new Error('Generated PDF exceeds the 20 MB limit');const r=await db.storage.from('signvolt-files').upload(path,data,{contentType:'application/pdf',upsert:true});if(r.error)throw r.error}
  async function event(envelope:string,event:string,recipient:string|null=null,details:Record<string,unknown>={}){const r=await db.from('sign_events').insert({envelope_id:envelope,recipient_id:recipient,event,details});if(r.error)throw r.error}
- let lastEmail=0;async function email(to:string,subject:string,text:string,key:string,attachments?:{filename:string;content:string}[],replyTo?:string,mailOwner?:string,managedEnvelope?:string){if(managedEnvelope&&mailOwner){const result=await mailBridge({action:'managed-signvolt-v2-send',owner:mailOwner,envelopeId:managedEnvelope,expectedSender:replyTo,to,subject,body:text,key,attachments:attachments||[]});return result.id;}if(mailOwner){const managed=replyTo==='info@realvolt.ca';if(managed&&!pilotOwner(mailOwner))throw new Error('SignVolt Resend pilot unavailable');const result=await mailBridge({action:managed?'managed-signvolt-send':'send',owner:mailOwner,expectedSender:replyTo,to,subject,body:text,key,attachments:attachments||[]});return result.id;}const config=platformEmailConfig();if(config.provider==='gmail'){
- const smtp=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user:config.user,pass:config.pass},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:20000,tls:{servername:'smtp.gmail.com'}});
- try{const result=await smtp.sendMail({from:{name:'RealVolt Security',address:config.user},to,subject,text});if(!result.accepted?.length)throw new Error('Not accepted');return result.messageId;}catch{throw new Error('Platform verification email could not be sent');}finally{smtp.close();}
- }const {api,from}=config;if(Date.now()-lastEmail<550)await new Promise(resolve=>setTimeout(resolve,550-(Date.now()-lastEmail)));lastEmail=Date.now();const res=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+api,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({from,to:[to],subject,text,...(replyTo?{reply_to:replyTo}:{}),...(attachments?{attachments}:{})})});const data=await res.json();if(!res.ok)throw new Error(data.message||'Email could not be sent');return data.id}
+ async function email(to:string,subject:string,text:string,key:string,attachments?:{filename:string;content:string}[],replyTo?:string,mailOwner?:string,managedEnvelope?:string){
+  if(managedEnvelope&&mailOwner){const result=await mailBridge({action:'managed-signvolt-v2-send',owner:mailOwner,envelopeId:managedEnvelope,expectedSender:replyTo,to,subject,body:text,key,attachments:attachments||[]});return result.id;}
+  // Existing approved Resend pilot requests may finish; no Gmail, SMTP or direct provider fallback.
+  if(mailOwner&&replyTo==='info@realvolt.ca'&&pilotOwner(mailOwner)){const result=await mailBridge({action:'managed-signvolt-send',owner:mailOwner,expectedSender:replyTo,to,subject,body:text,key,attachments:attachments||[]});return result.id;}
+  throw new Error('Legacy signing email retired. Review this request and reissue using managed RealVolt Mail if necessary.');
+ }
  async function signers(id:string){const r=await db.from('sign_recipients').select('*').eq('envelope_id',id).order('signing_order');if(r.error)throw r.error;return r.data}
  async function envelope(id:string){const r=await db.from('sign_envelopes').select('*').eq('id',id).single();if(r.error)throw new Error('Signing request unavailable');const transport=await db.from('rv182m_signvolt_transport').select('owner_id,sender,sender_copy').eq('envelope_id',id).maybeSingle();if(transport.error)throw transport.error;return {...r.data,rv_managed:transport.data}}
  async function inviteEligible(e:any,force=false){const app=Deno.env.get('APP_URL');if(!app)throw new Error('Configure APP_URL');let sent=0,failed=0;for(const r of await signers(e.id)){if(r.status==='Signed'||r.status==='Declined'||!force&&r.status!=='Waiting')continue;const token=randomToken(),claim=await db.rpc('sign_claim_invitation',{recipient:r.id,new_token:await hash(token)});if(claim.error)throw claim.error;if(!claim.data)continue;try{await email(r.email,'Please sign: '+e.title,`Hello ${r.name},\n\n${e.sender_email} has asked you to sign ${e.title}.\n\n${e.message||''}\n\nOpen SignVolt:\n${app}/sign/#token=${token}\n\nA verification code will be sent to your email before you can view and sign. This request expires ${e.expires_at}.`, 'signvolt-invite/'+r.id+'/'+await hash(token),undefined,e.sender_email,e.user_id,e.rv_managed?e.id:undefined);sent++;await event(e.id,'Signing invitation accepted by email provider',r.id)}catch(err){failed++;await db.from('sign_recipients').update({invitation_error:err instanceof Error?err.message:'Email failed'}).eq('id',r.id);await event(e.id,'Invitation delivery failed',r.id)}}return {sent,failed}}

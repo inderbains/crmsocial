@@ -1,10 +1,12 @@
 import {archiveSentFiles} from './rv-mail-archive-182n';
+import {provisionManaged} from './rv-managed-mail-182f';
 import {managedOutboundLive} from './rv-outbound-182l';
 import {db,emailOK,env} from './rv-mail-server';
 import {customSendingKey} from './rv-custom-domain-182k';
 import {deliverResend,type ResendAttachment} from './rv-resend-server';
 export const brokeragePilot=(id:string)=>!!process.env.RV_RESEND_BROKERAGE_PILOT_ID?.trim()&&id===process.env.RV_RESEND_BROKERAGE_PILOT_ID.trim();
 export async function brokerageSender(user:string,id:string){
+ if(managedOutboundLive())await provisionManaged(user,id);
  const r=await db().rpc('rv182g_brokerage_sender',{p_user:user,p_brokerage:id});
  const rows=r.data as {id:string;email:string;display_name:string}[]|null;
  if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email))throw new Error('Assign one approved managed brokerage sender');

@@ -1,58 +1,12 @@
-RealVolt Agent Website Studio - missing modules fix (v1.5.7)
-=======================================================
+REALVOLT 182P — RESEND-ONLY CUTOVER
+Based on crmsocial-main (5)(1).zip plus the supplied patches through 182N, not a live GitHub checkout. Requires all prior SQL and deployments through 182N. Preserve current incoming webhook, DNS, management key and encryption key. No schema changes for this package.
 
-THIS ZIP IS NOT THE ENTIRE REALVOLT PROJECT.
-It contains the seven supporting files missing from your existing v1.5.7 upload.
-It will not modify CRM, Open Houses, SignVolt, Transactions or Back Office.
+1. BACK UP and pause mail workers/submissions. Run diagnostics/01_preflight.sql before deploying. Reconcile active legacy signing requests, unconfirmed sends, and scheduled jobs (review/cancel test jobs explicitly, do not discard legitimate messages). Do not deploy if outstanding old requests require the old transport. Completed pilot signing may remain in history. No need to run a cleanup on accounts or documents.
+2. Upload app/ and lib/ from this package to GitHub, preserving paths; build latest main once on Hostinger. This removes the web-side legacy delivery code and blocks old bridge actions with 410 even if a flag is missing. The old SMTP file is now a harmless stub. Keep the current RESEND_* and RV_MAIL_* configuration. Do not change Clerk or social settings. Keep RV_MANAGED_EMAIL_LIVE=false initially. Retain previous code in GitHub history for rollback. This update changes the web server and SignVolt Edge Function; both need to be deployed before activation.
+3. From the extracted package ROOT, deploy SignVolt with:
+npx.cmd supabase functions deploy signvolt --project-ref ilrylxpsbjxeluiuleyk --use-api --no-verify-jwt --import-map supabase/functions/signvolt/deno.json
+Existing application-level authentication and signing verification unchanged. Old non-managed envelopes cannot send through the retired path; review or reissue outstanding requests first. Existing approved Resend pilot still supported. Keep its current pilot secrets until it is no longer needed.
+4. Controlled activation: set RV_MANAGED_EMAIL_LIVE=true once in Hostinger (not per account); set RV_RESEND_LEAD_ALERTS_ENABLED=true only after reviewing the lead alert queue and confirming its worker secret. Redeploy. Keep scheduled workers paused until you have reviewed existing queue recipients and consent. This flag enables real recipient delivery for existing routes; use dummy accounts/addresses only for tests. No per-user or per-brokerage variables required. Verify normal personal and custom-domain sending, CRM opted-in scheduling, automated Open House email, brokerage shared sender, approved closing/lawyer CIR and completion letters, invitations, lead alerts, SignVolt with two controlled signers and final PDF/certificate, Sent archive, incoming mail and attachments, privacy across brokerages and unauthorized requests. Confirm accounting-specific notices if supported by the existing module; no newly invented route. Confirm worker schedules exist; enabling a flag alone does not create a cron schedule. Use Resend logs. Recheck pending/unknown records; do not blindly resend. RealVolt's earlier single-user login/inbox tests remain valid but are not proof of multi-account release. Use original authorized Supabase login for other dummy accounts until Clerk migration is complete.
+5. Only AFTER all applicable tests pass and a fresh backup, pause workers and submissions again, run diagnostics again, and run cutover/02_remove_legacy_credentials_AFTER_TESTS.sql after explicitly changing confirmed from false to true. It refuses unresolved attempts or active old signing requests. Revoking old mail-only OAuth grants/app passwords at providers and deleting unused mail-only secrets is a separate administrator action; preserve shared login/social credentials, RV_MAIL_ENCRYPTION_KEY, worker and bridge secrets. Do not delete users or email history. There is no automatic account deletion. Keep previous deployment and backup until verified.
 
-VERY IMPORTANT: Do not upload this ZIP as a file to GitHub.
-Extract the ZIP on your computer before uploading the files INSIDE it.
-
-BEST METHOD - TWO SMALL GITHUB UPLOADS:
-
-PART A - COMPONENT FILES
-1. On GitHub visit:
-   https://github.com/inderbains/crmsocial/tree/main/components/rv-agent-site
-2. Click Add file > Upload files.
-3. On your computer, open extracted folder components > rv-agent-site.
-4. Drag ALL THREE individual files into GitHub upload area:
-      AgentWebsite.tsx
-      AgentWebsite.module.css
-      AgentSiteStudio.module.css
-5. Verify all three filenames appear before clicking Commit changes.
-   Do not create an extra nested folder named rv-agent-site inside rv-agent-site.
-
-PART B - LIBRARY FILES
-6. On GitHub visit:
-   https://github.com/inderbains/crmsocial/tree/main/lib/rv-agent-site
-7. Click Add file > Upload files.
-8. On your computer, open extracted folder lib > rv-agent-site.
-9. Drag ALL FOUR individual files into GitHub upload area:
-      types.ts
-      routing.ts
-      validation.ts
-      data.ts
-10. Verify all four filenames appear before clicking Commit changes.
-
-VERIFY YOUR REPOSITORY BEFORE DEPLOYMENT:
-These seven paths must resolve to code files (not a GitHub 404):
-https://github.com/inderbains/crmsocial/blob/main/components/rv-agent-site/AgentWebsite.tsx
-https://github.com/inderbains/crmsocial/blob/main/components/rv-agent-site/AgentWebsite.module.css
-https://github.com/inderbains/crmsocial/blob/main/components/rv-agent-site/AgentSiteStudio.module.css
-https://github.com/inderbains/crmsocial/blob/main/lib/rv-agent-site/types.ts
-https://github.com/inderbains/crmsocial/blob/main/lib/rv-agent-site/routing.ts
-https://github.com/inderbains/crmsocial/blob/main/lib/rv-agent-site/validation.ts
-https://github.com/inderbains/crmsocial/blob/main/lib/rv-agent-site/data.ts
-
-Then redeploy Hostinger. Do not edit package.json, tsconfig.json, next.config.mjs
-or re-upload other earlier patches for this specific missing-module error.
-
-If the GitHub upload UI will not overwrite an existing file, stop and use its
-edit-pencil option for that file or use a GitHub desktop clone. Do not delete
-other parts of the repo.
-
-GitHub web upload does not automatically UNZIP files or import nested directory
-structures from a ZIP archive itself.
-
-This fixes the known missing source files. It is not a guarantee against other
-compiler or runtime issues. Database migration and auth checks may still be needed.
+LIMITATIONS: This removes executable old mail transports from the inspected code and prepares release using existing 182L–N routes. Does not install unimplemented multi-address custom-domain aliases, persistent inbound attachments, scheduled attachments, full MIME rendering, delivery-status webhooks, or a new accounting-specific mail workflow. Current mailbox still one custom address per owner, and inbound files depend on provider retention. No claim of production readiness. Full typecheck/build, live SQL and cross-account tests are required. No live GitHub or Supabase credentials available here.
