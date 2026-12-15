@@ -64,6 +64,10 @@ export default function MarketingLanding() {
   }, []);
 
   function openAuth(next: AuthMode, selected: Plan = 'agent') {
+    if (next === 'login' && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
+      window.location.assign('/login/');
+      return;
+    }
     if (next === 'login' && MAIN_LOGIN_PILOT && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
       window.location.assign('/clerk-pilot/main-login/');
       return;
