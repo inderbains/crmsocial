@@ -14,12 +14,25 @@ CREATE TABLE IF NOT EXISTS rv_clerk_membership_private.enrollments (
 ALTER TABLE rv_clerk_membership_private.enrollments ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON rv_clerk_membership_private.enrollments FROM PUBLIC, anon, authenticated;
 
+-- An explicit database-side switch prevents the RPCs being usable before rollout.
+CREATE TABLE IF NOT EXISTS rv_clerk_membership_private.settings (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+ enabled boolean NOT NULL DEFAULT false
+);
+INSERT INTO rv_clerk_membership_private.settings(singleton,enabled) VALUES(true,false)
+ON CONFLICT(singleton) DO NOTHING;
+ALTER TABLE rv_clerk_membership_private.settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON rv_clerk_membership_private.settings FROM PUBLIC,anon,authenticated;
+
 -- Provider identity is read from auth.identities, never from mutable user_metadata.
 -- Fail closed if the configured provider does not persist a verified email claim.
 CREATE OR REPLACE FUNCTION public.rv_clerk_membership_status_186()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE u auth.users; subject text; matches integer; e rv_clerk_membership_private.enrollments; invited uuid; terms jsonb;
 BEGIN
+ IF NOT EXISTS(SELECT 1 FROM rv_clerk_membership_private.settings WHERE singleton AND enabled) THEN
+  RAISE EXCEPTION 'Membership pilot not enabled' USING ERRCODE='42501';
+ END IF;
  SELECT * INTO u FROM auth.users WHERE id=auth.uid();
  IF NOT FOUND OR u.email_confirmed_at IS NULL OR coalesce(u.banned_until>now(),false) OR nullif(u.email,'') IS NULL THEN
    RAISE EXCEPTION 'Verified account required' USING ERRCODE='42501';
