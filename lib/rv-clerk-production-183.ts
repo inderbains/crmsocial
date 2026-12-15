@@ -15,3 +15,8 @@ export function originalWorkspaceLoginEnabled(): boolean {
     process.env.RV_CLERK_ORIGINAL_WORKSPACE_TEST === 'true' &&
     process.env.RV_CLERK_EXISTING_TEST_DB_ENABLED === 'true';
 }
+
+/** New memberships require a separate test opt-in after the enrollment migration is installed. */
+export function clerkMembershipPilotEnabled():boolean {
+ return originalWorkspaceLoginEnabled() && process.env.RV_CLERK_MEMBERSHIP_PILOT === 'true';
+}
