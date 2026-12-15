@@ -36,14 +36,16 @@ export async function runStagingAction(request: Request, env: Record<string,stri
   if (request.headers.get('host')?.toLowerCase() !== new URL(RV_ORIGIN).host || request.headers.get('origin') !== RV_ORIGIN) return fail(403,'ORIGIN_REJECTED');
   const bearer = request.headers.get('authorization');
   if (!allowedBearer(bearer)) return fail(401,'PILOT_TOKEN_REQUIRED');
-  let body: { action?: string; id?: string };
+  let body: { action?: string; id?: string; name?: string };
   try {
     const raw = await request.text();
     if(raw.length > 1024) return fail(400,'INVALID_REQUEST');
     body=JSON.parse(raw);
     if(!body || typeof body !== 'object' || !['load','create','rename','delete'].includes(body.action || '')) return fail(400,'INVALID_ACTION');
     if(['rename','delete'].includes(body.action || '') && (typeof body.id !== 'string' || !UUID.test(body.id))) return fail(400,'INVALID_ID');
+    if(body.action === 'rename' && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 100 || /[\x00-\x1f\x7f]/.test(body.name))) return fail(400,'INVALID_NAME');
   } catch {return fail(400,'INVALID_REQUEST');}
+  const newName = body.action === 'rename' ? body.name!.trim() : undefined;
   const db = async (path: string, method = 'GET', payload?: object) => {
     const response = await transport(`${cfg.url}/rest/v1/${path}`, {method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000),headers:{apikey:cfg.key,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json',Prefer:'return=representation'},...(payload ? {body:JSON.stringify(payload)} : {})});
     if(!response.ok) throw new StageError(response.status === 401 || response.status === 403 ? response.status : 502, `TEST_DB_API_HTTP_${response.status}`);
@@ -62,11 +64,13 @@ export async function runStagingAction(request: Request, env: Record<string,stri
     if(body.action === 'rename' || body.action === 'delete') {
       // Only disposable fixtures created by this pilot can be changed.
       const path = `crm_contacts?id=eq.${body.id}&user_id=eq.${UID}&source=eq.${encodeURIComponent(SOURCE)}`;
-      const result = body.action === 'rename' ? await db(path,'PATCH',{full_name:'RV184B dummy contact (edited)'}) : await db(path,'DELETE');
+      const result = body.action === 'rename' ? await db(path,'PATCH',{full_name:newName}) : await db(path,'DELETE');
       if(!Array.isArray(result) || result.length !== 1 || result[0].id !== body.id || result[0].user_id !== UID || result[0].source !== SOURCE) return fail(409,'FIXTURE_NOT_CHANGED');
+      if(body.action === 'rename' && result[0].full_name !== newName) return fail(409,'RENAME_NOT_CONFIRMED');
     }
     const rows = await db(`crm_contacts?select=id,user_id,full_name,source,stage&user_id=eq.${UID}&source=eq.${encodeURIComponent(SOURCE)}&order=created_at.desc&limit=50`);
     if(!Array.isArray(rows) || rows.some(r=>r.user_id !== UID || r.source !== SOURCE || !UUID.test(r.id))) return fail(403,'OWNER_CHECK_FAILED');
+    if(body.action === 'rename' && !rows.some(r=>r.id === body.id && r.full_name === newName)) return fail(409,'RENAME_NOT_CONFIRMED');
     return {status:200,body:{ok:true,code:'TEST_CRM_CONNECTED',contacts:rows.map(r=>({id:r.id,name:r.full_name,stage:r.stage,fixture:r.source===SOURCE}))}};
   } catch (e) {
     return e instanceof StageError ? fail(e.status,e.code) : fail(503,'TEST_DB_REQUEST_FAILED');
