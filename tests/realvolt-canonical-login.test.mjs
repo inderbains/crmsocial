@@ -198,3 +198,18 @@ test('Clerk invitation link is issued only after existing brokerage authorizatio
  assert.match(s,/notify:false,ignoreExisting:false/);
  assert.match(s,/deliverResend\(\{\.\.\.system,to,subject,text:inviteText,html/);
 });
+
+test('invitation retries reuse only exact reserved agent identity and cannot silently create an independent membership',()=>{
+ const mail=read('lib/rv-system-mail-182g.ts'),page=read('app/register/page.tsx'),registration=read('app/register/membership-registration.tsx'),sso=read('app/clerk-sso/sso-client.tsx');
+ assert.ok(mail.indexOf("rv_invitation_preflight_092")<mail.indexOf("getInvitationList"));
+ assert.match(mail,/status:'pending'/);
+ assert.match(mail,/rv_invite_profile===profile&&i.publicMetadata\?\.rv_invite_uid===String\(pre.data\)/);
+ assert.match(mail,/sameEmail.length>1/);
+ assert.match(mail,/bound\[0\]\|\|await clerk.invitations.createInvitation/);
+ assert.match(mail,/invited=1&profile=/);
+ assert.match(page,/invitationProfile/);
+ assert.match(registration,/invitation&&hasTicket&&isSignedIn/);
+ assert.match(registration,/invitationProfile=\{invitationProfile\}/);
+ assert.match(sso,/requestedInvite&&\(status.data.state!=='invited'\|\|status.data.terms\?\.id!==requestedInvite\)/);
+ assert.match(sso,/rv_clerk_accept_invitation_186/);
+});
