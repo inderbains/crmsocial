@@ -1,0 +1,22 @@
+REALVOLT 184D — EXISTING WORKSPACE, CLERK DEVELOPMENT PILOT
+
+Prerequisites: 184C installed and working, existing dummy-data test database backed up, authorized test identity only. Disable real email/payment/automation integrations during testing. Use the existing 184B environment configuration; do not change keys or enable old Clerk pilot/bridge flags. The temporary production Clerk integration in Supabase must be enabled for this controlled test, as in 184C. It affects the database API globally, not just the pilot; remove it after controlled testing until full authorization is complete. Never run this against customer or financial data.
+
+Commit these nine runtime files at the EXACT paths (replace existing, add missing):
+REPLACE app/workspace-home.tsx
+REPLACE app/transactions.tsx
+REPLACE app/signvolt.tsx
+REPLACE app/open-house-manager.tsx
+REPLACE app/property-pages.tsx
+REPLACE app/clerk-production/production-frame.tsx
+ADD app/clerk-production/full-workspace/page.tsx
+ADD app/clerk-production/full-workspace/workspace-client.tsx
+ADD lib/rv-clerk-workspace-184d.ts
+
+Deploy Hostinger. Open https://realvolt.ca/clerk-production/full-workspace/ using the linked test account. The original workspace home and navigation open via Clerk; existing CRM has dummy-data CRUD, while Transactions, SignVolt, Open Houses, Property Pages show their original list interfaces read-only. Social Studio shows saved drafts. The navigation contains explicit unavailable states for Back Office, Trust & Accounting, Email Centre, Agent Website, DDF, leaderboard and profile/billing. Those modules are not operational in this pilot. The verified brokerage role does not activate financial or admin operations. No writes outside CRM or external deliveries are enabled in this UI. This is NOT the main login cutover.
+
+The client uses a fresh Clerk token and the existing identity resolver, with no service role, no synthetic Supabase session, no legacy auth fallback on the mounted pilot modules. The extra request allowlist is a client-side safeguard, not a database-wide permission boundary. Database RLS, role grants and token validation are still authoritative. Existing CRM cross-owner probes are smoke tests only. No SQL is part of this update. Keep the main login available and preserve original data.
+
+Test: open My workspace, CRM, Transactions, SignVolt, Open Houses, Property Pages, Social Studio, and sign out. Confirm legacy workspace still opens independently. Do not enter real customer data or attempt financial actions. Rollback by reverting this commit and disabling RV_CLERK_EXISTING_TEST_DB_ENABLED; remove production Clerk integration from Supabase after the controlled test. No schema modifications are installed.
+
+Local testing: 23 request-guard/transport tests passed and nine TypeScript syntax/transpilation checks passed. Full Next.js type-check/build and authenticated browser tests have not been run here. Existing source base: uploaded crmsocial-main (5)(2).zip plus 184C pilot frame. If any listed shared module was edited independently after that upload, merge rather than overwrite. Optional tests: node --test tests/rv184d.test.cjs (TypeScript installed).

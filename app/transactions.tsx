@@ -2,6 +2,7 @@
 import SmartForms from './smart-forms-116';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {getSupabase} from '../lib/supabase';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import ManualContactInput from './manual-contact-input';
 import {currentTransactionIndex} from '../lib/current-transaction.mjs';
 import AgentReports from './agent-reports';
@@ -47,12 +48,12 @@ const directSaleAttachments=(side:'listing'|'selling'):OfferAttachment[]=>[
  ...requiredOfferAttachments(side).filter(f=>!f.required)
 ];
 const acceptedOfferAllowed=/\.(pdf|png|jpe?g|docx?|xlsx?|txt)$/i;
-export default function Transactions({userId,backOffice,view,notify,initialDealId,initialFocus}:{userId:string;backOffice:boolean;view:string;initialDealId?:string;initialFocus?:string;notify:(s:string)=>void}){
+export default function Transactions({userId,backOffice,view,notify,initialDealId,initialFocus,database}:{database?:SupabaseClient;userId:string;backOffice:boolean;view:string;initialDealId?:string;initialFocus?:string;notify:(s:string)=>void}){
  const [expiry,setExpiry]=useState(''); const [summaries,setSummaries]=useState<{id:string;display_status:string;parent_listing_id:string|null}[]>([]);
  const [agentFilter,setAgentFilter]=useState('');
  const [officeAgents,setOfficeAgents]=useState<{user_id:string;full_name:string}[]>([]);
  const [fileOwnerName,setFileOwnerName]=useState('');
- useEffect(()=>{if(!backOffice)return;void(async()=>{const m=await getSupabase()!.from('brokerage_members').select('brokerage_id,role').eq('user_id',userId).maybeSingle();if(m.data?.role!=='admin')return;const r=await getSupabase()!.from('office_agents').select('user_id,full_name').eq('brokerage_id',m.data.brokerage_id);if(r.data)setOfficeAgents(r.data.filter(a=>a.user_id))})();},[backOffice,userId]);
+ useEffect(()=>{if(!backOffice)return;void(async()=>{const m=await (database??getSupabase()!).from('brokerage_members').select('brokerage_id,role').eq('user_id',userId).maybeSingle();if(m.data?.role!=='admin')return;const r=await (database??getSupabase()!).from('office_agents').select('user_id,full_name').eq('brokerage_id',m.data.brokerage_id);if(r.data)setOfficeAgents(r.data.filter(a=>a.user_id))})();},[backOffice,userId]);
  function agentLink(owner:string){const p=officeAgents.find(a=>a.user_id===owner);return backOffice&&p?<button className="text-link no-print" onClick={()=>window.dispatchEvent(new CustomEvent('realvolt:agent-profile',{detail:owner}))}>{p.full_name}</button>:null}
  const [documentRevision,setDocumentRevision]=useState(0);
  const [emailHistoryRevision,setEmailHistoryRevision]=useState(0);
@@ -70,8 +71,8 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
  const [rows,setRows]=useState<Deal[]>([]),[loadedDocs,setDocs]=useState<Doc[]>([]),[selected,setSelected]=useState<string|null>(null),[editing,setEditing]=useState<(ReturnType<typeof fresh>&{id?:string})|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true),[query,setQuery]=useState(''),[review,setReview]=useState('');
  const [listingTerms,setListingTerms]=useState<ListingTerms[]>([]),[listingFilter,setListingFilter]=useState('All statuses'),[,setTodayTick]=useState(0),[statusError,setStatusError]=useState('');
  function beginEdit(d:DealInput&{id?:string;buyer_lawyer?:Lawyer|null;seller_lawyer?:Lawyer|null}){setOfferOutcome('conditional');setOfferAttachments({});setSavedOfferAttachmentIds({});setEditing(d);setExpiry(listingTerms.find(t=>t.id===d.id)?.expiry_date||'')}
- const db=getSupabase()!;
- const loadStatuses=useCallback(async()=>{const all:ListingTerms[]=[];for(let i=0;;i+=1000){const r=await db.from('deal_listing_status').select('*').order('id').range(i,i+999);if(r.error){setStatusError('Install supabase/007_listing_status.sql to enable listing expiry and termination.');return}all.push(...r.data);if(r.data.length<1000)break}setListingTerms(all);const sr=await db.from('rv_tx_summary').select('id,display_status,parent_listing_id');if(sr.error){setStatusError(sr.error.message);return}setSummaries(sr.data||[]);setStatusError('')},[db]);
+ const db=(database??getSupabase()!);
+ const loadStatuses=useCallback(async()=>{const all:ListingTerms[]=[];for(let i=0;;i+=1000){const base=db.from('deal_listing_status').select('*');const r=await (database?base.eq('user_id',userId):base).order('id').range(i,i+999);if(r.error){setStatusError('Install supabase/007_listing_status.sql to enable listing expiry and termination.');return}all.push(...r.data);if(r.data.length<1000)break}setListingTerms(all);const summary=db.from('rv_tx_summary').select('id,display_status,parent_listing_id');const sr=await (database?summary.eq('user_id',userId):summary);if(sr.error){setStatusError(sr.error.message);return}setSummaries(sr.data||[]);setStatusError('')},[db,database,userId]);
  useEffect(()=>{void loadStatuses();const tick=()=>{setTodayTick(n=>n+1);void loadStatuses()};const timer=setInterval(tick,60000);window.addEventListener('focus',tick);return()=>{clearInterval(timer);window.removeEventListener('focus',tick)}},[loadStatuses]);
  function statusFor(d:Deal){const t=listingTerms.find(t=>t.id===d.id);return summaries.find(s=>s.id===d.id)?.display_status||(d.kind==='Sale'?(d.rv_stage||'Needs confirmation'):listingStatus(d.kind,t?.expiry_date||null,t?.termination_date||null))}
  function stageColor(d:Deal){const status=statusFor(d);if(d.kind==='Sale'&&['Sold','Completed','Archived'].includes(d.rv_stage||'')||status==='Sold')return '#c93333';if(status==='Accepted offer'||d.rv_stage==='Accepted offer')return '#d47c1f';if(status==='Active')return '#2d7a52';return null;}
@@ -110,6 +111,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
     const personal=await db.from('agent_workspace_profiles').select('full_name').eq('user_id',owner).maybeSingle();
     if(!live)return;
     if(personal.data?.full_name?.trim()){setFileOwnerName(personal.data.full_name.trim());return;}
+    if(database)return;
     const auth=await db.auth.getUser();
     if(live)setFileOwnerName(String(auth.data.user?.user_metadata?.full_name||'').trim());
    }

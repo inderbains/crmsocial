@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from 'react';
 import {CalendarDays,UploadCloud,QrCode,Users,FileText,Printer,ExternalLink,Copy,CheckCircle2,Plus,ImagePlus} from 'lucide-react';
 import {getSupabase} from '../lib/supabase';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Brand} from '../lib/designs';
 import type {PropertyData} from '../lib/properties';
 import {OPEN_HOUSE_BUCKET,OPEN_HOUSE_POSTER_TEMPLATES,documentPublicUrl,formatOpenHouseWindow,openHouseLink,openHouseLocalParts,openHouseDateTimeToIso,type OpenHousePosterTemplate,type OpenHouseEvent,type OpenHouseVisitor} from '../lib/open-house';
@@ -17,14 +18,14 @@ function QRImage({url}:{url:string}){
  if(!count)return <span>QR unavailable</span>;
  return <svg className="rv-oh-qr" viewBox={`0 0 ${count+8} ${count+8}`} role="img" aria-label="Open house QR code"><rect width={count+8} height={count+8} fill="#fff"/>{data.flatMap((r,y)=>r.map((on,x)=>on?<rect key={`${x}-${y}`} x={x+4} y={y+4} width="1" height="1" fill="#153a2b"/>:null))}</svg>;
 }
-export default function OpenHouseManager({userId,brand,notify,onOpenProfile}:{userId:string;brand:Brand;notify:(s:string)=>void;onOpenProfile?:()=>void}){
+export default function OpenHouseManager({userId,brand,notify,onOpenProfile,database,pilotEmail}:{database?:SupabaseClient;pilotEmail?:string;userId:string;brand:Brand;notify:(s:string)=>void;onOpenProfile?:()=>void}){
  const [mailVisitor,setMailVisitor]=useState<OpenHouseVisitor|null>(null);
  const [events,setEvents]=useState<OpenHouseEvent[]>([]),[visitors,setVisitors]=useState<OpenHouseVisitor[]>([]),[properties,setProperties]=useState<{id:string;payload:PropertyData}[]>([]);
  const [form,setForm]=useState<FormValues|null>(null),[sheetFile,setSheetFile]=useState<File|null>(null),[coverFile,setCoverFile]=useState<File|null>(null);
  const [selected,setSelected]=useState<OpenHouseEvent|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const [agentProfile,setAgentProfile]=useState<AgentMarketingProfile|null>(null),[officeName,setOfficeName]=useState('');
  const load=useCallback(async()=>{
-  const db=getSupabase();if(!db)return;
+  const db=(database??getSupabase());if(!db)return;
   const [e,v,p]=await Promise.all([
    db.from('open_house_events').select('*').eq('user_id',userId).order('starts_at',{ascending:false}),
    db.from('open_house_checkins').select('id,event_id,owner_user_id,contact_id,visitor_name,visitor_email,visitor_phone,marketing_consent,source,created_at,last_seen_at,sheet_opens').eq('owner_user_id',userId).order('created_at',{ascending:false}).limit(1000),
@@ -35,14 +36,14 @@ export default function OpenHouseManager({userId,brand,notify,onOpenProfile}:{us
   if(!v.error)setVisitors((v.data||[]) as OpenHouseVisitor[]);
   if(!p.error)setProperties((p.data||[]) as {id:string;payload:PropertyData}[]);
   setLoading(false);
- },[userId]);
+ },[userId,database]);
  useEffect(()=>{void load()},[load]);
- useEffect(()=>{let live=true;const db=getSupabase();if(!db)return;
+ useEffect(()=>{let live=true;const db=(database??getSupabase());if(!db)return;
   const refresh=async()=>{
    const [p,b,u]=await Promise.all([
     db.from('agent_workspace_profiles').select('full_name,professional_title,biography,public_email,public_phone,license_number,website_url,headshot_path,logo_path').eq('user_id',userId).maybeSingle(),
     db.from('brokerage_members').select('brokerages(name)').eq('user_id',userId).maybeSingle(),
-    db.auth.getUser()
+    database?Promise.resolve({data:{user:{email:pilotEmail||''}}}):db.auth.getUser()
    ]);
    if(!live)return;
    const office=b.data?.brokerages as unknown as {name?:string}|{name?:string}[]|null|undefined;
@@ -51,7 +52,7 @@ export default function OpenHouseManager({userId,brand,notify,onOpenProfile}:{us
   };
   void refresh();window.addEventListener('realvolt:agent-marketing-profile-updated',refresh);
   return()=>{live=false;window.removeEventListener('realvolt:agent-marketing-profile-updated',refresh)};
- },[userId,brand.name]);
+ },[userId,brand.name,database,pilotEmail]);
  const patch=(key:keyof FormValues,value:string)=>setForm(f=>f?{...f,[key]:value}:f);
  function edit(row?:OpenHouseEvent){if(row){const start=openHouseLocalParts(row.starts_at,row.timezone);const end=openHouseLocalParts(row.ends_at,row.timezone);setForm({auto_thank_you:!!row.auto_thank_you,id:row.id,property_id:row.property_id||'',title:row.title,address:row.address,city:row.city,event_date:start.date,start_time:start.time,end_time:end.time,timezone:row.timezone,status:row.status,sheet_path:row.sheet_path||'',cover_path:row.cover_path||'',agent_name:row.agent_name,agent_email:row.agent_email,agent_phone:row.agent_phone,brokerage_name:row.brokerage_name,poster_template:row.poster_template||'classic'});}else setForm(initial(brand,agentProfile,officeName));setSheetFile(null);setCoverFile(null);setSelected(null);}
  function refreshHostFromProfile(){setForm(f=>f?{...f,agent_name:agentProfile?.full_name||f.agent_name,agent_phone:agentProfile?.public_phone||'',agent_email:agentProfile?.public_email||'',brokerage_name:officeName}:f);notify('Agent contact details refreshed from My Profile.');}
@@ -59,7 +60,7 @@ export default function OpenHouseManager({userId,brand,notify,onOpenProfile}:{us
  async function uploadFile(eventId:string,file:File,kind:'sheet'|'cover'){
   const ext=kind==='sheet'?'pdf':file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
   const path=`${userId}/${eventId}/${crypto.randomUUID()}.${ext}`;
-  const res=await getSupabase()!.storage.from(OPEN_HOUSE_BUCKET).upload(path,file,{contentType:kind==='sheet'?'application/pdf':file.type,upsert:false,cacheControl:'3600'});
+  const res=await (database??getSupabase())!.storage.from(OPEN_HOUSE_BUCKET).upload(path,file,{contentType:kind==='sheet'?'application/pdf':file.type,upsert:false,cacheControl:'3600'});
   if(res.error)throw new Error('File upload failed: '+res.error.message);
   return path;
  }
@@ -73,7 +74,7 @@ export default function OpenHouseManager({userId,brand,notify,onOpenProfile}:{us
   if(form.status==='published'&&!form.sheet_path&&!sheetFile){notify('Upload a public marketing MLS sheet before publishing the QR code.');return}
   setBusy(true);
   try{
-   const db=getSupabase()!;
+   const db=(database??getSupabase())!;
    const base={auto_thank_you:form.auto_thank_you,user_id:userId,property_id:form.property_id||null,title:form.title.trim(),address:form.address.trim(),city:form.city.trim(),starts_at:start.toISOString(),ends_at:end.toISOString(),timezone:form.timezone,status:'draft',agent_name:form.agent_name.trim(),agent_email:form.agent_email.trim(),agent_phone:form.agent_phone.trim(),brokerage_name:form.brokerage_name.trim(),poster_template:form.poster_template};
    let id=form.id;
    if(!id){const res=await db.from('open_house_events').insert(base).select('id').single();if(res.error)throw res.error;id=res.data.id;}
