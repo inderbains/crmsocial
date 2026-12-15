@@ -1,16 +1,17 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Zap,ShieldCheck,RefreshCw} from 'lucide-react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 
 type Settings={user_id?:string;new_listing_drafts:boolean;sold_drafts:boolean;future_meta_autopost:boolean;future_email_alerts:boolean};
 const defaults:Settings={new_listing_drafts:true,sold_drafts:true,future_meta_autopost:false,future_email_alerts:false};
 type EventRow={property_id:string;event_kind:string;created_at:string};
-export default function MarketingAutomation({userId,notify}:{userId:string;notify:(s:string)=>void}){
+export default function MarketingAutomation({userId,notify,database}:{userId:string;notify:(s:string)=>void;database?:SupabaseClient}){
  const [prefs,setPrefs]=useState<Settings>(defaults),[events,setEvents]=useState<EventRow[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
- async function load(){const db=getSupabase();if(!db)return;setLoading(true);const [a,b]=await Promise.all([db.from('marketing_automation_preferences').select('user_id,new_listing_drafts,sold_drafts,future_meta_autopost,future_email_alerts').eq('user_id',userId).maybeSingle(),db.from('property_social_events').select('property_id,event_kind,created_at').order('created_at',{ascending:false}).limit(30)]);if(a.error||b.error)setError('Run migrations 016 and 017: '+(a.error||b.error)!.message);else{setError('');setPrefs(a.data||defaults);setEvents(b.data||[])}setLoading(false)}
+ async function load(){const db=database??getSupabase();if(!db)return;setLoading(true);const [a,b]=await Promise.all([db.from('marketing_automation_preferences').select('user_id,new_listing_drafts,sold_drafts,future_meta_autopost,future_email_alerts').eq('user_id',userId).maybeSingle(),db.from('property_social_events').select('property_id,event_kind,created_at').order('created_at',{ascending:false}).limit(30)]);if(a.error||b.error)setError('Run migrations 016 and 017: '+(a.error||b.error)!.message);else{setError('');setPrefs(a.data||defaults);setEvents(b.data||[])}setLoading(false)}
  useEffect(()=>{void load()},[userId]);
- async function save(e:FormEvent){e.preventDefault();const db=getSupabase();if(!db)return;setBusy(true);const {error}=await db.from('marketing_automation_preferences').upsert({...prefs,user_id:userId,future_meta_autopost:false,future_email_alerts:false});notify(error?error.message:'Automation draft rules saved. Live Meta and email publishing remain disabled.');setBusy(false)}
+ async function save(e:FormEvent){e.preventDefault();const db=database??getSupabase();if(!db)return;setBusy(true);const {error}=await db.from('marketing_automation_preferences').upsert({...prefs,user_id:userId,future_meta_autopost:false,future_email_alerts:false},{onConflict:"user_id"});notify(error?error.message:'Automation draft rules saved. Live Meta and email publishing remain disabled.');setBusy(false)}
  return <><div className="headrow"><div><h1>Listing Automations</h1><p>Automatically prepare Just Listed and Just Sold content whenever your own property page changes.</p></div><button className="btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
  <div className="notice"><ShieldCheck size={18}/><div><b>Safe publishing mode: Drafts only.</b><p>When a published property page changes to Sold, RealVolt can generate a Just Sold design draft. The new-listing draft is generated on first publication. Nothing is posted to Meta until the official authorized connection and a publishing worker are installed. Sales must be verified before changing the status.</p></div></div>
  {error&&<div className="notice" role="alert">{error}</div>}

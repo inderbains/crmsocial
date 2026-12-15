@@ -1,0 +1,16 @@
+REALVOLT 184G — SOCIAL STUDIO MODULE INTEGRATION (linked test account only)
+Requires 184F and earlier patches already installed.
+Upload the following runtime files at their exact paths:
+REPLACE app/clerk-production/full-workspace/workspace-client.tsx
+REPLACE app/meta-connections.tsx
+REPLACE app/ddf-hub.tsx
+REPLACE app/marketing-automation.tsx
+REPLACE app/email-center.tsx
+REPLACE app/meta-ads.tsx
+ADD lib/rv-clerk-workspace-184g.ts
+Deploy Hostinger. No new environment variables or SQL.
+Open https://realvolt.ca/clerk-production/full-workspace/ with the linked test account.
+Only use a backed-up test database with dummy data and disabled real payment and email services.
+Test: Brand Kit save and reload; Automations save draft rules; Meta Ads create/edit a private Draft; Email & Alerts create/edit an unscheduled Draft; Connections and DDF load existing authorized metadata. No new account authorization, importing, live advertising, publication or sending. Google Ads live widgets are intentionally not mounted in the pilot. Original legacy callers retain their existing behavior. The browser request guard is not an authorization boundary; RLS and grants are authoritative. The existing main login remains unchanged.
+Test status: 32 new guard tests and 36 prior 184F guard tests passed locally; seven changed files passed TypeScript transpile syntax checks. Full type-check/build and live UI/DB tests have not been run here. Transactions, Back Office, accounting, SignVolt and main login migration are outside this patch.
+Rollback: restore the six replaced files from the deployed 184F baseline; remove new helper after restoring the workspace client.
