@@ -25,7 +25,7 @@ function getPilotClient(): SupabaseClient {
   }});
 }
 
-export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' }) {
+export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' }) {
   const marker = MARKER + entryPath;
   const checked = useRef(false);
   const running = useRef(false);
@@ -116,6 +116,6 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     <p role="status">{message}</p>
     {ready && !complete && <button disabled={busy} onClick={start}>Continue with Clerk</button>}
     {complete && <a href="/workspace/">Open original RealVolt workspace</a>}
-    <p><a href="/?rv_legacy_login=1">Existing login</a></p>
+    <p><a href="/login/">Sign in with existing email and password</a></p>
   </main>;
 }
