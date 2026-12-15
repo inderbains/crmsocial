@@ -33,6 +33,9 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
       request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
       (request.method === 'GET' || request.method === 'HEAD') &&
       !mainLoginPilotAvailable()) {
+    if (originalWorkspaceLoginEnabled() && request.nextUrl.searchParams.get('method') !== 'email') {
+      return clerkMiddleware({authorizedParties:['https://realvolt.ca']})(request,event);
+    }
     return NextResponse.next();
   }
 
