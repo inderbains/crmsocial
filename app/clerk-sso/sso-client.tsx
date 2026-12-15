@@ -45,6 +45,8 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
   const [plan,setPlan]=useState<Plan>(membershipPlan||'agent');
   const [fullName,setFullName]=useState('');
   const [brokerageName,setBrokerageName]=useState('');
+  const [invite,setInvite]=useState<{id:string;brokerage_name:string;email:string;full_name:string;phone?:string;license_number?:string;agent_split:number;monthly_office_fee:number;monthly_software_fee:number;monthly_board_fee:number;fee_gst_rate:number;billing_method:string;start_date:string}|null>(null);
+  const [phone,setPhone]=useState(''),[licence,setLicence]=useState(''),[agree,setAgree]=useState(false);
   const pending=useRef<{db:SupabaseClient;subject:string;uid:string}|null>(null);
   const enrollRunning=useRef(false);
 
@@ -54,7 +56,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     if(localStorage.getItem(STORAGE)!==null)throw new Error('Another workspace session is present. Sign out and start again.');
     const shared=getPilotClient();
     const saved=await shared.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
-    if(saved.error||saved.data.user?.id!==uid)throw new Error('Workspace session could not be established.');
+    if(saved.error||saved.data.user?.id!==uid){await shared.auth.signOut({scope:'local'});throw new Error('Workspace session could not be established.');}
     const verified=await shared.auth.getUser();
     if(verified.error||verified.data.user?.id!==uid){await shared.auth.signOut({scope:'local'});throw new Error('Workspace identity did not match.');}
     // Do not sign out the isolated client: the same native session is now used by the workspace.
@@ -67,7 +69,8 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     event.preventDefault();const p=pending.current;if(!p||enrollRunning.current)return;
     enrollRunning.current=true;setBusy(true);setMessage('');
     try{
-      const {data,error}=await p.db.rpc('rv_clerk_enroll_186',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
+      if(invite&&!agree)throw new Error('Review and accept the brokerage terms first.');
+      const {data,error}=invite?await p.db.rpc('rv_clerk_accept_invitation_186',{p_profile:invite.id,p_name:fullName.trim(),p_phone:phone,p_licence:licence,p_expected:invite}):await p.db.rpc('rv_clerk_enroll_186',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
       if(error||data?.state!=='active'||data?.subject!==p.subject)throw new Error('Membership could not be activated. Check eligibility or contact support.');
       await enterEnrollmentWorkspace(p.db,p.uid);
     }catch(e){setMessage(e instanceof Error?e.message:'Unable to activate membership.');}
@@ -123,9 +126,14 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
         if(enrollment){
           if(error||!user||!user.email_confirmed_at||!storedSubject||!/^user_[A-Za-z0-9]+$/.test(storedSubject))throw new Error('Verified membership identity required.');
           const status=await db.rpc('rv_clerk_membership_status_186');
-          if(status.error||status.data?.subject!==storedSubject||!['active','new'].includes(status.data?.state))throw new Error('This membership requires review before workspace access.');
+          if(status.error||status.data?.subject!==storedSubject||!['active','new','invited'].includes(status.data?.state))throw new Error('This membership requires review before workspace access.');
           if(status.data.state==='active'){await enterEnrollmentWorkspace(db,user.id);return;}
           pending.current={db,subject:storedSubject,uid:user.id};
+          if(status.data.state==='invited'){
+            const terms=status.data.terms;
+            if(!terms||typeof terms.id!=='string'||terms.email?.toLowerCase()!==user.email?.toLowerCase())throw new Error('Invitation identity did not match.');
+            setInvite(terms);setFullName(terms.full_name||'');setPhone(terms.phone||'');setLicence(terms.license_number||'');
+          }
           const savedPlan=sessionStorage.getItem(PLAN);if(savedPlan==='agent'||savedPlan==='brokerage')setPlan(savedPlan);
           window.history.replaceState(null,'',entryPath);
           setEnrolling(true);setMessage('');return;
@@ -163,7 +171,8 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       if(enrollment&&!/^user_[A-Za-z0-9]+$/.test(expectedSubject!))throw new Error('Invalid membership identity.');
       const db = getPilotClient(enrollment);
       const existing = await db.auth.getSession();
-      if (existing.error || existing.data.session) throw new Error('Could not confirm a clean browser session.');
+      if(existing.error)throw new Error('Could not confirm a clean browser session.');
+      if(existing.data.session){if(!enrollment)throw new Error('Could not confirm a clean browser session.');const out=await db.auth.signOut({scope:'local'});if(out.error)throw new Error('Could not close an abandoned membership session.');}
       sessionStorage.setItem(marker, '1');
       if(enrollment){sessionStorage.setItem(EXPECTED,expectedSubject!);if(membershipPlan)sessionStorage.setItem(PLAN,membershipPlan);else sessionStorage.removeItem(PLAN);}
       else {sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);}
@@ -193,12 +202,23 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
   }, [autoStart, ready, complete]);
 
   if(enrolling&&!complete)return <form onSubmit={enroll} style={{width:'100%',maxWidth:440,display:'grid',gap:12,background:'white',padding:24,boxSizing:'border-box',borderRadius:16}}>
-    <h1>Complete your membership</h1>
-    <label>Membership type<select value={plan} onChange={e=>setPlan(e.target.value==='brokerage'?'brokerage':'agent')}><option value="agent">Independent agent</option><option value="brokerage">Brokerage</option></select></label>
+    <h1>{invite?'Accept brokerage invitation':'Complete your membership'}</h1>
+    {invite?<><p>You've been invited to {invite.brokerage_name}.</p><label>Verified email<input readOnly value={invite.email}/></label></>:<label>Membership type<select value={plan} onChange={e=>setPlan(e.target.value==='brokerage'?'brokerage':'agent')}><option value="agent">Independent agent</option><option value="brokerage">Brokerage</option></select></label>}
     <label>Full name<input required maxLength={150} value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
-    {plan==='brokerage'&&<label>Brokerage name<input required maxLength={100} value={brokerageName} onChange={e=>setBrokerageName(e.target.value)}/></label>}
-    <p>No paid subscription is activated by this step.</p>
-    <button disabled={busy} type="submit">{busy?'Activating…':'Create workspace'}</button>
+    {!invite&&plan==='brokerage'&&<label>Brokerage name<input required maxLength={100} value={brokerageName} onChange={e=>setBrokerageName(e.target.value)}/></label>}
+    {invite&&<>
+      <label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} maxLength={100}/></label>
+      <label>Licence number<input value={licence} onChange={e=>setLicence(e.target.value)} maxLength={100}/></label>
+      <div style={{background:'#e7eddf',padding:12,borderRadius:8}}>
+       <strong>Brokerage terms</strong>
+       <p>Agent split: {invite.agent_split}% · Brokerage: {100-Number(invite.agent_split)}%</p>
+       <p>Monthly office: {Number(invite.monthly_office_fee).toFixed(2)} CAD · Software: {Number(invite.monthly_software_fee).toFixed(2)} CAD · Board: {Number(invite.monthly_board_fee).toFixed(2)} CAD</p>
+       <p>GST: {invite.fee_gst_rate}% · {invite.billing_method} · Start: {invite.start_date}</p>
+      </div>
+      <label><input type="checkbox" required checked={agree} onChange={e=>setAgree(e.target.checked)}/> I accept these brokerage terms.</label>
+    </>}
+    <p>No payment is collected by this step.</p>
+    <button disabled={busy||!!invite&&!agree} type="submit">{busy?'Activating…':invite?'Accept invitation':'Create workspace'}</button>
     {message&&<p role="alert">{message}</p>}
   </form>;
   // Only a quiet, consistent transition is visible during the secure exchange.
