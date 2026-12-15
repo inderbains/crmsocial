@@ -7,7 +7,6 @@ import {
   PenLine, Sparkles, Users, X, Zap,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
-import {MAIN_LOGIN_PILOT} from '@/lib/rv-clerk-main-login-pilot';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
 
@@ -71,12 +70,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   }, []);
 
   function openAuth(next: AuthMode, selected: Plan = 'agent') {
-    if (!loginOnly && next === 'login' && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
+    if (!loginOnly && next === 'login' && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
       window.location.assign('/login/');
-      return;
-    }
-    if (!loginOnly && next === 'login' && MAIN_LOGIN_PILOT && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
-      window.location.assign('/clerk-pilot/main-login/');
       return;
     }
     if (next === 'signup' && selected === 'brokerage') { window.location.assign('/?rv_brokerage=register'); return; }
