@@ -19,8 +19,10 @@ export default async function MainLogin({searchParams}: {searchParams: Promise<{
   if (!mainLoginPilotAvailable()) {
     const clerkAvailable = originalWorkspaceLoginEnabled();
     const query = await searchParams;
-    if (clerkAvailable && query.method === 'clerk') return <ProductionFrame><ClerkSsoTest entryPath="/login/?method=clerk" /></ProductionFrame>;
-    return <MarketingLanding loginOnly clerkLoginHref={clerkAvailable ? '/login/?method=clerk' : undefined} />;
+    // Start the existing, gated Clerk OAuth flow immediately on the canonical URL.
+    // The existing email login is a separate recovery route during the pilot.
+    if (clerkAvailable && query.method !== 'email') return <ProductionFrame><ClerkSsoTest entryPath="/login/" /></ProductionFrame>;
+    return <MarketingLanding loginOnly />;
   }
   if (!MAIN_LOGIN_PILOT || clerkPilotOrigin() !== 'https://realvolt.ca' ||
       process.env.RV_CLERK_WORKSPACE_BRIDGE_ENABLED !== 'true' ||

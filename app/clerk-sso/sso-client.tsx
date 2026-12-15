@@ -28,6 +28,7 @@ function getPilotClient(): SupabaseClient {
 
 export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/' }) {
   const marker = MARKER;
+  const autoStart = entryPath === '/login/' || entryPath === '/login/?method=clerk';
   const checked = useRef(false);
   const running = useRef(false);
   const [busy, setBusy] = useState(true);
@@ -61,7 +62,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
           }
           if (localStorage.getItem(STORAGE) !== null) throw new Error('An existing workspace session is present. Use a fresh Incognito window.');
           setReady(true);
-          setMessage('Sign in with the approved Clerk test account.');
+          setMessage(autoStart ? 'Redirecting to secure sign-in…' : 'Sign in with the approved account.');
           return;
         }
         if (!q.get('code')) throw new Error('No authorization code returned. Start again from the login page.');
@@ -92,7 +93,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
       } finally { setBusy(false); }
     }
     void check();
-  }, [entryPath, marker]);
+  }, [entryPath, marker, autoStart]);
 
   async function start() {
     if (!ready || running.current) return;
@@ -120,20 +121,21 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     }
   }
 
-  // A click on the canonical login form is the sign-in request.
-  // Start the provider immediately, without another verification screen.
+  // Visiting the canonical login is the sign-in request.
+  // Start the existing OAuth flow immediately, without a second login form.
   useEffect(() => {
-    if (entryPath === '/login/?method=clerk' && ready && !complete && !running.current) void start();
+    if (autoStart && ready && !complete && !running.current) void start();
     // Run once when the initial browser/session check completes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entryPath, ready, complete]);
+  }, [autoStart, ready, complete]);
 
   return <main style={{maxWidth:640, margin:'64px auto', padding:24, color:'#193e32'}}>
     <h1>RealVolt sign-in</h1>
     <p>Sign in to your existing RealVolt workspace.</p>
     <p role="status">{message}</p>
-    {ready && !complete && <button disabled={busy} onClick={start}>Continue with Clerk</button>}
+    {!autoStart && ready && !complete && <button disabled={busy} onClick={start}>Sign in</button>}
     {complete && <a href="/workspace/">Open original RealVolt workspace</a>}
-    <p><a href="/login/">Sign in with existing email and password</a></p>
+    {!busy && !complete && <p><a href="/login/">Try sign-in again</a></p>}
+    {!busy && !complete && <p><a href="/login/?method=email">Account recovery / existing email login</a></p>}
   </main>;
 }
