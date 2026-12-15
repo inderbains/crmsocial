@@ -68,3 +68,10 @@ test('production Clerk logout is scoped to approved account and current browser 
   assert.equal((r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,p);
  }
 });
+
+test('ordinary logout returns home and old workspace login logo links home',()=>{
+ const source=read('app/realvolt-workspace.tsx');
+ const logout=source.slice(source.indexOf('async function signOut()'),source.indexOf('const navigate=',source.indexOf('async function signOut()')));
+ assert.match(logout,/window.location.replace\('\/'\);/);
+ assert.match(source,/<a className="logo" href="\/" aria-label="RealVolt homepage"/);
+});
