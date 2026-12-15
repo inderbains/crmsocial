@@ -45,3 +45,33 @@ test('canonical login automatically starts Clerk without a second login form',()
  assert.match(source,/!autoStart && ready && !complete/);
  assert.match(source,/href="\/login\/\?method=email"/);
 });
+
+test('production Clerk logout is scoped to approved account and current browser session',()=>{
+ const guard=load('lib/rv-clerk-oidc-logout.ts',{});
+ assert.equal(guard.oidcLogoutAccount(guard.OIDC_TEST_UID,'pk_live_example'),true);
+ assert.equal(guard.oidcLogoutAccount(guard.OIDC_TEST_UID,'pk_test_example'),false);
+ assert.equal(guard.oidcLogoutAccount('other-account','pk_live_example'),false);
+ assert.equal(guard.clerkLogoutAction(guard.OIDC_TEST_SUBJECT,'sess_test'),'end-session');
+ assert.equal(guard.clerkLogoutAction('other-account','sess_test'),'mismatch');
+ assert.equal(guard.clerkLogoutAction(guard.OIDC_TEST_SUBJECT,null),'mismatch');
+ assert.equal(guard.clerkLogoutAction(null,null),'signed-out');
+ const workspace=read('app/realvolt-workspace.tsx');
+ const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
+ assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
+ assert.match(logout,/if\(error\)\{notify\(error.message\);return;\}/);
+ const finish=read('app/clerk-production/sign-out/finish.tsx');
+ assert.match(finish,/await clerk.signOut\(\{sessionId,redirectUrl:'\/'\}\)/);
+ assert.match(finish,/action === 'mismatch'/);
+ assert.match(finish,/sessionStorage.getItem\(OIDC_LOGOUT_PENDING\) === '1'/);
+ for(const p of ['app/clerk-production/sign-out/page.tsx','app/clerk-production/sign-out/finish.tsx','lib/rv-clerk-oidc-logout.ts']){
+  const r=ts.transpileModule(read(p),{fileName:p,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});
+  assert.equal((r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,p);
+ }
+});
+
+test('ordinary logout returns home and old workspace login logo links home',()=>{
+ const source=read('app/realvolt-workspace.tsx');
+ const logout=source.slice(source.indexOf('async function signOut()'),source.indexOf('const navigate=',source.indexOf('async function signOut()')));
+ assert.match(logout,/window.location.replace\('\/'\);/);
+ assert.match(source,/<a className="logo" href="\/" aria-label="RealVolt homepage"/);
+});
