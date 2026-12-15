@@ -1,0 +1,9 @@
+import { notFound } from 'next/navigation';
+import ProductionFrame from '../../clerk-production/production-frame';
+import ClerkSsoTest from '../../clerk-sso/sso-client';
+import { originalWorkspaceLoginEnabled } from '../../../lib/rv-clerk-production-183';
+export const dynamic = 'force-dynamic';
+export default function LoginCallbackPage() {
+  if (!originalWorkspaceLoginEnabled()) notFound();
+  return <ProductionFrame><ClerkSsoTest entryPath="/login/callback/" /></ProductionFrame>;
+}
