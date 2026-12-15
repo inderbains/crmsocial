@@ -1,11 +1,13 @@
 'use client';
 import {SignUp,SignOutButton,useAuth} from '@clerk/nextjs';
+import ClerkSsoTest from '../clerk-sso/sso-client';
 import {OIDC_TEST_SUBJECT} from '../../lib/rv-clerk-oidc-logout';
 
 export type MembershipPlan='agent'|'brokerage';
-export default function MembershipRegistration({plan}:{plan:MembershipPlan|null}){
+export default function MembershipRegistration({plan,membershipPilot=false}:{plan:MembershipPlan|null;membershipPilot?:boolean}){
  const {isLoaded,isSignedIn,userId}=useAuth();
  if(!isLoaded)return <p role="status">Opening registration…</p>;
+ if(isSignedIn && membershipPilot && userId) return <ClerkSsoTest entryPath="/login/" membershipPilot expectedSubject={userId} membershipPlan={plan||undefined}/>;
  if(isSignedIn){
   return <section style={{width:'100%',background:'white',border:'1px solid #dce4d8',borderRadius:16,padding:24,boxSizing:'border-box'}}>
    <h2>{userId===OIDC_TEST_SUBJECT?'Your RealVolt account is ready':'Your Clerk identity is signed in'}</h2>
