@@ -110,6 +110,14 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     }
   }
 
+  // A click on the canonical login form is the sign-in request.
+  // Start the provider immediately, without another verification screen.
+  useEffect(() => {
+    if (entryPath === '/login/?method=clerk' && ready && !complete && !running.current) void start();
+    // Run once when the initial browser/session check completes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryPath, ready, complete]);
+
   return <main style={{maxWidth:640, margin:'64px auto', padding:24, color:'#193e32'}}>
     <h1>RealVolt sign-in</h1>
     <p>Sign in to your existing RealVolt workspace.</p>
