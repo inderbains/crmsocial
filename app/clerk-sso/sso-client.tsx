@@ -55,6 +55,12 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
         if (entryPath === CALLBACK && (!initiated || !q.get('code'))) {
           throw new Error('No matching sign-in request or authorization code was received. Start again from the login page.');
         }
+        // A new explicit visit to the login page can restart an abandoned request.
+        // Never treat an abandoned marker as proof that a callback completed.
+        if (autoStart && initiated && !q.has('code') && !window.location.hash) {
+          sessionStorage.removeItem(marker);
+          initiated = false;
+        }
         if (!initiated) {
           if (q.has('code') || q.has('error') || q.has('error_description') || window.location.hash) {
             window.history.replaceState(null, '', entryPath);
@@ -130,8 +136,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
   }, [autoStart, ready, complete]);
 
   return <main style={{maxWidth:640, margin:'64px auto', padding:24, color:'#193e32'}}>
-    <h1>RealVolt sign-in</h1>
-    <p>Sign in to your existing RealVolt workspace.</p>
+    <h1>{busy || complete ? 'Opening your workspace…' : 'RealVolt sign-in'}</h1>
     <p role="status">{message}</p>
     {!autoStart && ready && !complete && <button disabled={busy} onClick={start}>Sign in</button>}
     {complete && <a href="/workspace/">Open original RealVolt workspace</a>}
