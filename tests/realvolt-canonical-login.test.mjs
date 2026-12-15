@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import vm from 'node:vm';
 const read = p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/login/layout.tsx','app/login/page.tsx','app/login/branded-login.tsx','app/login/callback/page.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
+const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/login/layout.tsx','app/login/page.tsx','app/login/branded-login.tsx','app/login/callback/page.tsx','app/workspace/page.tsx','app/workspace/clerk-logout.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
 const prod={RV_CLERK_PRODUCTION_VERIFY:'true',NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_live_test',CLERK_SECRET_KEY:'sk_live_test',RV_CLERK_ORIGINAL_WORKSPACE_TEST:'true',RV_CLERK_EXISTING_TEST_DB_ENABLED:'true'};
 const dev={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_test_dummy',CLERK_SECRET_KEY:'sk_test_dummy',RV_CLERK_PILOT_ENABLED:'true',RV_CLERK_PILOT_ORIGIN:'https://realvolt.ca',NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT:'true',RV_CLERK_WORKSPACE_BRIDGE_ENABLED:'true',RV_CLERK_LINK_PROBE_ENABLED:'true'};
-function load(path,env,deps={}){
+function load(path,env,deps={},globals={}){
  const code=ts.transpileModule(read(path),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
- const exports={};vm.runInNewContext(code,{exports,process:{env},URL,require:id=>{if(!(id in deps))throw Error('Unexpected import: '+id);return deps[id];}});return exports;
+ const exports={};vm.runInNewContext(code,{exports,process:{env},URL,...globals,require:id=>{if(!(id in deps))throw Error('Unexpected import: '+id);return deps[id];}});return exports;
 }
 function auth(env){const pilot=load('lib/rv-clerk-pilot-181.ts',env),main=load('lib/rv-clerk-main-login-pilot.ts',env),production=load('lib/rv-clerk-production-183.ts',env);const routing=load('lib/rv-clerk-routing-183b.ts',env,{'./rv-clerk-pilot-181':pilot,'./rv-clerk-main-login-pilot':main});return {pilot,main,production,routing};}
 function route(env,path,host='realvolt.ca'){
@@ -19,7 +19,7 @@ function route(env,path,host='realvolt.ca'){
 }
 function loginPage(env){const {pilot,main,production,routing}=auth(env);const jsx=(type,props)=>({type,props});return load('app/login/page.tsx',env,{'react/jsx-runtime':{jsx,jsxs:jsx},'@clerk/nextjs':{ClerkProvider:'clerk-provider'},'@clerk/nextjs/server':{auth:async()=>{throw Error('Clerk must not be used for normal login')}},'next/navigation':{notFound:()=>{throw Error('not found')}},'../../lib/rv-clerk-pilot-181':pilot,'../../lib/rv-clerk-routing-183b':routing,'../../lib/rv-clerk-production-183':production,'../../lib/rv-clerk-main-login-pilot':main,'../../components/rv-marketing/MarketingLanding':{default:'existing-email',__esModule:true},'../clerk-production/production-frame':{default:'production-frame',__esModule:true},'./branded-login':{default:'branded-login',__esModule:true},'../clerk-pilot/open-workspace/enter':{default:'dev-workspace',__esModule:true}}).default;}
 test('all changed login sources transpile without syntax errors',()=>{for(const p of files){const r=ts.transpileModule(read(p),{fileName:p,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});assert.equal((r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,p);}});
-test('only the enabled branded login uses production Clerk middleware',()=>{for(const e of [{},prod])for(const p of ['/login','/login/','/login/?method=clerk&code=example','/workspace/','/accept-invitation/','/?rv_agent=activate'])assert.equal(route(e,p).type,'next',p);const env={...prod,RV_CLERK_OIDC_READY:'true'};for(const p of ['/login','/login/','/login/?method=clerk'])assert.equal(route(env,p).type,'clerk',p);for(const p of ['/login/?method=email','/workspace/','/accept-invitation/','/?rv_agent=activate'])assert.equal(route(env,p).type,'next',p);});
+test('enabled branded login and canonical workspace initialize Clerk without requiring a Clerk session',()=>{for(const e of [{},prod])for(const p of ['/login','/login/','/login/?method=clerk&code=example','/workspace/','/accept-invitation/','/?rv_agent=activate'])assert.equal(route(e,p).type,'next',p);const env={...prod,RV_CLERK_OIDC_READY:'true'};for(const p of ['/login','/login/','/login/?method=clerk','/workspace/'])assert.equal(route(env,p).type,'clerk',p);for(const p of ['/login/?method=email','/accept-invitation/','/?rv_agent=activate'])assert.equal(route(env,p).type,'next',p);});
 test('the explicitly configured development login and production verification retain their original middleware',()=>{assert.equal(route(dev,'/login/').type,'clerk');assert.equal(route(prod,'/clerk-production/').type,'clerk');assert.equal(route(prod,'/clerk-production/status/').type,'next');assert.equal(route({},'/clerk-production/').status,404);assert.equal(route(prod,'/register/').type,'redirect');});
 test('public email login remains available without OIDC or development keys',async()=>{for(const e of [{},prod])for(const method of [undefined,'clerk']){const rendered=await loginPage(e)({searchParams:Promise.resolve({method})});assert.equal(rendered.type,'existing-email');assert.equal(rendered.props.loginOnly,true);assert.equal(rendered.props.clerkLoginHref,undefined);}});
 test('Clerk option is enabled only with a configured provider and explicit pilot approval',async()=>{const env={...prod,RV_CLERK_OIDC_READY:'true'};assert.equal(auth(env).production.originalWorkspaceLoginEnabled(),true);for(const k of ['RV_CLERK_OIDC_READY','RV_CLERK_PRODUCTION_VERIFY','RV_CLERK_ORIGINAL_WORKSPACE_TEST','RV_CLERK_EXISTING_TEST_DB_ENABLED'])assert.equal(auth({...env,[k]:'false'}).production.originalWorkspaceLoginEnabled(),false);for (const method of [undefined,'clerk']) {const r=await loginPage(env)({searchParams:Promise.resolve({method})});assert.equal(r.type,'clerk-provider');assert.equal(r.props.children.type,'production-frame');assert.equal(r.props.children.props.children.type,'branded-login');}const recovery=await loginPage(env)({searchParams:Promise.resolve({method:'email'})});assert.equal(recovery.type,'existing-email');assert.equal(recovery.props.clerkLoginHref,undefined);});
@@ -101,4 +101,31 @@ test('successful sign-in has only a minimal transition and automatic workspace n
  assert.match(source,/window.location.replace\('\/workspace\/'\)/);
  assert.match(source,/setReady\(false\);\s*setMessage\(e instanceof Error/);
  assert.match(source,/user.id !== UID/);
+});
+
+test('workspace logout uses the prepared matching Clerk browser session or falls back safely',async()=>{
+ const guard=load('lib/rv-clerk-oidc-logout.ts',{});
+ const jsx=(type,props)=>({type,props});
+ const exercise=async({user,session,loaded=true,fail=false})=>{
+  const calls=[];
+  const clerk={loaded,user,session,signOut:async opts=>{calls.push(['signOut',opts.sessionId,opts.redirectUrl]);if(fail)throw Error('network');}};
+  const mod=load('app/workspace/clerk-logout.tsx',{},{
+   'react/jsx-runtime':{jsx,jsxs:jsx},react:{useCallback:fn=>fn},
+   '@clerk/nextjs':{useAuth:()=>({isLoaded:loaded}),useClerk:()=>clerk},
+   '../realvolt-workspace':{default:'workspace',__esModule:true},
+   '../../lib/rv-clerk-oidc-logout':guard
+  },{window:{location:{replace:url=>calls.push(['navigate',url])}},sessionStorage:{removeItem:()=>{}}});
+  const ok=await mod.default().props.finishClerkLogout();
+  return {ok,calls};
+ };
+ const active={user:{id:guard.OIDC_TEST_SUBJECT},session:{id:'sess_example'}};
+ assert.deepEqual(await exercise(active),{ok:true,calls:[['signOut','sess_example','/'],['navigate','/']]});
+ assert.deepEqual(await exercise({...active,fail:true}),{ok:false,calls:[['signOut','sess_example','/']]});
+ assert.deepEqual(await exercise({...active,user:{id:'other'}}),{ok:false,calls:[]});
+ assert.deepEqual(await exercise({...active,loaded:false}),{ok:false,calls:[]});
+ assert.deepEqual(await exercise({user:null,session:null}),{ok:true,calls:[['navigate','/']]});
+ const workspace=read('app/realvolt-workspace.tsx');
+ const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
+ assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf('await finishClerkLogout()'));
+ assert.ok(logout.indexOf('await finishClerkLogout()') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
 });
