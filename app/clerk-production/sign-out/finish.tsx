@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth, useClerk } from '@clerk/nextjs';
-import { clerkLogoutAction, OIDC_LOGOUT_PENDING } from '../../../lib/rv-clerk-oidc-logout';
-export default function FinishClerkLogout() {
+import { clerkLogoutAction, OIDC_LOGOUT_PENDING, OIDC_LOGOUT_SUBJECT, OIDC_TEST_SUBJECT } from '../../../lib/rv-clerk-oidc-logout';
+export default function FinishClerkLogout({membershipPilot=false}:{membershipPilot?:boolean}) {
   const clerk = useClerk();
   const {isLoaded, userId, sessionId} = useAuth();
   const attempted = useRef(false);
@@ -12,7 +12,9 @@ export default function FinishClerkLogout() {
   const [message,setMessage] = useState('Finishing secure sign-out…');
   const finish = useCallback(async () => {
     if (!isLoaded || running.current) return;
-    const action = clerkLogoutAction(userId,sessionId);
+    let expected=OIDC_TEST_SUBJECT;
+    if(membershipPilot)try{expected=sessionStorage.getItem(OIDC_LOGOUT_SUBJECT)||OIDC_TEST_SUBJECT;}catch{/* Keep restricted fallback. */}
+    const action = clerkLogoutAction(userId,sessionId,expected);
     if (action === 'mismatch') {
       setMessage('A different Clerk account is active. Its session has not been changed.');
       setNeedsAction(true);
@@ -27,7 +29,7 @@ export default function FinishClerkLogout() {
         await clerk.signOut({sessionId,redirectUrl:'/'});
       }
       try {
-        sessionStorage.removeItem(OIDC_LOGOUT_PENDING);
+        sessionStorage.removeItem(OIDC_LOGOUT_PENDING);sessionStorage.removeItem(OIDC_LOGOUT_SUBJECT);
         sessionStorage.removeItem('rv-clerk-workspace-pending-v2');
       } catch { /* Navigation hints only. */ }
       window.location.replace('/');
@@ -35,7 +37,7 @@ export default function FinishClerkLogout() {
       setMessage('Clerk sign-out could not be completed. Please retry.');
       setNeedsAction(true);
     } finally { running.current = false; setBusy(false); }
-  },[clerk,isLoaded,userId,sessionId]);
+  },[clerk,isLoaded,userId,sessionId,membershipPilot]);
   useEffect(() => {
     if (!isLoaded || attempted.current) return;
     attempted.current = true;
