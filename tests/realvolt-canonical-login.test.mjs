@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import vm from 'node:vm';
 const read = p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/login/layout.tsx','app/login/page.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
+const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/login/layout.tsx','app/login/page.tsx','app/login/callback/page.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
 const prod={RV_CLERK_PRODUCTION_VERIFY:'true',NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_live_test',CLERK_SECRET_KEY:'sk_live_test',RV_CLERK_ORIGINAL_WORKSPACE_TEST:'true',RV_CLERK_EXISTING_TEST_DB_ENABLED:'true'};
 const dev={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_test_dummy',CLERK_SECRET_KEY:'sk_test_dummy',RV_CLERK_PILOT_ENABLED:'true',RV_CLERK_PILOT_ORIGIN:'https://realvolt.ca',NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT:'true',RV_CLERK_WORKSPACE_BRIDGE_ENABLED:'true',RV_CLERK_LINK_PROBE_ENABLED:'true'};
 function load(path,env,deps={}){
@@ -18,9 +18,22 @@ function route(env,path,host='realvolt.ca'){
  return proxy({nextUrl:new URL('https://'+host+path),headers:new Map([['host',host]]),method:'GET'},{});
 }
 function loginPage(env){const {pilot,main,production,routing}=auth(env);const jsx=(type,props)=>({type,props});return load('app/login/page.tsx',env,{'react/jsx-runtime':{jsx,jsxs:jsx},'@clerk/nextjs':{},'@clerk/nextjs/server':{auth:async()=>{throw Error('Clerk must not be used for normal login')}},'next/navigation':{notFound:()=>{throw Error('not found')}},'../../lib/rv-clerk-pilot-181':pilot,'../../lib/rv-clerk-routing-183b':routing,'../../lib/rv-clerk-production-183':production,'../../lib/rv-clerk-main-login-pilot':main,'../../components/rv-marketing/MarketingLanding':{default:'existing-email',__esModule:true},'../clerk-production/production-frame':{default:'production-frame',__esModule:true},'../clerk-sso/sso-client':{default:'clerk-sso',__esModule:true},'../clerk-pilot/open-workspace/enter':{default:'dev-workspace',__esModule:true}}).default;}
-test('all seven changed sources transpile without syntax errors',()=>{for(const p of files){const r=ts.transpileModule(read(p),{fileName:p,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});assert.equal((r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,p);}});
+test('all changed login sources transpile without syntax errors',()=>{for(const p of files){const r=ts.transpileModule(read(p),{fileName:p,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});assert.equal((r.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error).length,0,p);}});
 test('normal login and callback routes do not enter Clerk verification',()=>{for(const e of [{},prod,{...prod,RV_CLERK_OIDC_READY:'true'}])for(const p of ['/login','/login/','/login/?method=clerk&code=example','/workspace/','/accept-invitation/','/?rv_agent=activate'])assert.equal(route(e,p).type,'next',p);});
 test('the explicitly configured development login and production verification retain their original middleware',()=>{assert.equal(route(dev,'/login/').type,'clerk');assert.equal(route(prod,'/clerk-production/').type,'clerk');assert.equal(route(prod,'/clerk-production/status/').type,'next');assert.equal(route({},'/clerk-production/').status,404);assert.equal(route(prod,'/register/').type,'redirect');});
 test('public email login remains available without OIDC or development keys',async()=>{for(const e of [{},prod])for(const method of [undefined,'clerk']){const rendered=await loginPage(e)({searchParams:Promise.resolve({method})});assert.equal(rendered.type,'existing-email');assert.equal(rendered.props.loginOnly,true);assert.equal(rendered.props.clerkLoginHref,undefined);}});
 test('Clerk option is enabled only with a configured provider and explicit pilot approval',async()=>{const env={...prod,RV_CLERK_OIDC_READY:'true'};assert.equal(auth(env).production.originalWorkspaceLoginEnabled(),true);for(const k of ['RV_CLERK_OIDC_READY','RV_CLERK_PRODUCTION_VERIFY','RV_CLERK_ORIGINAL_WORKSPACE_TEST','RV_CLERK_EXISTING_TEST_DB_ENABLED'])assert.equal(auth({...env,[k]:'false'}).production.originalWorkspaceLoginEnabled(),false);assert.equal((await loginPage(env)({searchParams:Promise.resolve({})})).props.clerkLoginHref,'/login/?method=clerk');const r=await loginPage(env)({searchParams:Promise.resolve({method:'clerk'})});assert.equal(r.type,'production-frame');assert.equal(r.props.children.type,'clerk-sso');assert.equal(r.props.children.props.entryPath,'/login/?method=clerk');});
 test('existing invitation and managed Resend delivery contracts remain intact',()=>{const edge=read('supabase/functions/agent-office/index.ts'),home=read('app/page.tsx'),invite=read('app/accept-invitation/page.tsx'),mail=read('lib/rv-system-mail-182g.ts'),sign=read('supabase/functions/signvolt/index.ts');assert.match(edge,/inviteUrl\.searchParams\.set\('rv_agent','activate'\)/);assert.match(edge,/inviteUrl\.hash=new URLSearchParams\(\{token_hash:hash\}\)/);assert.match(home,/q\.get\('rv_agent'\)==='activate'/);assert.match(edge,/action:'managed-agent-invite'/);assert.match(invite,/normal\.auth\.signInWithPassword/);assert.match(invite,/rv_accept_invitation/);assert.match(invite,/getUser\(\)/);assert.match(mail,/deliverResend/);assert.match(mail,/RESEND_API_KEY/);assert.match(mail,/rv182g_reserve_brokerage/);assert.match(sign,/managed-signvolt-v2-lookup/);});
+
+test('dedicated OAuth callback stays gated and independent of query parameters',()=>{
+ const env={...prod,RV_CLERK_OIDC_READY:'true'};
+ assert.equal(route(env,'/login/callback/?code=example').type,'next');
+ assert.equal(route(env,'/login/callback/').type,'next');
+ assert.equal(route(prod,'/login/callback/').status,404);
+ const source=read('app/clerk-sso/sso-client.tsx');
+ assert.match(source,/const CALLBACK = '\/login\/callback\/'/);
+ assert.match(source,/redirectTo: `\$\{ORIGIN\}\$\{CALLBACK\}`/);
+ assert.match(source,/entryPath === CALLBACK && \(!initiated \|\| !q.get\('code'\)\)/);
+ assert.match(source,/hash.has\('error'\)/);
+ assert.match(source,/window.location.replace\('\/workspace\/'\)/);
+});
