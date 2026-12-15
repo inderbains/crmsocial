@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LayoutDashboard,Sparkles,CalendarDays,Files,Link2,Palette,Plus,ArrowUpRight,X,Zap,LogOut,House,Menu,Building2,ShieldCheck} from 'lucide-react';
 import {getSupabase} from '../lib/supabase';
+import {oidcLogoutAccount,OIDC_LOGOUT_PENDING} from '../lib/rv-clerk-oidc-logout';
 import {PILOT_ENTERED_KEY,PILOT_LOGOUT_KEY,PILOT_DUMMY_UID} from '../lib/rv-clerk-main-login-pilot';
 import {defaultBrand,newDraft,draftFromProperty,photos,templates,designFormats,exportFilename,type Brand,type Draft,type DesignFormat} from '../lib/designs';
 import type {PropertyData} from '../lib/properties';
@@ -170,8 +171,10 @@ export default function Workspace(){
   if(!allowNavigation())return;
   let pilot=false;
   try{pilot=user?.id===PILOT_DUMMY_UID&&sessionStorage.getItem(PILOT_ENTERED_KEY)==='1';}catch{/* UI marker only */}
-  const {error}=await getSupabase()!.auth.signOut(pilot?{scope:'local'}:undefined);
+  const productionClerk=oidcLogoutAccount(user?.id,process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  const {error}=await getSupabase()!.auth.signOut(pilot||productionClerk?{scope:'local'}:undefined);
   if(error){notify(error.message);return;}
+  if(productionClerk){try{sessionStorage.setItem(OIDC_LOGOUT_PENDING,'1');}catch{/* completion page has explicit button */}window.location.replace('/clerk-production/sign-out/');return;}
   if(pilot){try{sessionStorage.removeItem(PILOT_ENTERED_KEY);sessionStorage.setItem(PILOT_LOGOUT_KEY,'1');}catch{/* completion page has explicit button */}window.location.assign('/logout/');}
  }
  const navigate=(p:Page)=>{setNotificationDeal(undefined);setNotificationFocus(undefined);if(p==='Back Office'&&!isBrokerageAdmin){notify('Only verified brokerage administrators can open Back Office.');return;}if(!allowNavigation())return;const nextSection=p==='Transactions'?'All transactions':p==='Back Office'?'Dashboard':p==='SignVolt'?'All requests':'Overview';if(p!==page||nextSection!==sectionView)rememberNavigation(p,nextSection);setMobileMenuOpen(false);setProfileAgent('');setPage(p);setSectionView(nextSection);window.scrollTo(0,0)};
