@@ -126,8 +126,8 @@ test('workspace logout uses the prepared matching Clerk browser session or falls
  assert.deepEqual(await exercise({user:null,session:null}),{ok:true,calls:[['navigate','/']]});
  const workspace=read('app/realvolt-workspace.tsx');
  const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
- assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf('await finishClerkLogout()'));
- assert.ok(logout.indexOf('await finishClerkLogout()') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
+ assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf('await finishClerkLogout(expectedSubject)'));
+ assert.ok(logout.indexOf('await finishClerkLogout(expectedSubject)') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
 });
 
 test('Clerk registration route is restricted to existing production gate and legacy fallback is preserved',()=>{
@@ -144,4 +144,44 @@ test('Clerk registration route is restricted to existing production gate and leg
  assert.doesNotMatch(registration,/\.rpc\(|\.auth\.signUp\(|\.insert\(/);
  const landing=read('components/rv-marketing/MarketingLanding.tsx');
  assert.match(landing,/window.location.assign\('\/register\/\?plan='/);
+});
+
+test('membership pilot requires an explicit separate opt-in',()=>{
+ const env={...prod,RV_CLERK_OIDC_READY:'true'};
+ assert.equal(auth(env).production.clerkMembershipPilotEnabled(),false);
+ assert.equal(auth({...env,RV_CLERK_MEMBERSHIP_PILOT:'true'}).production.clerkMembershipPilotEnabled(),true);
+ assert.equal(auth({...env,RV_CLERK_OIDC_READY:'false',RV_CLERK_MEMBERSHIP_PILOT:'true'}).production.clerkMembershipPilotEnabled(),false);
+});
+test('new enrollment has isolated session and exact provider identity check',()=>{
+ const s=read('app/clerk-sso/sso-client.tsx');
+ assert.match(s,/storageKey:'rv-clerk-membership-186'/);
+ assert.match(s,/status.data\?\.subject!==storedSubject/);
+ assert.match(s,/rv_clerk_membership_status_186/);
+ assert.match(s,/rv_clerk_enroll_186/);
+ assert.match(s,/rv_clerk_accept_invitation_186/);
+ assert.match(s,/saved.data.user\?\.id!==uid/);
+ assert.match(s,/p_expected:invite/);
+ assert.match(s,/invite&&!agree/);
+});
+test('membership SQL derives user and identity, preserves brokerage eligibility and exact reserved invitation',()=>{
+ const sql=read('supabase/186_clerk_membership_enrollment.sql');
+ assert.match(sql,/WHERE id=auth.uid\(\) FOR UPDATE/);
+ assert.match(sql,/i.provider='custom:clerk-realvolt'/);
+ assert.match(sql,/i.identity_data->>'email_verified'='true'/);
+ assert.match(sql,/ENABLE ROW LEVEL SECURITY/);
+ assert.match(sql,/public.rv_brokerage_eligible_093\(u.email\)/);
+ assert.match(sql,/public.rv_register_brokerage_091\(p_name,a,u.email\)/);
+ assert.match(sql,/rv_platform_private.invite_identity_ok_092\(u.id,p.id\)/);
+ assert.match(sql,/actual IS DISTINCT FROM p_expected/);
+ assert.match(sql,/VALUES\(u.id,p.brokerage_id,'agent'\)/);
+ assert.doesNotMatch(sql,/UPDATE auth.users|DISABLE ROW LEVEL SECURITY|DELETE FROM/);
+});
+test('new member logout uses only the exact Clerk identity',()=>{
+ const guard=load('lib/rv-clerk-oidc-logout.ts',{});
+ const user={email_confirmed_at:'confirmed',identities:[{provider:'custom:clerk-realvolt',id:'user_NewMember',identity_data:{sub:'user_NewMember'}}]};
+ assert.equal(guard.membershipLogoutSubject(user),'user_NewMember');
+ assert.equal(guard.membershipLogoutSubject({...user,email_confirmed_at:undefined}),undefined);
+ assert.equal(guard.membershipLogoutSubject({...user,identities:[]}),undefined);
+ assert.equal(guard.clerkLogoutAction('user_NewMember','sess_new','user_NewMember'),'end-session');
+ assert.equal(guard.clerkLogoutAction('user_Other','sess_new','user_NewMember'),'mismatch');
 });
