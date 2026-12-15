@@ -1,0 +1,18 @@
+REALVOLT 185 — ORIGINAL WORKSPACE SESSION BRIDGE (APPROVED DUMMY TEST ACCOUNT ONLY)
+
+Use the existing test-data Supabase project only. Back it up first and disable live email, payments, ad publishing and automation workers for the test. Restrict Clerk sign-up/access to your approved test account. No new project, keys, OAuth provider, or module-by-module edits. Do not use for customers or admins.
+
+1. Run 185_original_workspace_test.sql in Supabase SQL Editor as postgres. Expected: 185 original workspace test bridge prepared. It adds a private one-time session claim ledger and two service-role-only functions; no existing policy or customer data changes.
+2. Upload five runtime files at their exact paths:
+   ADD lib/rv-clerk-original-185.ts
+   ADD app/api/rv-clerk-original-workspace/route.ts
+   REPLACE app/clerk-production/production-session.tsx
+   ADD app/clerk-production/sign-out/page.tsx
+   REPLACE app/realvolt-workspace.tsx (only the existing sign-out handler is changed)
+3. Hostinger: add RV_CLERK_ORIGINAL_WORKSPACE_TEST=true. Keep RV_CLERK_EXISTING_TEST_DB_ENABLED=true and RV_CLERK_PRODUCTION_VERIFY=true. Keep existing development-pilot flags false, production Clerk keys and Supabase/Resend keys unchanged. Production Clerk Third-Party Auth must be enabled in the test Supabase project, as for 184B. Redeploy.
+4. Open a fresh Incognito window; https://realvolt.ca/clerk-production/; sign in with real2volt@gmail.com via Google. Click Open original RealVolt workspace within 2 minutes of a fresh Clerk sign-in. It opens the original /workspace/ with the ordinary Supabase user session, original module UI and existing permissions. If there is an old session, sign out first; never overwrite an existing user. A failed claim requires a fresh Clerk sign-in. Test only dummy data; do not send actual external emails or move funds.
+5. Test ordinary module navigation/actions and sign out from the original workspace. The flow attempts to sign out of both systems. Verify both sessions are ended. After testing disable RV_CLERK_ORIGINAL_WORKSPACE_TEST, redeploy, revoke issued Supabase test sessions and Clerk sessions, and remove the Production Clerk Third-Party Auth integration until production authorization is approved. Removing the integration alone does not revoke issued Supabase sessions. Existing legacy login remains available.
+
+SECURITY LIMITS: The bridge independently verifies the production JWT signature and recent first-factor authentication; Supabase validates the same token and resolves the exact linked account. It checks account eligibility, rejects administrators and MFA-enrolled Supabase accounts, and atomically claims each Clerk session at most once. It then uses the original admin magic-link generation/verification technique to issue an ordinary Supabase session without sending an email. This is NOT production SSO: immediate Clerk revocation is not checked, the resulting Supabase session has an independent lifetime, and the test-account role could change later. No customer or privileged access should use this mechanism. A supported production OIDC flow or independently audited session lifecycle is still required for unrestricted cutover. The main login and original features are not otherwise changed; SignVolt and Resend integrations are not rebuilt.
+
+TEST STATUS: local guard/crypto tests and TypeScript syntax checks only; SQL, full Next.js build, live login, sign-out and module functionality not tested here.

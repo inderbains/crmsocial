@@ -1,70 +1,130 @@
 TAP version 13
-# Subtest: buyer-side deposit retains only own gross plus GST, both sides recorded
-ok 1 - buyer-side deposit retains only own gross plus GST, both sides recorded
+# Subtest: explicit test flags and exact database required
+ok 1 - explicit test flags and exact database required
   ---
-  duration_ms: 0.969523
+  duration_ms: 1.140325
   type: 'test'
   ...
-# Subtest: seller-side deposit may be held by our brokerage
-ok 2 - seller-side deposit may be held by our brokerage
+# Subtest: signed fresh fixed-account token accepted
+ok 2 - signed fresh fixed-account token accepted
   ---
-  duration_ms: 0.161947
+  duration_ms: 16.928823
   type: 'test'
   ...
-# Subtest: other brokerage deposit is not our money
-ok 3 - other brokerage deposit is not our money
+# Subtest: wrong user
+ok 3 - wrong user
   ---
-  duration_ms: 0.154076
+  duration_ms: 1.337236
   type: 'test'
   ...
-# Subtest: deposit shortage never produces negative balance
-ok 4 - deposit shortage never produces negative balance
+# Subtest: wrong issuer
+ok 4 - wrong issuer
   ---
-  duration_ms: 0.108519
+  duration_ms: 0.781324
   type: 'test'
   ...
-# Subtest: CIR contains no agent split or monthly deduction data
-ok 5 - CIR contains no agent split or monthly deduction data
+# Subtest: wrong azp
+ok 5 - wrong azp
   ---
-  duration_ms: 13.827719
+  duration_ms: 0.719293
   type: 'test'
   ...
-# Subtest: conditional sale does not route to accounting even after scheduled completion passes
-ok 6 - conditional sale does not route to accounting even after scheduled completion passes
+# Subtest: wrong role
+ok 6 - wrong role
   ---
-  duration_ms: 0.304477
+  duration_ms: 0.869114
   type: 'test'
   ...
-# Subtest: firm sale awaits real completion, not scheduled date
-ok 7 - firm sale awaits real completion, not scheduled date
+# Subtest: impersonated
+ok 7 - impersonated
   ---
-  duration_ms: 0.137202
+  duration_ms: 0.705422
   type: 'test'
   ...
-# Subtest: completed sale awaits cleared commission receipt
-ok 8 - completed sale awaits cleared commission receipt
+# Subtest: inactive
+ok 8 - inactive
   ---
-  duration_ms: 0.106096
+  duration_ms: 0.702348
   type: 'test'
   ...
-# Subtest: leaderboard SQL uses firm date and explicit stage, not scheduled completion
-ok 9 - leaderboard SQL uses firm date and explicit stage, not scheduled completion
+# Subtest: expired
+ok 9 - expired
   ---
-  duration_ms: 0.304777
+  duration_ms: 0.830467
   type: 'test'
   ...
-# Subtest: payout guard present, confirmation separate from receipt, privileged function permissions explicit
-ok 10 - payout guard present, confirmation separate from receipt, privileged function permissions explicit
+# Subtest: stale factor
+ok 10 - stale factor
   ---
-  duration_ms: 0.330875
+  duration_ms: 1.454079
   type: 'test'
   ...
-1..10
-# tests 10
+# Subtest: missing factor
+ok 11 - missing factor
+  ---
+  duration_ms: 0.954069
+  type: 'test'
+  ...
+# Subtest: future issued
+ok 12 - future issued
+  ---
+  duration_ms: 0.730029
+  type: 'test'
+  ...
+# Subtest: wrong signature rejected
+ok 13 - wrong signature rejected
+  ---
+  duration_ms: 0.674376
+  type: 'test'
+  ...
+# Subtest: approved flow returns original UUID
+ok 14 - approved flow returns original UUID
+  ---
+  duration_ms: 0.228688
+  type: 'test'
+  ...
+# Subtest: unlinked
+ok 15 - unlinked
+  ---
+  duration_ms: 0.128631
+  type: 'test'
+  ...
+# Subtest: ineligible
+ok 16 - ineligible
+  ---
+  duration_ms: 0.161209
+  type: 'test'
+  ...
+# Subtest: MFA or account failure
+ok 17 - MFA or account failure
+  ---
+  duration_ms: 0.158183
+  type: 'test'
+  ...
+# Subtest: replay
+ok 18 - replay
+  ---
+  duration_ms: 0.092577
+  type: 'test'
+  ...
+# Subtest: wrong issued user revoked before response
+ok 19 - wrong issued user revoked before response
+  ---
+  duration_ms: 0.147107
+  type: 'test'
+  ...
+# Subtest: post-issue eligibility change revokes session
+ok 20 - post-issue eligibility change revokes session
+  ---
+  duration_ms: 0.141228
+  type: 'test'
+  ...
+1..20
+# tests 20
 # suites 0
-# pass 10
+# pass 20
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 85.703493
+# duration_ms 155.651763
