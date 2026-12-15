@@ -48,6 +48,8 @@ type Page=typeof pages[number]|'My workspace'|'My profile & billing'|'Email Cent
 const icons=[LayoutDashboard,Sparkles,CalendarDays,Files,Link2,Palette,House,CalendarDays,House,Zap,Sparkles,Link2];
 export default function Workspace(){
  const [ready,setReady]=useState(false),[user,setUser]=useState<User|null>(null),[page,setPage]=useState<Page>('My workspace'),[drafts,setDrafts]=useState<Draft[]>([]),[brand,setBrand]=useState<Brand>(defaultBrand),[brandEdit,setBrandEdit]=useState<Brand>(defaultBrand),[editor,setEditor]=useState<Draft|null>(null),[channel,setChannel]=useState(''),[filter,setFilter]=useState('All templates'),[search,setSearch]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[authError,setAuthError]=useState(''),[recovery,setRecovery]=useState(false);
+ const [signingOut,setSigningOut]=useState(false);
+ const signOutRunning=useRef(false);
  const [profileAgent,setProfileAgent]=useState('');
  const [isBrokerageAdmin,setIsBrokerageAdmin]=useState(false);
  const [notificationDeal,setNotificationDeal]=useState<string|undefined>(undefined);
@@ -168,15 +170,22 @@ export default function Workspace(){
   setMobileMenuOpen(false);setProfileAgent('');setSectionView(nextSection);window.scrollTo(0,0);
  };
  async function signOut(){
-  if(!allowNavigation())return;
+  if(signOutRunning.current||!allowNavigation())return;
+  signOutRunning.current=true;
+  setSigningOut(true);
   let pilot=false;
   try{pilot=user?.id===PILOT_DUMMY_UID&&sessionStorage.getItem(PILOT_ENTERED_KEY)==='1';}catch{/* UI marker only */}
   const productionClerk=oidcLogoutAccount(user?.id,process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  try {
   const {error}=await getSupabase()!.auth.signOut(pilot||productionClerk?{scope:'local'}:undefined);
-  if(error){notify(error.message);return;}
+  if(error)throw error;
   if(productionClerk){try{sessionStorage.setItem(OIDC_LOGOUT_PENDING,'1');}catch{/* completion page has explicit button */}window.location.replace('/clerk-production/sign-out/');return;}
   if(pilot){try{sessionStorage.removeItem(PILOT_ENTERED_KEY);sessionStorage.setItem(PILOT_LOGOUT_KEY,'1');}catch{/* completion page has explicit button */}window.location.assign('/logout/');return;}
   window.location.replace('/');
+  } catch(e) {
+   signOutRunning.current=false;setSigningOut(false);
+   notify(e instanceof Error?e.message:'Sign-out could not be completed. Please retry.');
+  }
  }
  const navigate=(p:Page)=>{setNotificationDeal(undefined);setNotificationFocus(undefined);if(p==='Back Office'&&!isBrokerageAdmin){notify('Only verified brokerage administrators can open Back Office.');return;}if(!allowNavigation())return;const nextSection=p==='Transactions'?'All transactions':p==='Back Office'?'Dashboard':p==='SignVolt'?'All requests':'Overview';if(p!==page||nextSection!==sectionView)rememberNavigation(p,nextSection);setMobileMenuOpen(false);setProfileAgent('');setPage(p);setSectionView(nextSection);window.scrollTo(0,0)};
  const designAd=(type:AdType)=>{const ix:Record<AdType,number>={'Just listed':11,'Just sold':12,'Open house':1,'Price reduction':8,'Buyer leads':10,'Seller leads':9};setEditor(newDraft(ix[type]));};
@@ -192,6 +201,7 @@ export default function Workspace(){
   {name:'Listings & Marketing',items:['Office DDF & Listings','Office Meta Accounts','Office Lead Routing','Office Marketing Dashboard']},
  ];
  const navItems=page==='My workspace'?['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','Transactions','SignVolt',...(isBrokerageAdmin?['Back Office']:[]),'Leaderboard','My profile & billing']:page==='CRM'?['Overview','All Contacts','Buyers','Sellers','Investors','Meta Leads','Showing requests','Buyer Matching','Lead Funnel','Post-Sale Follow-Ups','Pipeline','Follow-ups','Automations','Deal Milestones','Agentic AI']:page==='Transactions'?['All transactions','Listings','Expired listings','Terminated listings','Archive','Sales','Submitted','Commission earned to date','Commission report','Yearly GST report','Deductions & expenses']:page==='Back Office'&&isBrokerageAdmin?backOfficeMenus:page==='Email Centre'?['Email Centre']:page==='My profile & billing'?['My profile & billing','Connected Email Accounts','Appearance & Theme']:page==='SignVolt'?['All requests','Drafts','Sent / in progress','Completed','Voided / declined / expired']:page==='Leaderboard'?['Leaderboard']:[...pages];
+ if(signingOut)return <div className="auth" role="status" aria-live="polite"><RealVoltLogo size="medium"/><span className="sr-only">Signing out securely…</span></div>;
  if(!ready)return <div className="auth"><p>Opening your workspace…</p></div>;
  if(recovery)return <div className="auth"><form className="panel" onSubmit={async e=>{e.preventDefault();setBusy(true);const password=String(new FormData(e.currentTarget).get('password'));const {error}=await getSupabase()!.auth.updateUser({password});if(error)setAuthError(error.message);else{setRecovery(false);notify('Password updated')}setBusy(false)}}><h1>Choose a new password</h1><div className="field"><label htmlFor="newpass">New password</label><input id="newpass" name="password" type="password" minLength={8} required autoComplete="new-password"/></div><button className="btn primary" disabled={busy}>Save password</button><p>{authError}</p></form></div>;
  if(!user)return <div className="auth"><form className="panel" onSubmit={authenticate}><a className="logo" href="/" aria-label="RealVolt homepage" style={{textDecoration:"none",color:"inherit"}}><RealVoltLogo size="medium"/></a><h1>Your next chapter starts here.</h1><p style={{marginBottom:24}}>Sign in to your social workspace.</p><div className="actions"><button type="button" className="btn" onClick={()=>void socialLogin('google').catch(e=>setAuthError(e.message))}>Continue with Google</button><button type="button" className="btn" onClick={()=>void socialLogin('azure').catch(e=>setAuthError(e.message))}>Continue with Microsoft</button></div><div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="email"/></div><div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" minLength={8} autoComplete="current-password"/></div><div className="actions"><button className="btn primary" value="login" disabled={busy}>Sign in</button><button className="btn" value="signup" disabled={busy}>Create account</button><button className="btn smallbtn" value="reset" disabled={busy}>Reset password</button></div><p className="hint" role="status">{authError}</p></form></div>;
