@@ -1,0 +1,22 @@
+REALVOLT 184E — ORIGINAL WORKSPACE LAYOUT, EXPANDED CLERK PILOT
+
+Prerequisite: 184D deployed and working, with the 184B/184C linked-test-account setup, an existing test-only database backup, and real outbound mail, payment, ad publishing and automation workers disabled. This patch does not grant new database authorization or change the main login. It must not be used against live customer or financial data. Keep the same Clerk keys, existing test-database flag and previous SQL. Production Clerk provider access in Supabase remains temporary for controlled tests; remove it after testing until complete authorization and live-access checks pass.
+
+Upload these nine runtime files to the exact GitHub paths (replace existing except the new helper):
+REPLACE app/clerk-production/full-workspace/workspace-client.tsx
+REPLACE app/workspace-home.tsx
+REPLACE app/personal-dates.tsx
+REPLACE app/office-theme.tsx
+REPLACE app/lead-funnel.tsx
+REPLACE app/buyer-matching.tsx
+REPLACE app/showing-inbox.tsx
+REPLACE app/agent-leaderboard.tsx
+ADD lib/rv-clerk-workspace-184e.ts
+
+Deploy Hostinger. Open https://realvolt.ca/clerk-production/full-workspace/ with the linked pilot account. Use the original workspace home, left sidebar, grouped Back Office navigation, original typography and personal/brokerage theme. Home reminders, transaction dates and sales summary are read-only. The original CRM has dummy CRUD; lead funnel and leaderboard have read access; Buyer Matching and Showing Requests are read-only previews. Social Studio uses the original overview and template gallery with a limited private draft editor; saving only unscheduled draft-status rows is enabled. Content Calendar is read-only. Transactions, SignVolt, Open Houses, Property Pages and eligible Back Office review lists remain read-only. Other menu sections show an explicit locked state. The old login and existing main workspace route are unchanged.
+
+No new SQL, environment variable, credentials or new project. No sending, publishing, signature requests, financial writes, approvals or administrator activation. This is not a full module cutover. The transport guard is a client-side safety measure, not a security boundary; the database's token validation, grants, and RLS enforce actual authorization. Do not enable production users or rely on these smoke tests as a financial/security acceptance test. Existing legacy routes remain independent.
+
+Test: sign in with the linked account; check home, theme, original sidebar, CRM Overview, Lead Funnel, Buyer Matching, Showing Requests, Leaderboard, Social Studio / Design Studio / Drafts and a dummy private draft; verify read-only modules and that sign out works. Compare layout with original workspace. If deployment or authentication fails, revert this patch to 184D and disable the existing test workspace flag if ending the pilot. No schema modifications.
+
+Source: uploaded crmsocial-main (5)(2).zip and prior 184C/184D patches. If any shared file has been edited independently since that snapshot, merge the changes rather than overwrite. 31 focused transport tests passed using the preceding helpers; nine TypeScript syntax/transpilation checks passed. Full Next.js typecheck/build and live browser/financial tests were NOT run. Optional local test after applying the files: node --test tests/rv184e.test.cjs (requires TypeScript installed). Tests are not runtime files.

@@ -1,5 +1,6 @@
 'use client';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {brokerageDay} from '../lib/listing-status';
 import SmartInbox037,{type InboxTab,type InboxItem} from './SmartInbox037';
@@ -17,9 +18,9 @@ const validGoal=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10000;
 const dateLabel=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});
 const timeLabel=(stamp:string)=>new Date(stamp).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'America/Vancouver'});
 const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_status==='Accepted offer'?'Subject removal':x.display_status==='Completed'?'Possession':'Completion';
-export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId}:{userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
+export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database}:{database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
- const db=getSupabase()!;
+ const db=database??getSupabase()!;
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
  const [noticeDeals,setNoticeDeals]=useState<Record<string,NoticeDeal>>({});
  const [tasks,setTasks]=useState<Task[]>([]);
@@ -117,9 +118,9 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   }
  },[db,userId,brokerageHome,brokerageId]);
  useEffect(()=>{void load();const tick=setInterval(()=>{setToday(brokerageDay());void load()},15000);const focus=()=>void load();window.addEventListener('focus',focus);
-  const subscription=db.channel(`rv037-agent-notices-${userId}`).on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},()=>void load()).subscribe();
-  return()=>{clearInterval(tick);window.removeEventListener('focus',focus);void db.removeChannel(subscription)};
- },[db,load,userId]);
+  const subscription=database?null:db.channel(`rv037-agent-notices-${userId}`).on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},()=>void load()).subscribe();
+  return()=>{clearInterval(tick);window.removeEventListener('focus',focus);if(subscription)void db.removeChannel(subscription)};
+ },[db,load,userId,database]);
  async function run(fn:()=>Promise<void>){setBusy(true);try{await fn();await load()}catch(e){notify((e as Error).message)}finally{setBusy(false)}}
  async function save(e:FormEvent){e.preventDefault();if(!editing)return;await run(async()=>{const {id,...values}=editing;const payload={...values,title:values.title.trim()};const r=id?await db.from('agent_personal_dates').update(payload).eq('id',id).eq('user_id',userId):await db.from('agent_personal_dates').insert({...payload,user_id:userId});if(r.error)throw r.error;setEditing(null);notify('Reminder saved')})}
  const openDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:brokerageHome}}));

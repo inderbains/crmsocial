@@ -1,14 +1,15 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Search,Mail,RefreshCw} from 'lucide-react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {matchesProperty,type BuyerSearch,type MatchContact,type MatchingProperty} from '../lib/marketing';
 
-type Props={userId:string;notify:(s:string)=>void};
-export default function BuyerMatching({userId,notify}:Props){
+type Props={database?:SupabaseClient;userId:string;notify:(s:string)=>void};
+export default function BuyerMatching({userId,notify,database}:Props){
  const [contacts,setContacts]=useState<MatchContact[]>([]),[homes,setHomes]=useState<MatchingProperty[]>([]),[searches,setSearches]=useState<BuyerSearch[]>([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[editing,setEditing]=useState<BuyerSearch|null>(null),[busy,setBusy]=useState(false);
- const db=getSupabase();
+ const db=database??getSupabase();
  async function load(){if(!db)return;setLoading(true);setError('');const [c,p,s]=await Promise.all([
   db.from('crm_contacts').select('id,full_name,email,communication_consent,preferred_area,budget').eq('user_id',userId).in('contact_type',['Buyer','Buyer & seller']).order('full_name'),
   db.from('property_pages').select('id,published,payload').eq('user_id',userId),
@@ -16,7 +17,7 @@ export default function BuyerMatching({userId,notify}:Props){
  ]);
  if(c.error||p.error||s.error)setError('Buyer matching needs migration 016. '+(c.error||p.error||s.error)!.message);
  else{setContacts((c.data||[]) as MatchContact[]);setHomes((p.data||[]) as MatchingProperty[]);setSearches((s.data||[]) as BuyerSearch[])}setLoading(false)}
- useEffect(()=>{void load()},[userId]);
+ useEffect(()=>{void load()},[userId,database]);
  function open(c:MatchContact){const existing=searches.find(s=>s.contact_id===c.id);setEditing(existing?{...existing}:{contact_id:c.id,area:c.preferred_area||'',max_price:c.budget??null,min_bedrooms:0,enabled:true})}
  async function save(e:FormEvent){e.preventDefault();if(!editing||!db)return;setBusy(true);const value={user_id:userId,contact_id:editing.contact_id,area:editing.area,max_price:editing.max_price,min_bedrooms:editing.min_bedrooms,enabled:editing.enabled};const r=editing.id?await db.from('buyer_saved_searches').update(value).eq('id',editing.id).eq('user_id',userId):await db.from('buyer_saved_searches').insert(value);if(r.error)notify(r.error.message);else{setEditing(null);notify('Saved search updated. No email was sent.');await load()}setBusy(false)}
  const buyers=contacts.map(c=>{const s=searches.find(v=>v.contact_id===c.id);return {contact:c,search:s,results:s?homes.filter(h=>matchesProperty(s,h)):[]}});

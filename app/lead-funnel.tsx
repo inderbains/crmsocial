@@ -63,7 +63,7 @@ async function loadStats(db: SupabaseClient, userId: string, range: Range): Prom
 
 function pctLabel(value: number | null) {return value === null ? '—' : `${value.toFixed(1)}%`;}
 
-export default function LeadFunnel({userId}: {userId: string}) {
+export default function LeadFunnel({userId,database}: {userId: string; database?:SupabaseClient}) {
   const [range, setRange] = useState<Range>('all');
   const [reload, setReload] = useState(0);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -73,7 +73,7 @@ export default function LeadFunnel({userId}: {userId: string}) {
 
   useEffect(() => {
     let cancelled = false;
-    const db = getSupabase();
+    const db = database??getSupabase();
     setLoading(true);
     setStats(null);
     setError('');
@@ -89,7 +89,7 @@ export default function LeadFunnel({userId}: {userId: string}) {
       })
       .finally(() => {if (!cancelled) setLoading(false);});
     return () => {cancelled = true;};
-  }, [userId, range, reload]);
+  }, [userId, range, reload,database]);
 
   const snapshot = stats ? buildStageSnapshot(stats.stages) : null;
   const show = (value: number | undefined) => loading ? '…' : numberFormat.format(value ?? 0);

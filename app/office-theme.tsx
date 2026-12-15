@@ -5,6 +5,7 @@ import './workspace-theme-157.css';
 import './workspace-theme-158.css';
 
 import { useEffect } from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import { getSupabase } from '../lib/supabase';
 
 export const defaultAppearance = {
@@ -100,8 +101,8 @@ export function applyAppearance(a: Appearance) {
   root.classList.add('office-theme');
 }
 
-export async function loadAppearance(userId: string) {
-  const db = getSupabase();
+export async function loadAppearance(userId: string,database?:SupabaseClient) {
+  const db = database??getSupabase();
 
   if (!db || !userId) {
     return {
@@ -148,9 +149,10 @@ export async function loadAppearance(userId: string) {
 }
 
 export default function OfficeTheme({
-  userId
+  userId,database
 }: {
   userId: string | null;
+  database?:SupabaseClient;
 }) {
   useEffect(() => {
     let live = true;
@@ -162,7 +164,7 @@ export default function OfficeTheme({
       const n = ++seq;
 
       try {
-        const a = await loadAppearance(userId || '');
+        const a = await loadAppearance(userId || '',database);
 
         if (live && n === seq) {
           applyAppearance(a.personal || a.base);
@@ -187,7 +189,7 @@ export default function OfficeTheme({
 
       applyAppearance(defaultAppearance);
     };
-  }, [userId]);
+  }, [userId,database]);
 
   return null;
 }

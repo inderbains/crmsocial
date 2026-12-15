@@ -1,23 +1,24 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {CalendarCheck,RefreshCw,Mail,Phone} from 'lucide-react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 
 type Showing={id:string;property_id:string;contact_id:string|null;visitor_name:string;visitor_email:string;visitor_phone:string;requested_at:string;message:string;status:string;agent_notes:string;created_at:string};
 type Property={id:string;payload:{address?:string;city?:string;title?:string}};
 const statuses=['Pending','Confirmed','Reschedule requested','Declined','Completed'];
-export default function ShowingInbox({userId,notify}:{userId:string;notify:(s:string)=>void}){
+export default function ShowingInbox({userId,notify,database}:{database?:SupabaseClient;userId:string;notify:(s:string)=>void}){
  const [items,setItems]=useState<Showing[]>([]),[homes,setHomes]=useState<Record<string,string>>({}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[saving,setSaving]=useState('');
- async function load(){const db=getSupabase();if(!db)return;setLoading(true);setError('');const [s,p]=await Promise.all([
+ async function load(){const db=database??getSupabase();if(!db)return;setLoading(true);setError('');const [s,p]=await Promise.all([
   db.from('property_showing_requests').select('id,property_id,contact_id,visitor_name,visitor_email,visitor_phone,requested_at,message,status,agent_notes,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(200),
   db.from('property_pages').select('id,payload').eq('user_id',userId)
  ]);
  if(s.error||p.error)setError('Run supabase/016_marketing_showings_foundation.sql first. '+(s.error||p.error)!.message);
  else{setItems((s.data||[]) as Showing[]);setHomes(Object.fromEntries((p.data||[] as Property[]).map((r:Property)=>[r.id,r.payload.address||r.payload.title||'Property'])))}setLoading(false);
  }
- useEffect(()=>{void load()},[userId]);
+ useEffect(()=>{void load()},[userId,database]);
  async function update(row:Showing,patch:Partial<Pick<Showing,'status'|'agent_notes'>>){
-  const db=getSupabase();if(!db)return;setSaving(row.id);
+  const db=database??getSupabase();if(!db)return;setSaving(row.id);
   const {data,error}=await db.from('property_showing_requests').update(patch).eq('id',row.id).eq('user_id',userId).select('id,status,agent_notes').single();
   if(error)notify(error.message);else{setItems(s=>s.map(x=>x.id===row.id?{...x,status:data.status,agent_notes:data.agent_notes}:x));notify('Showing request updated. Send a confirmation to the buyer separately.')}setSaving('');
  }

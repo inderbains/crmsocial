@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {RefreshCw,UsersRound} from 'lucide-react';
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import styles from './agent-leaderboard.module.css';
 
@@ -21,7 +22,7 @@ const money = new Intl.NumberFormat('en-CA', {
 function initials(value:string){return value.trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();}
 
 /** Only brokerage-aggregate sales data is returned. Never loads commissions or client records. */
-export default function AgentLeaderboard({userId,onBack}:{userId:string;onBack:()=>void}){
+export default function AgentLeaderboard({userId,onBack,database}:{database?:SupabaseClient;userId:string;onBack:()=>void}){
   const [period,setPeriod] = useState<Period>('month');
   const [ranking,setRanking] = useState<Ranking>('volume');
   const [refreshCount,setRefreshCount] = useState(0);
@@ -35,7 +36,7 @@ export default function AgentLeaderboard({userId,onBack}:{userId:string;onBack:(
   useEffect(()=>{
     let active=true;
     async function fetchLeaderboard(){
-      const db=getSupabase();
+      const db=database??getSupabase();
       if(!db){if(active){setError('Supabase is not configured.');setLoading(false);}return;}
       setLoading(true);setError('');
       const result=await db.rpc('rv_brokerage_sales_leaderboard',{
@@ -61,7 +62,7 @@ export default function AgentLeaderboard({userId,onBack}:{userId:string;onBack:(
     }
     void fetchLeaderboard();
     return()=>{active=false;};
-  },[userId,period,ranking,refreshCount]);
+  },[userId,period,ranking,refreshCount,database]);
 
   const qualifiedRows=useMemo(()=>rows.filter(r=>r.sales_count>0),[rows]);
   const visible=qualifiedRows; // A standalone module shows the complete ranking.
