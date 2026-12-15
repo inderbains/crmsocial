@@ -25,14 +25,23 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
    const clerk=await clerkClient();
    let link:string;
    try{
-    const issued=await clerk.invitations.createInvitation({emailAddress:to,redirectUrl:'https://realvolt.ca/register/?plan=agent',notify:false,ignoreExisting:false,expiresInDays:14});
+    // Retry an invitation only if Clerk already bound it to this exact reserved profile and native identity.
+    const pending=await clerk.invitations.getInvitationList({query:to,status:'pending',limit:100});
+    const sameEmail=pending.data.filter(i=>i.emailAddress.toLowerCase()===to.toLowerCase());
+    const bound=sameEmail.filter(i=>i.publicMetadata?.rv_invite_profile===profile&&i.publicMetadata?.rv_invite_uid===String(pre.data));
+    if(sameEmail.length>1 || (sameEmail.length===1 && bound.length!==1))throw new Error('Conflicting invitation');
+    const issued=bound[0]||await clerk.invitations.createInvitation({
+     emailAddress:to,redirectUrl:'https://realvolt.ca/register/?plan=agent&invited=1',
+     notify:false,ignoreExisting:false,expiresInDays:14,
+     publicMetadata:{rv_invite_profile:profile,rv_invite_uid:String(pre.data)}
+    });
     if(!issued.url||issued.emailAddress.toLowerCase()!==to.toLowerCase())throw new Error('Missing invitation');
     const url=new URL(issued.url);
     if(url.protocol!=='https:'||url.username||url.password)throw new Error('Invalid invitation');
     link=url.href;
    }catch{throw new Error('Clerk invitation unavailable. Check the invitation status before retrying.');}
    const escaped=link.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-   inviteText='Your brokerage has invited you to RealVolt. Create your secure Clerk login and review your brokerage terms before accepting.\\n\\n'+link+'\\n\\nIf you did not expect this invitation, contact your brokerage. Keep this link private.';
+   inviteText='Your brokerage has invited you to RealVolt. Create your secure Clerk login and review your brokerage terms before accepting.\n\n'+link+'\n\nIf you did not expect this invitation, contact your brokerage. Keep this link private.';
    html='<div style="font-family:Arial,sans-serif;color:#193e32;padding:24px"><h1>Welcome to RealVolt</h1><p>Your brokerage has invited you. Create your secure account and review your brokerage terms.</p><p><a style="background:#193e32;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="'+escaped+'">Accept invitation</a></p><p>Keep this invitation private.</p></div>';
   }
   const result=await deliverResend({...system,to,subject,text:inviteText,html,idempotencyKey:'rv182g/invite/'+id},env('RESEND_API_KEY'));
