@@ -36,6 +36,20 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   const [seats, setSeats] = useState(10);
 
   useEffect(() => {
+    // A failed provider redirect may fall back to the site URL rather than the callback.
+    // Display only a safe error code, not OAuth tokens or provider error descriptions.
+    const query = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const pending = sessionStorage.getItem('rv-clerk-workspace-pending-v2') === '1';
+    if (pending && (query.has('error') || fragment.has('error') || query.has('error_code') || fragment.has('error_code'))) {
+      const raw = query.get('error_code') || fragment.get('error_code') || query.get('error') || fragment.get('error') || '';
+      const code = /^[a-z0-9_]{1,80}$/i.test(raw) ? raw : 'oauth_callback_error';
+      sessionStorage.removeItem('rv-clerk-workspace-pending-v2');
+      window.history.replaceState(null, '', window.location.pathname);
+      setMode('login');
+      setError('Clerk sign-in was not completed by Supabase (' + code + ').');
+      return;
+    }
     const db = getSupabase();
     if (!db) return;
     let active = true;
@@ -133,7 +147,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   const authDialog = (mode && <div className={styles.modalBackdrop} onMouseDown={event => {if (event.target === event.currentTarget && !busy) { if (loginOnly) window.location.assign('/'); else setMode(null); }}}>
         <div className={styles.authDialog} role="dialog" aria-modal="true" aria-labelledby="rv-auth-heading">
           <div className={styles.authTop}><span className={styles.authLogo}><RealVoltLogo size="small"/></span><button type="button" className={styles.closeBtn} onClick={() => { if (!busy) { if (loginOnly) window.location.assign('/'); else setMode(null); } }} aria-label="Close"><X size={21}/></button></div>
-          {loginOnly && mode === 'login' && clerkLoginHref && <a className={styles.authSubmit} style={{textDecoration:'none',justifyContent:'center'}} href={clerkLoginHref}>Continue with Clerk <ArrowRight size={17}/></a>}
+          {loginOnly && mode === 'login' && clerkLoginHref && <a className={styles.authSubmit} style={{textDecoration:'none',justifyContent:'center',color:'#ffffff'}} href={clerkLoginHref}>Continue with Clerk <ArrowRight size={17}/></a>}
           {!loginOnly && mode!=='reset'&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('google')).catch(e=>alert(e.message))}>Continue with Google</button><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('azure')).catch(e=>alert(e.message))}>Continue with Microsoft</button></div>}<div className={styles.authHeading}><span className={styles.sectionKicker}>{mode === 'login' ? 'WELCOME BACK' : mode === 'reset' ? 'ACCOUNT RECOVERY' : 'WELCOME TO REALVOLT'}</span><h2 id="rv-auth-heading">{mode === 'login' ? 'Log in to your workspace.' : mode === 'reset' ? 'Reset your password.' : 'Create your RealVolt account.'}</h2><p>{mode === 'signup' ? (plan === 'brokerage' ? 'Start with a login. Brokerage subscription setup will follow when billing is available.' : 'Create a login and explore RealVolt. Subscription activation will follow when available.') : mode === 'reset' ? 'We’ll send a password reset link to your email address.' : 'Pick up right where you left off.'}</p></div>
           {mode === 'signup' && <div style={{display:'grid',gap:8,marginTop:16}}><strong>Choose account type</strong><span style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,background:'#e7eddf'}}>Independent agent — selected</span><a href="/?rv_brokerage=register" style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,fontWeight:700,color:'#235e49'}}>Brokerage — create an office &amp; become administrator →</a></div>}
           <form className={styles.authForm} onSubmit={authenticate}>

@@ -10,7 +10,8 @@ const PROVIDER = 'custom:clerk-realvolt';
 const UID = 'efedc0c6-e6f3-4ff2-aadc-eb16b194edd4';
 const SUBJECT = 'user_3NTpWvtWrlJOshHY0DpPqsSGal7';
 const EMAIL = 'real2volt@gmail.com';
-const MARKER = 'rv-184h-clerk-sso-pending';
+const MARKER = 'rv-clerk-workspace-pending-v2';
+const CALLBACK = '/login/callback/';
 const STORAGE = 'sb-ilrylxpsbjxeluiuleyk-auth-token';
 let client: SupabaseClient | null = null;
 
@@ -25,8 +26,8 @@ function getPilotClient(): SupabaseClient {
   }});
 }
 
-export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' }) {
-  const marker = MARKER + entryPath;
+export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/' }) {
+  const marker = MARKER;
   const checked = useRef(false);
   const running = useRef(false);
   const [busy, setBusy] = useState(true);
@@ -43,7 +44,16 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
       try {
         if (window.location.origin !== ORIGIN) throw new Error('Use the canonical RealVolt website.');
         const q = new URLSearchParams(window.location.search);
+        const hash = new URLSearchParams(window.location.hash.slice(1));
         initiated = sessionStorage.getItem(marker) === '1';
+        if (q.has('error') || q.has('error_description') || hash.has('error') || hash.has('error_description')) {
+          const raw = q.get('error_code') || hash.get('error_code') || q.get('error') || hash.get('error') || '';
+          const code = /^[a-z0-9_]{1,80}$/i.test(raw) ? raw : 'oauth_callback_error';
+          throw new Error('Clerk sign-in was not completed by Supabase (' + code + ').');
+        }
+        if (entryPath === CALLBACK && (!initiated || !q.get('code'))) {
+          throw new Error('No matching sign-in request or authorization code was received. Start again from the login page.');
+        }
         if (!initiated) {
           if (q.has('code') || q.has('error') || q.has('error_description') || window.location.hash) {
             window.history.replaceState(null, '', entryPath);
@@ -54,7 +64,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
           setMessage('Sign in with the approved Clerk test account.');
           return;
         }
-        if (q.has('error') || q.has('error_description')) throw new Error('OAuth sign-in was rejected or cancelled. Check the provider configuration.');
+        if (!q.get('code')) throw new Error('No authorization code returned. Start again from the login page.');
         db = getPilotClient();
         // Supabase's initialization handles the PKCE code exchange before getSession resolves.
         const sessionResult = await db.auth.getSession();
@@ -75,9 +85,9 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
       } catch (e) {
         if (initiated) {
           try { await db?.auth.signOut({scope:'local'}); } catch { /* Do not expose credentials. */ }
-          try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
-          window.history.replaceState(null, '', entryPath);
         }
+        try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
+        window.history.replaceState(null, '', entryPath);
         setMessage(e instanceof Error ? e.message : 'Sign-in failed.');
       } finally { setBusy(false); }
     }
@@ -96,7 +106,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
       sessionStorage.setItem(marker, '1');
       const {data,error} = await db.auth.signInWithOAuth({
         provider: PROVIDER as Parameters<SupabaseClient['auth']['signInWithOAuth']>[0]['provider'],
-        options: {redirectTo: `${ORIGIN}${entryPath}`, scopes:'openid profile email', skipBrowserRedirect:true},
+        options: {redirectTo: `${ORIGIN}${CALLBACK}`, scopes:'openid profile email', skipBrowserRedirect:true},
       });
       if (error || !data.url) throw new Error('Could not start the configured Clerk OAuth provider.');
       const redirect = new URL(data.url);
