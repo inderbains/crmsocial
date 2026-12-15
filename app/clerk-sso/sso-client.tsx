@@ -121,6 +121,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
       window.location.assign(redirect.href);
     } catch (e) {
       try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
+      setReady(false);
       setMessage(e instanceof Error ? e.message : 'Could not start sign-in.');
       setBusy(false);
       running.current = false;
@@ -135,11 +136,12 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, ready, complete]);
 
-  return <main style={{maxWidth:640, margin:'64px auto', padding:24, color:'#193e32'}}>
-    <h1>{busy || complete ? 'Opening your workspace…' : 'RealVolt sign-in'}</h1>
+  // Only a quiet, consistent transition is visible during the secure exchange.
+  if (busy || complete || (autoStart && ready)) return <p role="status" aria-live="polite" style={{margin:0,color:'#193e32'}}>Opening your workspace…</p>;
+  return <main style={{width:'100%',maxWidth:440, padding:24, boxSizing:'border-box', color:'#193e32'}}>
+    <h1>RealVolt sign-in</h1>
     <p role="status">{message}</p>
     {!autoStart && ready && !complete && <button disabled={busy} onClick={start}>Sign in</button>}
-    {complete && <a href="/workspace/">Open original RealVolt workspace</a>}
     {!busy && !complete && <p><a href="/login/">Try sign-in again</a></p>}
     {!busy && !complete && <p><a href="/login/?method=email">Account recovery / existing email login</a></p>}
   </main>;
