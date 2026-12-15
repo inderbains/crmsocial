@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LayoutDashboard,Sparkles,CalendarDays,Files,Link2,Palette,Plus,ArrowUpRight,X,Zap,LogOut,House,Menu,Building2,ShieldCheck} from 'lucide-react';
 import {getSupabase} from '../lib/supabase';
-import {oidcLogoutAccount,OIDC_LOGOUT_PENDING} from '../lib/rv-clerk-oidc-logout';
+import {oidcLogoutAccount,OIDC_LOGOUT_PENDING,OIDC_LOGOUT_SUBJECT,OIDC_TEST_SUBJECT,membershipLogoutSubject} from '../lib/rv-clerk-oidc-logout';
 import {PILOT_ENTERED_KEY,PILOT_LOGOUT_KEY,PILOT_DUMMY_UID} from '../lib/rv-clerk-main-login-pilot';
 import {defaultBrand,newDraft,draftFromProperty,photos,templates,designFormats,exportFilename,type Brand,type Draft,type DesignFormat} from '../lib/designs';
 import type {PropertyData} from '../lib/properties';
@@ -46,7 +46,7 @@ import {draftChannels} from '../lib/content-calendar';
 const pages=['Overview','Design Studio','Content Calendar','Drafts','Connections','Brand Kit','Property Pages','Open Houses','My DDF & Listings','Automations','Meta Ads','Email & Alerts'] as const;
 type Page=typeof pages[number]|'My workspace'|'My profile & billing'|'Email Centre'|ModuleName;
 const icons=[LayoutDashboard,Sparkles,CalendarDays,Files,Link2,Palette,House,CalendarDays,House,Zap,Sparkles,Link2];
-export default function Workspace({finishClerkLogout}:{finishClerkLogout?:()=>Promise<boolean>}={}){
+export default function Workspace({finishClerkLogout,membershipPilot=false}:{finishClerkLogout?:(expectedSubject?:string)=>Promise<boolean>;membershipPilot?:boolean}={}){
  const [ready,setReady]=useState(false),[user,setUser]=useState<User|null>(null),[page,setPage]=useState<Page>('My workspace'),[drafts,setDrafts]=useState<Draft[]>([]),[brand,setBrand]=useState<Brand>(defaultBrand),[brandEdit,setBrandEdit]=useState<Brand>(defaultBrand),[editor,setEditor]=useState<Draft|null>(null),[channel,setChannel]=useState(''),[filter,setFilter]=useState('All templates'),[search,setSearch]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[authError,setAuthError]=useState(''),[recovery,setRecovery]=useState(false);
  const [signingOut,setSigningOut]=useState(false);
  const signOutRunning=useRef(false);
@@ -175,11 +175,13 @@ export default function Workspace({finishClerkLogout}:{finishClerkLogout?:()=>Pr
   setSigningOut(true);
   let pilot=false;
   try{pilot=user?.id===PILOT_DUMMY_UID&&sessionStorage.getItem(PILOT_ENTERED_KEY)==='1';}catch{/* UI marker only */}
-  const productionClerk=oidcLogoutAccount(user?.id,process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  const testClerk=oidcLogoutAccount(user?.id,process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  const expectedSubject=testClerk?OIDC_TEST_SUBJECT:membershipPilot?membershipLogoutSubject(user):undefined;
+  const productionClerk=!!expectedSubject;
   try {
   const {error}=await getSupabase()!.auth.signOut(pilot||productionClerk?{scope:'local'}:undefined);
   if(error)throw error;
-  if(productionClerk){try{sessionStorage.setItem(OIDC_LOGOUT_PENDING,'1');}catch{/* completion page has explicit button */}if(finishClerkLogout && await finishClerkLogout())return;window.location.replace('/clerk-production/sign-out/');return;}
+  if(productionClerk){try{sessionStorage.setItem(OIDC_LOGOUT_PENDING,'1');if(expectedSubject)sessionStorage.setItem(OIDC_LOGOUT_SUBJECT,expectedSubject);}catch{/* completion page has explicit button */}if(finishClerkLogout && await finishClerkLogout(expectedSubject))return;window.location.replace('/clerk-production/sign-out/');return;}
   if(pilot){try{sessionStorage.removeItem(PILOT_ENTERED_KEY);sessionStorage.setItem(PILOT_LOGOUT_KEY,'1');}catch{/* completion page has explicit button */}window.location.assign('/logout/');return;}
   window.location.replace('/');
   } catch(e) {
