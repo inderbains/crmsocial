@@ -185,3 +185,13 @@ test('new member logout uses only the exact Clerk identity',()=>{
  assert.equal(guard.clerkLogoutAction('user_NewMember','sess_new','user_NewMember'),'end-session');
  assert.equal(guard.clerkLogoutAction('user_Other','sess_new','user_NewMember'),'mismatch');
 });
+
+test('Clerk invitation link is issued only after existing brokerage authorization and delivered by Resend',()=>{
+ const s=read('lib/rv-system-mail-182g.ts');
+ assert.ok(s.indexOf("rv182g_reserve_brokerage")<s.indexOf("clerk.invitations.createInvitation"));
+ assert.match(s,/if\(clerkMembershipPilotEnabled\(\)\)/);
+ assert.match(s,/rv_invitation_preflight_092/);
+ assert.match(s,/rv_invite_profile!==profile/);
+ assert.match(s,/notify:false,ignoreExisting:false/);
+ assert.match(s,/deliverResend\(\{\.\.\.system,to,subject,text:inviteText,html/);
+});
