@@ -20,6 +20,15 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     return clerkMiddleware({authorizedParties: [origin]})(request, event);
   }
 
+  // Canonical login uses the existing Supabase session, including OAuth callbacks.
+  // Keep the old middleware only for the explicitly enabled development pilot.
+  if (/^\/login\/?$/.test(path) &&
+      request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !mainLoginPilotAvailable()) {
+    return NextResponse.next();
+  }
+
   // Recover stale login links without opening disabled pilot/bridge endpoints.
   // Use the canonical host, never an untrusted request URL or redirect parameter.
   if (request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&

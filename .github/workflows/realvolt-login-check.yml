@@ -1,0 +1,21 @@
+name: RealVolt login build check
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [realvolt-185-original-workspace]
+permissions:
+  contents: read
+jobs:
+  login-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node --test tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
+      - run: npm run build

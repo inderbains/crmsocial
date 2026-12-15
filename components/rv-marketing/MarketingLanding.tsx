@@ -7,7 +7,6 @@ import {
   PenLine, Sparkles, Users, X, Zap,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
-import {MAIN_LOGIN_PILOT} from '@/lib/rv-clerk-main-login-pilot';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
 
@@ -26,8 +25,8 @@ const features = [
 const agentFeatures = ['CRM and lead pipeline', 'SignVolt e-signatures', 'Open Houses and QR registration', 'Social Studio and content calendar', 'Professional agent website'];
 const brokerageFeatures = ['Everything in RealVolt Agent', 'Agent management and onboarding', 'Transactions and Back Office', 'Trust and commission workflows', 'Brokerage reporting and permissions'];
 
-export default function MarketingLanding() {
-  const [mode, setMode] = useState<AuthMode | null>(null);
+export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {loginOnly?: boolean; clerkLoginHref?: string} = {}) {
+  const [mode, setMode] = useState<AuthMode | null>(loginOnly ? 'login' : null);
   const [plan, setPlan] = useState<Plan>('agent');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -40,23 +39,30 @@ export default function MarketingLanding() {
     const db = getSupabase();
     if (!db) return;
     let active = true;
-    void db.auth.getSession().then(({data}) => {
-      if (active) setSignedIn(Boolean(data.session));
-    });
+    void db.auth.getSession().then(async ({data}) => {
+      if (!active) return;
+      setSignedIn(Boolean(data.session));
+      if (loginOnly && data.session) {
+        const verified = await db.auth.getUser();
+        if (active && !verified.error && verified.data.user?.id === data.session.user.id) {
+          window.location.replace('/workspace/');
+        }
+      }
+    }).catch(() => { /* The existing email form remains available. */ });
     const {data} = db.auth.onAuthStateChange((_event, session) => {
       if (active) setSignedIn(Boolean(session));
     });
     return () => {active = false; data.subscription.unsubscribe();};
-  }, []);
+  }, [loginOnly]);
 
   useEffect(() => {
     if (!mode) return;
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) setMode(null);
+      if (event.key === 'Escape' && !busy) { if (loginOnly) window.location.assign('/'); else setMode(null); }
     };
     window.addEventListener('keydown', onEscape);
     return () => window.removeEventListener('keydown', onEscape);
-  }, [mode, busy]);
+  }, [mode, busy, loginOnly]);
 
   // Explicit fallback for accounts not yet migrated. Only the development pilot uses Clerk here.
   useEffect(() => {
@@ -64,8 +70,8 @@ export default function MarketingLanding() {
   }, []);
 
   function openAuth(next: AuthMode, selected: Plan = 'agent') {
-    if (next === 'login' && MAIN_LOGIN_PILOT && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith('pk_test_') && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
-      window.location.assign('/clerk-pilot/main-login/');
+    if (!loginOnly && next === 'login' && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
+      window.location.assign('/login/');
       return;
     }
     if (next === 'signup' && selected === 'brokerage') { window.location.assign('/?rv_brokerage=register'); return; }
@@ -123,6 +129,28 @@ export default function MarketingLanding() {
   }
 
   const monthly = (seats * 69.99).toLocaleString('en-CA', {style: 'currency', currency: 'CAD'});
+
+  const authDialog = (mode && <div className={styles.modalBackdrop} onMouseDown={event => {if (event.target === event.currentTarget && !busy) { if (loginOnly) window.location.assign('/'); else setMode(null); }}}>
+        <div className={styles.authDialog} role="dialog" aria-modal="true" aria-labelledby="rv-auth-heading">
+          <div className={styles.authTop}><span className={styles.authLogo}><RealVoltLogo size="small"/></span><button type="button" className={styles.closeBtn} onClick={() => { if (!busy) { if (loginOnly) window.location.assign('/'); else setMode(null); } }} aria-label="Close"><X size={21}/></button></div>
+          {loginOnly && mode === 'login' && clerkLoginHref && <a className={styles.authSubmit} style={{textDecoration:'none',justifyContent:'center'}} href={clerkLoginHref}>Continue with Clerk <ArrowRight size={17}/></a>}
+          {!loginOnly && mode!=='reset'&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('google')).catch(e=>alert(e.message))}>Continue with Google</button><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('azure')).catch(e=>alert(e.message))}>Continue with Microsoft</button></div>}<div className={styles.authHeading}><span className={styles.sectionKicker}>{mode === 'login' ? 'WELCOME BACK' : mode === 'reset' ? 'ACCOUNT RECOVERY' : 'WELCOME TO REALVOLT'}</span><h2 id="rv-auth-heading">{mode === 'login' ? 'Log in to your workspace.' : mode === 'reset' ? 'Reset your password.' : 'Create your RealVolt account.'}</h2><p>{mode === 'signup' ? (plan === 'brokerage' ? 'Start with a login. Brokerage subscription setup will follow when billing is available.' : 'Create a login and explore RealVolt. Subscription activation will follow when available.') : mode === 'reset' ? 'We’ll send a password reset link to your email address.' : 'Pick up right where you left off.'}</p></div>
+          {mode === 'signup' && <div style={{display:'grid',gap:8,marginTop:16}}><strong>Choose account type</strong><span style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,background:'#e7eddf'}}>Independent agent — selected</span><a href="/?rv_brokerage=register" style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,fontWeight:700,color:'#235e49'}}>Brokerage — create an office &amp; become administrator →</a></div>}
+          <form className={styles.authForm} onSubmit={authenticate}>
+            <label htmlFor="rv-auth-email">Email address</label>
+            <input id="rv-auth-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"/>
+            {mode !== 'reset' && <><label htmlFor="rv-auth-password">Password</label><input id="rv-auth-password" name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters"/></>}
+            {error && <p className={styles.authError} role="alert">{error}</p>}
+            {notice && <p className={styles.authNotice} role="status">{notice}</p>}
+            <button className={styles.authSubmit} disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : mode === 'reset' ? 'Send reset link' : 'Create account'} <ArrowRight size={17}/></button>
+          </form>
+          <div className={styles.authFooter}>
+            {mode === 'login' ? <><button onClick={() => openAuth('signup')}>Create an account</button><button onClick={() => openAuth('reset')}>Forgot password?</button></> : <button onClick={() => openAuth('login')}>Already have an account? Log in</button>}
+          </div>
+          <p className={styles.authSafety}><LockKeyhole size={13}/> Authentication uses your existing RealVolt account.</p>
+        </div>
+      </div>);
+  if (loginOnly) return <div className={styles.site}>{authDialog}</div>;
 
   return (
     <div className={styles.site}>
@@ -305,25 +333,7 @@ export default function MarketingLanding() {
         </div>
       </footer>
 
-      {mode && <div className={styles.modalBackdrop} onMouseDown={event => {if (event.target === event.currentTarget && !busy) setMode(null);}}>
-        <div className={styles.authDialog} role="dialog" aria-modal="true" aria-labelledby="rv-auth-heading">
-          <div className={styles.authTop}><span className={styles.authLogo}><RealVoltLogo size="small"/></span><button type="button" className={styles.closeBtn} onClick={() => !busy && setMode(null)} aria-label="Close"><X size={21}/></button></div>
-          {mode!=='reset'&&<div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('google')).catch(e=>alert(e.message))}>Continue with Google</button><button type="button" onClick={()=>void import('../../app/rv-mail').then(m=>m.socialLogin('azure')).catch(e=>alert(e.message))}>Continue with Microsoft</button></div>}<div className={styles.authHeading}><span className={styles.sectionKicker}>{mode === 'login' ? 'WELCOME BACK' : mode === 'reset' ? 'ACCOUNT RECOVERY' : 'WELCOME TO REALVOLT'}</span><h2 id="rv-auth-heading">{mode === 'login' ? 'Log in to your workspace.' : mode === 'reset' ? 'Reset your password.' : 'Create your RealVolt account.'}</h2><p>{mode === 'signup' ? (plan === 'brokerage' ? 'Start with a login. Brokerage subscription setup will follow when billing is available.' : 'Create a login and explore RealVolt. Subscription activation will follow when available.') : mode === 'reset' ? 'We’ll send a password reset link to your email address.' : 'Pick up right where you left off.'}</p></div>
-          {mode === 'signup' && <div style={{display:'grid',gap:8,marginTop:16}}><strong>Choose account type</strong><span style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,background:'#e7eddf'}}>Independent agent — selected</span><a href="/?rv_brokerage=register" style={{padding:12,border:'1px solid #b7cbb4',borderRadius:8,fontWeight:700,color:'#235e49'}}>Brokerage — create an office &amp; become administrator →</a></div>}
-          <form className={styles.authForm} onSubmit={authenticate}>
-            <label htmlFor="rv-auth-email">Email address</label>
-            <input id="rv-auth-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"/>
-            {mode !== 'reset' && <><label htmlFor="rv-auth-password">Password</label><input id="rv-auth-password" name="password" type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="At least 8 characters"/></>}
-            {error && <p className={styles.authError} role="alert">{error}</p>}
-            {notice && <p className={styles.authNotice} role="status">{notice}</p>}
-            <button className={styles.authSubmit} disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : mode === 'reset' ? 'Send reset link' : 'Create account'} <ArrowRight size={17}/></button>
-          </form>
-          <div className={styles.authFooter}>
-            {mode === 'login' ? <><button onClick={() => openAuth('signup')}>Create an account</button><button onClick={() => openAuth('reset')}>Forgot password?</button></> : <button onClick={() => openAuth('login')}>Already have an account? Log in</button>}
-          </div>
-          <p className={styles.authSafety}><LockKeyhole size={13}/> Authentication uses your existing RealVolt account.</p>
-        </div>
-      </div>}
+      {authDialog}
     </div>
   );
 }
