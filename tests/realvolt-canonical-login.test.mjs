@@ -63,7 +63,7 @@ test('production Clerk logout is scoped to approved account and current browser 
  const workspace=read('app/realvolt-workspace.tsx');
  const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
  assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
- assert.match(logout,/if\(error\)\{notify\(error.message\);return;\}/);
+ assert.match(logout,/if\(error\)throw error;/);
  const finish=read('app/clerk-production/sign-out/finish.tsx');
  assert.match(finish,/await clerk.signOut\(\{sessionId,redirectUrl:'\/'\}\)/);
  assert.match(finish,/action === 'mismatch'/);
@@ -79,4 +79,17 @@ test('ordinary logout returns home and old workspace login logo links home',()=>
  const logout=source.slice(source.indexOf('async function signOut()'),source.indexOf('const navigate=',source.indexOf('async function signOut()')));
  assert.match(logout,/window.location.replace\('\/'\);/);
  assert.match(source,/<a className="logo" href="\/" aria-label="RealVolt homepage"/);
+});
+
+test('logout hides the legacy sign-in form and only displays recovery controls on failure',()=>{
+ const workspace=read('app/realvolt-workspace.tsx');
+ const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
+ assert.ok(logout.indexOf('setSigningOut(true)') < logout.indexOf('await getSupabase()!.auth.signOut'));
+ assert.match(logout,/signOutRunning.current=false;setSigningOut\(false\)/);
+ const pendingView=workspace.indexOf('if(signingOut)return');
+ const legacyForm=workspace.indexOf('if(!user)return <div className="auth">');
+ assert.ok(pendingView>=0 && legacyForm>pendingView);
+ const finish=read('app/clerk-production/sign-out/finish.tsx');
+ assert.match(finish,/if \(!needsAction\) return <p role="status"/);
+ assert.match(finish,/setNeedsAction\(true\)/);
 });
