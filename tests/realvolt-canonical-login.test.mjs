@@ -86,7 +86,9 @@ test('logout hides the legacy sign-in form and only displays recovery controls o
  const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
  assert.ok(logout.indexOf('setSigningOut(true)') < logout.indexOf('await getSupabase()!.auth.signOut'));
  assert.match(logout,/signOutRunning.current=false;setSigningOut\(false\)/);
- assert.ok(workspace.indexOf('if(signingOut)return') < workspace.indexOf('if(!user)return'));
+ const pendingView=workspace.indexOf('if(signingOut)return');
+ const legacyForm=workspace.indexOf('if(!user)return <div className="auth">');
+ assert.ok(pendingView>=0 && legacyForm>pendingView);
  const finish=read('app/clerk-production/sign-out/finish.tsx');
  assert.match(finish,/if \(!needsAction\) return <p role="status"/);
  assert.match(finish,/setNeedsAction\(true\)/);
