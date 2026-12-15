@@ -2,6 +2,8 @@ import { SignIn, SignOutButton } from '@clerk/nextjs';
 import { auth } from '@clerk/nextjs/server';
 import { notFound } from 'next/navigation';
 import { clerkPilotOrigin } from '../../lib/rv-clerk-pilot-181';
+import { originalWorkspaceLoginEnabled } from '../../lib/rv-clerk-production-183';
+import ClerkSsoTest from '../clerk-sso/sso-client';
 import { MAIN_LOGIN_PILOT } from '../../lib/rv-clerk-main-login-pilot';
 import EnterWorkspace from '../clerk-pilot/open-workspace/enter';
 
@@ -11,6 +13,7 @@ const ISSUER = 'https://positive-pheasant-9496.clerk.accounts.dev';
 const DEST = '/login/';
 
 export default async function MainLogin() {
+  if (originalWorkspaceLoginEnabled()) return <ClerkSsoTest entryPath="/login/" />;
   if (!MAIN_LOGIN_PILOT || clerkPilotOrigin() !== 'https://realvolt.ca' ||
       process.env.RV_CLERK_WORKSPACE_BRIDGE_ENABLED !== 'true' ||
       process.env.RV_CLERK_LINK_PROBE_ENABLED !== 'true') notFound();
