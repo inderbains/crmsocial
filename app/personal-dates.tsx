@@ -18,7 +18,7 @@ const validGoal=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10000;
 const dateLabel=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});
 const timeLabel=(stamp:string)=>new Date(stamp).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'America/Vancouver'});
 const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_status==='Accepted offer'?'Subject removal':x.display_status==='Completed'?'Possession':'Completion';
-export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database}:{database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
+export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false}:{pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
  const db=database??getSupabase()!;
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
@@ -78,6 +78,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  },[db,brokerageHome,brokerageId,userId,today]);
  async function savePref(kind:'quote'|'goal',e:FormEvent){
   e.preventDefault();
+  if(pilotPrivateActions&&brokerageHome){notify("Brokerage-wide preferences remain read-only in this pilot.");return;}
   if(!prefOwner){notify('Brokerage membership is still loading.');return;}
   const newGoal=kind==='goal'?Number(goalDraft):goal;
   if(!validGoal(newGoal)){notify('Enter a monthly goal from 1 to 10,000.');return;}
@@ -126,6 +127,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  const openDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:brokerageHome}}));
  const openClient=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-crm-contact',{detail:{id}}));
  async function openNotice(n:Notice){
+  if(pilotPrivateActions){notify("Open the transaction module to view this file. Notification updates are disabled.");return;}
   const found=await db.from('deal_files').select('id,review_status,rv_stage').eq('id',n.deal_id).maybeSingle();
   if(found.error||!found.data){notify('Cannot open this notification’s file: '+(found.error?.message||'File unavailable'));return;}
   const deal=found.data;
@@ -182,8 +184,8 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
      <label className={styles.srOnly} htmlFor="rv-home-quote">Your quote</label>
      <textarea id="rv-home-quote" autoFocus value={quoteDraft} maxLength={240} rows={2} onChange={e=>setQuoteDraft(e.target.value)} placeholder="Write your quote…" onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();setQuoteEditing(false)}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}/>
      <div className={styles.miniActions}><button className={styles.miniPrimary} disabled={settingsBusy}>Save</button><button type="button" disabled={settingsBusy} onClick={()=>setQuoteEditing(false)}>Cancel</button></div>
-    </form>:<button type="button" className={styles.quoteDisplay} onClick={()=>{setQuoteDraft(quote);setQuoteEditing(true)}} aria-label="Edit the displayed quote directly"><span>“{quote||DEFAULT_QUOTE}”</span></button>}
-    <div className={styles.goalHeader}><span>{brokerageHome?'Office monthly sales goal':'Monthly sales goal'}</span><button type="button" onClick={()=>{setGoalDraft(String(goal));setGoalEditing(v=>!v)}} className={styles.goalEdit} aria-label="Change monthly sales goal">Change goal</button></div>
+    </form>:<button type="button" className={styles.quoteDisplay} disabled={pilotPrivateActions&&brokerageHome} onClick={()=>{setQuoteDraft(quote);setQuoteEditing(true)}} aria-label="Edit the displayed quote directly"><span>“{quote||DEFAULT_QUOTE}”</span></button>}
+    <div className={styles.goalHeader}><span>{brokerageHome?'Office monthly sales goal':'Monthly sales goal'}</span><button type="button" disabled={pilotPrivateActions&&brokerageHome} onClick={()=>{setGoalDraft(String(goal));setGoalEditing(v=>!v)}} className={styles.goalEdit} aria-label="Change monthly sales goal">Change goal</button></div>
     {goalEditing?<form className={styles.goalForm} onSubmit={e=>void savePref('goal',e)}><label htmlFor="rv-goal-input" className={styles.srOnly}>Monthly sales target</label><input id="rv-goal-input" type="number" min="1" max="10000" step="1" value={goalDraft} onChange={e=>setGoalDraft(e.target.value)} required/><button className={styles.miniPrimary} disabled={settingsBusy}>Save</button><button type="button" disabled={settingsBusy} onClick={()=>setGoalEditing(false)}>Cancel</button></form>:<>
      <div className={styles.goalNumbers}><strong>{salesCount}</strong><span>of {goal} firm sales</span></div>
      <div className={styles.goalTrack} role="progressbar" aria-label="Monthly firm sales goal progress" aria-valuenow={salesCount} aria-valuemin={0} aria-valuemax={Math.max(goal,salesCount)}><div className={styles.goalFill} style={{width:`${progressPercent}%`}}/></div>

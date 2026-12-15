@@ -1,0 +1,21 @@
+REALVOLT 184F — PRIVATE WORKSPACE ACTIONS (ORIGINAL LAYOUT)
+Prerequisite: 184E applied and working; linked test account and backed-up existing test-only project, no live records, email/payment/ad/automation workers disabled. Keep the existing production Clerk keys and test-only pilot config. No SQL or environment changes. Use this only for the controlled pilot; remove the production provider from Supabase after testing until full authorization acceptance is complete.
+
+Replace these five existing runtime files at their exact GitHub paths:
+app/clerk-production/full-workspace/workspace-client.tsx
+app/workspace-home.tsx
+app/personal-dates.tsx
+app/property-pages.tsx
+app/open-house-manager.tsx
+Add lib/rv-clerk-workspace-184f.ts
+Redeploy Hostinger and open https://realvolt.ca/clerk-production/full-workspace/.
+
+Test with dummy data only:
+- My workspace: create a personal reminder, edit, mark completed, delete. For independent agent account, change personal quote and goal, refresh, verify. Brokerage-wide preferences stay read-only.
+- Social Studio > Property Pages: create an unpublished dummy property, save, reopen, edit and refresh. Publishing, editing published rows and unpublishing are blocked.
+- Open Houses: create and edit a dummy draft with a date, no PDF or cover upload, no auto email. Published/closed and auto-email-enabled rows cannot be edited. QR sharing, storage uploads and visitor email remain disabled.
+- Existing CRM and Social Studio private drafts should continue working. The main sidebar and visual design are unchanged. Transactions, SignVolt and Back Office financial actions remain locked/read-only, as before. Personal transaction notifications are read-only.
+
+This is an incremental module update, not full Clerk cutover. The client-side allowlist is not a security boundary; Supabase token validation and database RLS are the actual authorization boundary. No new database authorization is granted. Other modules and original login remain unchanged. If a feature fails, revert these five runtime files to the 184E/184D versions and remove the new helper. No database schema changes; delete test fixtures through permitted legacy UI if needed. Do not use real transaction or contact data. Source is original uploaded source plus 184B–184E patches; merge instead of overwrite any independent subsequent edits.
+
+Validation: 36 focused request guard tests passed, six TypeScript transpilation/syntax checks passed. No full Next.js build/typecheck or live browser/database test performed in this environment. Optional local test: node --test tests/rv184f.test.cjs (TypeScript dependency required). Tests are not runtime files.
