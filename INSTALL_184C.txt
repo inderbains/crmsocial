@@ -1,0 +1,22 @@
+REALVOLT 184C — EXISTING CRM INTERFACE WITH CLERK (TEST ACCOUNT ONLY)
+
+Prerequisites: 184B.1 installed and dummy contact tests passed. Existing Supabase project must contain dummy data only; back it up, restrict Clerk registration to authorized test accounts, and disable real payment, email and automation deliveries during testing. Production Clerk third-party auth is already enabled for the controlled test. No new project, SQL or environment variables required.
+
+Commit the six runtime files at these exact paths:
+REPLACE app/crm.tsx
+REPLACE app/clerk-production/layout.tsx
+ADD app/clerk-production/production-frame.tsx
+ADD app/clerk-production/dashboard/page.tsx
+ADD app/clerk-production/dashboard/workspace-client.tsx
+ADD lib/rv-clerk-workspace-184c.ts
+
+Do not replace other files. Redeploy Hostinger. Open:
+https://realvolt.ca/clerk-production/dashboard/
+
+Use the linked real2volt test identity. The existing CRM UI (contacts, tasks, notes and pipeline) now uses Clerk's native access token with Supabase RLS. No service-role key, Supabase magic-link exchange or synthetic Supabase session is used. The old login is untouched. The dashboard is limited to CRM; other modules and main-login activation are not included. Email/call links in the CRM profile and integrated mail component are disabled in the pilot. Use dummy contacts with no deliverable email or real phone number. Confirm old workspace remains working separately. Test create, update, refresh, task, pipeline and delete, then sign out and confirm the CRM is not displayed.
+
+Pilot access checks are smoke tests, not a substitute for all RLS/financial authorization tests. Client-side account restriction is not a global database security boundary: the enabled production provider permits tokens at the database API. Remove the production provider again after the controlled test until all required authorization testing is complete. Immediate live-session revocation, full workspace integration, other users, account enrollment, financial operations and Resend are not tested by this patch.
+
+Rollback: disable RV_CLERK_EXISTING_TEST_DB_ENABLED, remove the production Clerk provider from Supabase (leave the existing development provider unchanged), and revert this Git commit to restore the two original runtime files and remove the four added runtime files. No data/schema changes are performed by installation; dummy CRM edits are normal database writes.
+
+Local verification: 15 focused tests of token prefilter, mapping probe and client injection passed. All six runtime files passed TypeScript transpile/syntax checks. No full dependency build, browser or live database test was run here. Tests are optional local verification: node --test tests/rv184c.test.cjs (TypeScript installed).

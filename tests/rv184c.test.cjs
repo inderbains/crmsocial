@@ -1,0 +1,12 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const ts=require('typescript');const path=require('node:path');
+const root=path.join(__dirname,'..');const source=fs.readFileSync(path.join(root,'lib/rv-clerk-workspace-184c.ts'),'utf8');const m={exports:{}};new Function('exports','require','module',ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(m.exports,require,m);const h=m.exports;
+const claims={iss:h.PILOT_ISSUER,azp:h.PILOT_ORIGIN,sub:h.PILOT_SUBJECT,role:'authenticated',sid:'sess_test',exp:2000,sts:'active'};
+const jwt=(p=claims)=>['e30',Buffer.from(JSON.stringify(p)).toString('base64url'),'sig'].join('.');
+test('token shape accepts approved claims (signature verification is Supabase responsibility)',()=>assert.equal(h.requirePilotToken(jwt(),'sess_test',1000),jwt()));
+for(const [name,patch] of Object.entries({issuer:{iss:'https://wrong.invalid'},origin:{azp:'https://wrong.invalid'},account:{sub:'user_other'},role:{role:'service_role'},session:{sid:'sess_other'},expired:{exp:1000},actor:{act:{sub:'user_other'}},status:{sts:'pending'}}))test('reject '+name,()=>assert.throws(()=>h.requirePilotToken(jwt({...claims,...patch}),'sess_test',1000)));
+test('reject missing token',()=>assert.throws(()=>h.requirePilotToken(null,'sess_test',1000)));
+test('all three actual CRM tables checked',async()=>{const tables=[];await h.checkPilotAccess(async()=>h.PILOT_UUID,async(t)=>{tables.push(t);return []});assert.deepEqual(tables,['crm_contacts','crm_tasks','crm_notes'])});
+test('reject unmapped account before querying tables',async()=>{let called=false;await assert.rejects(h.checkPilotAccess(async()=>null,async()=>{called=true;return []}));assert.equal(called,false)});
+test('reject cross-owner rows',async()=>assert.rejects(h.checkPilotAccess(async()=>h.PILOT_UUID,async()=>[{id:'other'}])));
+test('reject malformed probe response',async()=>assert.rejects(h.checkPilotAccess(async()=>h.PILOT_UUID,async()=>null)));
+test('CRM uses the supplied client for all database operations; legacy fallback only when not supplied',()=>{const s=fs.readFileSync(path.join(root,'app/crm.tsx'),'utf8');assert.equal((s.match(/getSupabase\(\)/g)||[]).length,1);assert.ok(s.includes('database??getSupabase()!'));assert.ok(s.includes('!disableExternalCommunications&&active.email&&<RealVoltMail'));});
