@@ -2,7 +2,7 @@ import type { NextRequest, NextFetchEvent } from 'next/server';
 import { NextResponse } from 'next/server';
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { rewriteAgentWebsite } from './lib/rv-agent-site/routing';
-import { clerkProductionVerificationOrigin } from './lib/rv-clerk-production-183';
+import { clerkProductionVerificationOrigin, originalWorkspaceLoginEnabled } from './lib/rv-clerk-production-183';
 import { clerkPilotOrigin } from './lib/rv-clerk-pilot-181';
 import { isLegacyLoginEntry, mainLoginPilotAvailable } from './lib/rv-clerk-routing-183b';
 
@@ -18,6 +18,15 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     // This exact endpoint verifies its explicit bearer token independently.
     if (path.replace(/\/$/, '') === '/clerk-production/status') return NextResponse.next();
     return clerkMiddleware({authorizedParties: [origin]})(request, event);
+  }
+
+  // Canonical supported OAuth entry/callback. No Clerk middleware is needed here:
+  // Supabase's OAuth exchange establishes the ordinary workspace session.
+  if (/^\/login\/?$/.test(path) &&
+      request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      originalWorkspaceLoginEnabled()) {
+    return NextResponse.next();
   }
 
   // Recover stale login links without opening disabled pilot/bridge endpoints.
