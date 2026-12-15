@@ -1,0 +1,42 @@
+184H — Clerk OAuth compatibility pilot (one new file)
+
+IMPORTANT: This is not a production cutover. The provider grants normal Supabase
+sessions to eligible users, independent of this page's post-login UI check. Use
+only the test-data project with a backup, external email/payment actions disabled,
+and Clerk Production registration/access restricted to the approved non-admin test
+account. Do not use this with customer data or privileged users. Confirm that the
+account has no elevated brokerage/super-admin permissions or existing MFA that
+would be bypassed by the OAuth flow. Do not expose credentials in screenshots.
+
+1. Supabase > Authentication > Sign In / Providers > Supabase Auth (NOT Third-Party
+   Auth) > New Provider > Auto-discovery (OIDC). Identifier: custom:clerk-realvolt.
+   Copy the callback URL the form displays. Do not enable until ready.
+2. Clerk Production > OAuth applications > Add application > Create OAuth
+   application. Name: RealVolt Supabase. Scopes: openid, profile, email. Keep
+   confidential client (not public), PKCE supported; enter the exact Supabase
+   callback URL in Redirect URIs. Save the Client ID and Client Secret securely.
+3. Supabase provider form: enter that OAuth Client ID and Client Secret; issuer
+   https://clerk.realvolt.ca (confirm against the OAuth app's discovery details).
+   Keep PKCE enabled and request openid/profile/email. Enable only for approved
+   dummy-user testing. In Supabase Auth URL Configuration, allow the exact
+   https://realvolt.ca/clerk-sso/ redirect. Do not change Site URL or other URLs.
+   Do not remove existing providers or change old Hostinger API keys.
+4. Add app/clerk-sso/page.tsx to GitHub; redeploy. No other files replaced.
+5. Fresh Incognito browser: https://realvolt.ca/clerk-sso/ > Continue with Clerk.
+   The page checks the returned Supabase UUID and Clerk identity before displaying
+   the link to /workspace/. If it fails, stop; do not remove the checks. It uses
+   ordinary Supabase PKCE, not a privileged magic-link exchange.
+6. Test original modules with dummy data only. Test sign-out from both providers,
+   authorization, account linking, invitations, financial controls and revocation
+   before changing the primary login. Existing workspace sign-out may only end the
+   Supabase session. Clerk OAuth flow and logout have not been tested live.
+7. After testing, disable the new custom OAuth provider if not approved for use.
+   Sign out/revoke issued test sessions in Supabase and Clerk; disabling a provider
+   alone does not necessarily revoke existing sessions. Keep old login available.
+
+Official setup references:
+https://supabase.com/docs/guides/auth/custom-oauth-providers
+https://clerk.com/docs/guides/configure/auth-strategies/oauth/single-sign-on
+
+No database migrations included. No promise of full functionality: all existing
+module permissions, actual workspace actions and integrations need live tests.
