@@ -39,6 +39,15 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.next();
   }
 
+  // Initialize Clerk's context for the opted-in workspace; do not require
+  // a Clerk session or change any Supabase authorization or data access.
+  if (/^\/workspace\/?$/.test(path) &&
+      request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      originalWorkspaceLoginEnabled()) {
+    return clerkMiddleware({authorizedParties:['https://realvolt.ca']})(request,event);
+  }
+
   // Recover stale login links without opening disabled pilot/bridge endpoints.
   // Use the canonical host, never an untrusted request URL or redirect parameter.
   if (request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
