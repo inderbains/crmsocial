@@ -25,7 +25,8 @@ function getPilotClient(): SupabaseClient {
   }});
 }
 
-export default function ClerkSsoTest() {
+export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' }) {
+  const marker = MARKER + entryPath;
   const checked = useRef(false);
   const running = useRef(false);
   const [busy, setBusy] = useState(true);
@@ -42,10 +43,10 @@ export default function ClerkSsoTest() {
       try {
         if (window.location.origin !== ORIGIN) throw new Error('Use the canonical RealVolt website.');
         const q = new URLSearchParams(window.location.search);
-        initiated = sessionStorage.getItem(MARKER) === '1';
+        initiated = sessionStorage.getItem(marker) === '1';
         if (!initiated) {
           if (q.has('code') || q.has('error') || q.has('error_description') || window.location.hash) {
-            window.history.replaceState(null, '', '/clerk-sso/');
+            window.history.replaceState(null, '', entryPath);
             throw new Error('Unexpected authentication callback. Start again in a fresh Incognito window.');
           }
           if (localStorage.getItem(STORAGE) !== null) throw new Error('An existing workspace session is present. Use a fresh Incognito window.');
@@ -65,8 +66,8 @@ export default function ClerkSsoTest() {
         if (error || !user || user.id !== UID || user.email?.toLowerCase() !== EMAIL || !user.email_confirmed_at || !identity) {
           throw new Error('The existing approved account or Clerk identity did not match. The workspace will not open.');
         }
-        sessionStorage.removeItem(MARKER);
-        window.history.replaceState(null, '', '/clerk-sso/');
+        sessionStorage.removeItem(marker);
+        window.history.replaceState(null, '', entryPath);
         setComplete(true);
         setMessage('Opening your existing RealVolt workspace…');
         // A verified matching Supabase session already exists. No extra pilot dashboard.
@@ -74,14 +75,14 @@ export default function ClerkSsoTest() {
       } catch (e) {
         if (initiated) {
           try { await db?.auth.signOut({scope:'local'}); } catch { /* Do not expose credentials. */ }
-          try { sessionStorage.removeItem(MARKER); } catch { /* Storage unavailable. */ }
-          window.history.replaceState(null, '', '/clerk-sso/');
+          try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
+          window.history.replaceState(null, '', entryPath);
         }
         setMessage(e instanceof Error ? e.message : 'Sign-in failed.');
       } finally { setBusy(false); }
     }
     void check();
-  }, []);
+  }, [entryPath, marker]);
 
   async function start() {
     if (!ready || running.current) return;
@@ -92,17 +93,17 @@ export default function ClerkSsoTest() {
       const db = getPilotClient();
       const existing = await db.auth.getSession();
       if (existing.error || existing.data.session) throw new Error('Could not confirm a clean browser session.');
-      sessionStorage.setItem(MARKER, '1');
+      sessionStorage.setItem(marker, '1');
       const {data,error} = await db.auth.signInWithOAuth({
         provider: PROVIDER as Parameters<SupabaseClient['auth']['signInWithOAuth']>[0]['provider'],
-        options: {redirectTo: `${ORIGIN}/clerk-sso/`, scopes:'openid profile email', skipBrowserRedirect:true},
+        options: {redirectTo: `${ORIGIN}${entryPath}`, scopes:'openid profile email', skipBrowserRedirect:true},
       });
       if (error || !data.url) throw new Error('Could not start the configured Clerk OAuth provider.');
       const redirect = new URL(data.url);
       if (redirect.origin !== DB || redirect.pathname !== '/auth/v1/authorize') throw new Error('Unexpected authorization URL.');
       window.location.assign(redirect.href);
     } catch (e) {
-      try { sessionStorage.removeItem(MARKER); } catch { /* Storage unavailable. */ }
+      try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
       setMessage(e instanceof Error ? e.message : 'Could not start sign-in.');
       setBusy(false);
       running.current = false;
@@ -111,7 +112,7 @@ export default function ClerkSsoTest() {
 
   return <main style={{maxWidth:640, margin:'64px auto', padding:24, color:'#193e32'}}>
     <h1>RealVolt sign-in</h1>
-    <p>184H • approved dummy-account compatibility test</p>
+    <p>Sign in to your existing RealVolt workspace.</p>
     <p role="status">{message}</p>
     {ready && !complete && <button disabled={busy} onClick={start}>Continue with Clerk</button>}
     {complete && <a href="/workspace/">Open original RealVolt workspace</a>}
