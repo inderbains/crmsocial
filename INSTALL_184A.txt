@@ -1,0 +1,53 @@
+REALVOLT 184A — REAL CLERK SESSION / STAGING CRM PILOT
+
+Scope: This is a new isolated staging CRM workspace, not the main login cutover.
+No changes to existing routes, production database, global Supabase client, Resend,
+SignVolt, financial workflows, or the original login. No service-role key is used.
+The native Supabase Data API verifies the real signed Clerk token and enforces RLS.
+The test account is the already linked production Clerk pilot subject and UUID.
+
+1. Add these four new runtime files to the existing GitHub repository:
+   lib/rv-clerk-staging-184a.ts
+   app/api/rv-clerk-staging/route.ts
+   app/clerk-production/workspace/page.tsx
+   app/clerk-production/workspace/staging-workspace.tsx
+   The test file is optional for deployment; it is included for local verification.
+
+2. Prerequisite: use a SEPARATE Supabase staging project containing only synthetic
+   test data, the same schema and migrations through 183D.5, and the pilot link
+   recorded in 183C.2. The linked legacy UUID must be the same as in 183C.2.
+   Do not copy live clients' records, financial records, documents, credentials,
+   mail settings or real external integration secrets into this test project.
+   Disable external email, scheduled jobs, and payment integrations in staging.
+   If you do not have this separate staging project, do NOT substitute the live URL.
+   A passing simulated SQL test does not prove the project is staging.
+
+3. In the STAGING Supabase project only, add the Clerk Third-Party Auth provider:
+   https://clerk.realvolt.ca
+   Keep the provider disabled in the LIVE Supabase project.
+
+4. Add these three Hostinger environment variables (existing variables unchanged):
+   RV_CLERK_STAGING_WORKSPACE_ENABLED=true
+   RV_CLERK_STAGING_SUPABASE_URL=<separate staging project HTTPS URL>
+   RV_CLERK_STAGING_SUPABASE_PUBLISHABLE_KEY=<staging sb_publishable_ key>
+   Use a publishable key, not an sb_secret_ key, service-role key, or a live key.
+   The app refuses the known live Supabase project and the existing main DB URL.
+   Keep the current production Clerk keys and existing verification flag as-is.
+   All development workspace bridge/pilot flags stay false.
+
+5. Deploy Hostinger. Open https://realvolt.ca/clerk-production/workspace/ while
+   signed into the approved pilot Clerk account.
+   Expected: 'Staging CRM connected.' Create a dummy contact, edit it, delete it.
+   The pilot only changes its own marked staging fixtures. For a meaningful
+   cross-owner read test, staging must also have a synthetic foreign-owner contact.
+   No live data access, no production workspace, no live session revocation test.
+
+6. Disable the staging pilot by setting RV_CLERK_STAGING_WORKSPACE_ENABLED=false
+   and redeploying. Remove the staging provider when finished if no longer needed.
+   Existing main login remains unaffected.
+
+Testing: 12 local mocked transport/guard tests passed. Syntax transpilation checked.
+No full Next.js build, real Supabase Data API call, or browser test was possible here.
+The mocked tests do not validate JWT signatures themselves: that is the staging
+Supabase API's responsibility during the live-token test. Immediate Clerk session
+revocation, full workspace and financial tests, and old login cutover are pending.
