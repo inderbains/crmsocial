@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import vm from 'node:vm';
 const read = p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/login/layout.tsx','app/login/page.tsx','app/login/branded-login.tsx','app/login/callback/page.tsx','app/workspace/page.tsx','app/workspace/clerk-logout.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
+const files=['proxy.ts','lib/rv-clerk-production-183.ts','app/register/layout.tsx','app/register/page.tsx','app/register/membership-registration.tsx','app/login/layout.tsx','app/login/page.tsx','app/login/branded-login.tsx','app/login/callback/page.tsx','app/workspace/page.tsx','app/workspace/clerk-logout.tsx','app/clerk-sso/page.tsx','app/clerk-sso/sso-client.tsx','components/rv-marketing/MarketingLanding.tsx'];
 const prod={RV_CLERK_PRODUCTION_VERIFY:'true',NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_live_test',CLERK_SECRET_KEY:'sk_live_test',RV_CLERK_ORIGINAL_WORKSPACE_TEST:'true',RV_CLERK_EXISTING_TEST_DB_ENABLED:'true'};
 const dev={NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'pk_test_dummy',CLERK_SECRET_KEY:'sk_test_dummy',RV_CLERK_PILOT_ENABLED:'true',RV_CLERK_PILOT_ORIGIN:'https://realvolt.ca',NEXT_PUBLIC_RV_CLERK_MAIN_LOGIN_PILOT:'true',RV_CLERK_WORKSPACE_BRIDGE_ENABLED:'true',RV_CLERK_LINK_PROBE_ENABLED:'true'};
 function load(path,env,deps={},globals={}){
@@ -128,4 +128,20 @@ test('workspace logout uses the prepared matching Clerk browser session or falls
  const logout=workspace.slice(workspace.indexOf('async function signOut()'),workspace.indexOf('const navigate=',workspace.indexOf('async function signOut()')));
  assert.ok(logout.indexOf('await getSupabase()!.auth.signOut') < logout.indexOf('await finishClerkLogout()'));
  assert.ok(logout.indexOf('await finishClerkLogout()') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
+});
+
+test('Clerk registration route is restricted to existing production gate and legacy fallback is preserved',()=>{
+ const env={...prod,RV_CLERK_OIDC_READY:'true'};
+ assert.equal(route(env,'/register/?plan=agent').type,'clerk');
+ assert.equal(route(env,'/register/?plan=brokerage').type,'clerk');
+ assert.equal(route(prod,'/register/?plan=agent').url,'https://realvolt.ca/?rv_legacy_signup=1');
+ assert.equal(route(prod,'/register/?plan=brokerage').url,'https://realvolt.ca/?rv_brokerage=register');
+ assert.equal(route(env,'/?rv_brokerage=activate').type,'next');
+ assert.equal(route(env,'/?rv_agent=activate').type,'next');
+ const registration=read('app/register/membership-registration.tsx');
+ assert.match(registration,/<SignUp routing="hash"/);
+ assert.match(registration,/Membership activation is not yet available/);
+ assert.doesNotMatch(registration,/\.rpc\(|\.auth\.signUp\(|\.insert\(/);
+ const landing=read('components/rv-marketing/MarketingLanding.tsx');
+ assert.match(landing,/window.location.assign\('\/register\/\?plan='/);
 });
