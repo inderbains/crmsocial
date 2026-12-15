@@ -93,3 +93,12 @@ test('logout hides the legacy sign-in form and only displays recovery controls o
  assert.match(finish,/if \(!needsAction\) return <p role="status"/);
  assert.match(finish,/setNeedsAction\(true\)/);
 });
+
+test('successful sign-in has only a minimal transition and automatic workspace navigation',()=>{
+ const source=read('app/clerk-sso/sso-client.tsx');
+ assert.match(source,/if \(busy \|\| complete \|\| \(autoStart && ready\)\) return <p role="status"/);
+ assert.doesNotMatch(source,/Open original RealVolt workspace/);
+ assert.match(source,/window.location.replace\('\/workspace\/'\)/);
+ assert.match(source,/setReady\(false\);\s*setMessage\(e instanceof Error/);
+ assert.match(source,/user.id !== UID/);
+});
