@@ -14,7 +14,7 @@ export default function BrandedLogin() {
     return <ClerkSsoTest entryPath="/login/" />;
   }
   return <SignIn routing="hash" forceRedirectUrl="/login/" fallbackRedirectUrl="/login/"
-    appearance={{variables:{colorPrimary:'#193e32',colorText:'#193e32',colorBackground:'#ffffff',borderRadius:'0.75rem'},
+    appearance={{variables:{colorPrimary:'#193e32'},
       elements:{rootBox:{width:'100%',maxWidth:'440px'},cardBox:{width:'100%'},card:{padding:'28px'},headerTitle:{color:'#193e32'},formButtonPrimary:{backgroundColor:'#193e32'}}}}
   />;
 }
