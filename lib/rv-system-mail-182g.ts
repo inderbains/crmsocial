@@ -31,7 +31,7 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
     const bound=sameEmail.filter(i=>i.publicMetadata?.rv_invite_profile===profile&&i.publicMetadata?.rv_invite_uid===String(pre.data));
     if(sameEmail.length>1 || (sameEmail.length===1 && bound.length!==1))throw new Error('Conflicting invitation');
     const issued=bound[0]||await clerk.invitations.createInvitation({
-     emailAddress:to,redirectUrl:'https://realvolt.ca/register/?plan=agent&invited=1',
+     emailAddress:to,redirectUrl:'https://realvolt.ca/register/?plan=agent&invited=1&profile='+encodeURIComponent(profile),
      notify:false,ignoreExisting:false,expiresInDays:14,
      publicMetadata:{rv_invite_profile:profile,rv_invite_uid:String(pre.data)}
     });
