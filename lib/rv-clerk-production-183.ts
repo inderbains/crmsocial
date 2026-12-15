@@ -11,6 +11,7 @@ export const PRODUCTION_ISSUER = 'https://clerk.realvolt.ca';
 /** Explicitly opted-in original-workspace OAuth test, not the public login cutover. */
 export function originalWorkspaceLoginEnabled(): boolean {
   return !!clerkProductionVerificationOrigin() &&
+    process.env.RV_CLERK_OIDC_READY === 'true' &&
     process.env.RV_CLERK_ORIGINAL_WORKSPACE_TEST === 'true' &&
     process.env.RV_CLERK_EXISTING_TEST_DB_ENABLED === 'true';
 }
