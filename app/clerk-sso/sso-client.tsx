@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // 184H: isolated OAuth compatibility test. No service-role token or custom session minting.
@@ -11,14 +11,20 @@ const UID = 'efedc0c6-e6f3-4ff2-aadc-eb16b194edd4';
 const SUBJECT = 'user_3NTpWvtWrlJOshHY0DpPqsSGal7';
 const EMAIL = 'real2volt@gmail.com';
 const MARKER = 'rv-clerk-workspace-pending-v2';
+const EXPECTED = 'rv-clerk-membership-subject';
+const PLAN = 'rv-clerk-membership-plan';
+type Plan = 'agent' | 'brokerage';
 const CALLBACK = '/login/callback/';
 const STORAGE = 'sb-ilrylxpsbjxeluiuleyk-auth-token';
 let client: SupabaseClient | null = null;
+let enrollmentClient: SupabaseClient | null = null;
 
-function getPilotClient(): SupabaseClient {
+function getPilotClient(enrollment=false): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (window.location.origin !== ORIGIN || url !== DB || !key) throw new Error('Test configuration is unavailable.');
+  // Keep new membership sessions separate from the original workspace until enrollment succeeds.
+  if(enrollment) return enrollmentClient ??= createClient(url,key,{auth:{storage:sessionStorage,storageKey:'rv-clerk-membership-186',flowType:'pkce',persistSession:true,detectSessionInUrl:true,autoRefreshToken:false}});
   // Same storage key as the original workspace, but use PKCE for this OAuth exchange.
   return client ??= createClient(url, key, { auth: {
     storageKey: STORAGE, flowType: 'pkce', persistSession: true,
@@ -26,7 +32,7 @@ function getPilotClient(): SupabaseClient {
   }});
 }
 
-export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/' }) {
+export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilot=false, expectedSubject, membershipPlan }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/'; membershipPilot?:boolean; expectedSubject?:string; membershipPlan?:Plan }) {
   const marker = MARKER;
   const autoStart = entryPath === '/login/' || entryPath === '/login/?method=clerk';
   const checked = useRef(false);
@@ -35,6 +41,41 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
   const [message, setMessage] = useState('Checking sign-in…');
   const [ready, setReady] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [enrolling,setEnrolling]=useState(false);
+  const [plan,setPlan]=useState<Plan>(membershipPlan||'agent');
+  const [fullName,setFullName]=useState('');
+  const [brokerageName,setBrokerageName]=useState('');
+  const [invite,setInvite]=useState<{id:string;brokerage_name:string;email:string;full_name:string;phone?:string;license_number?:string;agent_split:number;monthly_office_fee:number;monthly_software_fee:number;monthly_board_fee:number;fee_gst_rate:number;billing_method:string;start_date:string}|null>(null);
+  const [phone,setPhone]=useState(''),[licence,setLicence]=useState(''),[agree,setAgree]=useState(false);
+  const pending=useRef<{db:SupabaseClient;subject:string;uid:string}|null>(null);
+  const enrollRunning=useRef(false);
+
+  async function enterEnrollmentWorkspace(db:SupabaseClient,uid:string){
+    const {data,error}=await db.auth.getSession();
+    if(error||!data.session||data.session.user.id!==uid)throw new Error('Membership session expired. Sign in again.');
+    if(localStorage.getItem(STORAGE)!==null)throw new Error('Another workspace session is present. Sign out and start again.');
+    const shared=getPilotClient();
+    const saved=await shared.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+    if(saved.error||saved.data.user?.id!==uid){await shared.auth.signOut({scope:'local'});throw new Error('Workspace session could not be established.');}
+    const verified=await shared.auth.getUser();
+    if(verified.error||verified.data.user?.id!==uid){await shared.auth.signOut({scope:'local'});throw new Error('Workspace identity did not match.');}
+    // Do not sign out the isolated client: the same native session is now used by the workspace.
+    sessionStorage.removeItem('rv-clerk-membership-186');
+    sessionStorage.removeItem(MARKER);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);
+    setComplete(true);window.location.replace('/workspace/');
+  }
+
+  async function enroll(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();const p=pending.current;if(!p||enrollRunning.current)return;
+    enrollRunning.current=true;setBusy(true);setMessage('');
+    try{
+      if(invite&&!agree)throw new Error('Review and accept the brokerage terms first.');
+      const {data,error}=invite?await p.db.rpc('rv_clerk_accept_invitation_186',{p_profile:invite.id,p_name:fullName.trim(),p_phone:phone,p_licence:licence,p_expected:invite}):await p.db.rpc('rv_clerk_enroll_186',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
+      if(error||data?.state!=='active'||data?.subject!==p.subject)throw new Error('Membership could not be activated. Check eligibility or contact support.');
+      await enterEnrollmentWorkspace(p.db,p.uid);
+    }catch(e){setMessage(e instanceof Error?e.message:'Unable to activate membership.');}
+    finally{enrollRunning.current=false;setBusy(false);}
+  }
 
   useEffect(() => {
     if (checked.current) return;
@@ -42,11 +83,15 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     async function check() {
       let db: SupabaseClient | null = null;
       let initiated = false;
+      let enrollment = false;
       try {
         if (window.location.origin !== ORIGIN) throw new Error('Use the canonical RealVolt website.');
         const q = new URLSearchParams(window.location.search);
         const hash = new URLSearchParams(window.location.hash.slice(1));
         initiated = sessionStorage.getItem(marker) === '1';
+        const storedSubject=sessionStorage.getItem(EXPECTED);
+        enrollment=membershipPilot && !!storedSubject && storedSubject!==SUBJECT;
+        if(storedSubject && storedSubject!==SUBJECT && !membershipPilot && entryPath===CALLBACK)throw new Error('Membership enrollment is not enabled.');
         if (q.has('error') || q.has('error_description') || hash.has('error') || hash.has('error_description')) {
           const raw = q.get('error_code') || hash.get('error_code') || q.get('error') || hash.get('error') || '';
           const code = /^[a-z0-9_]{1,80}$/i.test(raw) ? raw : 'oauth_callback_error';
@@ -72,12 +117,27 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
           return;
         }
         if (!q.get('code')) throw new Error('No authorization code returned. Start again from the login page.');
-        db = getPilotClient();
+        db = getPilotClient(enrollment);
         // Supabase's initialization handles the PKCE code exchange before getSession resolves.
         const sessionResult = await db.auth.getSession();
         if (sessionResult.error || !sessionResult.data.session) throw new Error('Supabase did not establish a session. Check the OAuth provider and callback settings.');
         const {data,error} = await db.auth.getUser();
         const user = data.user;
+        if(enrollment){
+          if(error||!user||!user.email_confirmed_at||!storedSubject||!/^user_[A-Za-z0-9]+$/.test(storedSubject))throw new Error('Verified membership identity required.');
+          const status=await db.rpc('rv_clerk_membership_status_186');
+          if(status.error||status.data?.subject!==storedSubject||!['active','new','invited'].includes(status.data?.state))throw new Error('This membership requires review before workspace access.');
+          if(status.data.state==='active'){await enterEnrollmentWorkspace(db,user.id);return;}
+          pending.current={db,subject:storedSubject,uid:user.id};
+          if(status.data.state==='invited'){
+            const terms=status.data.terms;
+            if(!terms||typeof terms.id!=='string'||terms.email?.toLowerCase()!==user.email?.toLowerCase())throw new Error('Invitation identity did not match.');
+            setInvite(terms);setFullName(terms.full_name||'');setPhone(terms.phone||'');setLicence(terms.license_number||'');
+          }
+          const savedPlan=sessionStorage.getItem(PLAN);if(savedPlan==='agent'||savedPlan==='brokerage')setPlan(savedPlan);
+          window.history.replaceState(null,'',entryPath);
+          setEnrolling(true);setMessage('');return;
+        }
         const identity = user?.identities?.find(i => i.provider === PROVIDER &&
           (i.identity_data?.sub === SUBJECT || i.id === SUBJECT));
         if (error || !user || user.id !== UID || user.email?.toLowerCase() !== EMAIL || !user.email_confirmed_at || !identity) {
@@ -93,7 +153,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
         if (initiated) {
           try { await db?.auth.signOut({scope:'local'}); } catch { /* Do not expose credentials. */ }
         }
-        try { sessionStorage.removeItem(marker); } catch { /* Storage unavailable. */ }
+        try { sessionStorage.removeItem(marker);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN); } catch { /* Storage unavailable. */ }
         window.history.replaceState(null, '', entryPath);
         setMessage(e instanceof Error ? e.message : 'Sign-in failed.');
       } finally { setBusy(false); }
@@ -107,10 +167,15 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     setBusy(true);
     try {
       if (localStorage.getItem(STORAGE) !== null) throw new Error('An existing workspace session is present. Use a fresh Incognito window.');
-      const db = getPilotClient();
+      const enrollment=membershipPilot && !!expectedSubject && expectedSubject!==SUBJECT;
+      if(enrollment&&!/^user_[A-Za-z0-9]+$/.test(expectedSubject!))throw new Error('Invalid membership identity.');
+      const db = getPilotClient(enrollment);
       const existing = await db.auth.getSession();
-      if (existing.error || existing.data.session) throw new Error('Could not confirm a clean browser session.');
+      if(existing.error)throw new Error('Could not confirm a clean browser session.');
+      if(existing.data.session){if(!enrollment)throw new Error('Could not confirm a clean browser session.');const out=await db.auth.signOut({scope:'local'});if(out.error)throw new Error('Could not close an abandoned membership session.');}
       sessionStorage.setItem(marker, '1');
+      if(enrollment){sessionStorage.setItem(EXPECTED,expectedSubject!);if(membershipPlan)sessionStorage.setItem(PLAN,membershipPlan);else sessionStorage.removeItem(PLAN);}
+      else {sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);}
       const {data,error} = await db.auth.signInWithOAuth({
         provider: PROVIDER as Parameters<SupabaseClient['auth']['signInWithOAuth']>[0]['provider'],
         options: {redirectTo: `${ORIGIN}${CALLBACK}`, scopes:'openid profile email', skipBrowserRedirect:true},
@@ -136,6 +201,26 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/' }: { entryPath?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, ready, complete]);
 
+  if(enrolling&&!complete)return <form onSubmit={enroll} style={{width:'100%',maxWidth:440,display:'grid',gap:12,background:'white',padding:24,boxSizing:'border-box',borderRadius:16}}>
+    <h1>{invite?'Accept brokerage invitation':'Complete your membership'}</h1>
+    {invite?<><p>You've been invited to {invite.brokerage_name}.</p><label>Verified email<input readOnly value={invite.email}/></label></>:<label>Membership type<select value={plan} onChange={e=>setPlan(e.target.value==='brokerage'?'brokerage':'agent')}><option value="agent">Independent agent</option><option value="brokerage">Brokerage</option></select></label>}
+    <label>Full name<input required maxLength={150} value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
+    {!invite&&plan==='brokerage'&&<label>Brokerage name<input required maxLength={100} value={brokerageName} onChange={e=>setBrokerageName(e.target.value)}/></label>}
+    {invite&&<>
+      <label>Phone<input value={phone} onChange={e=>setPhone(e.target.value)} maxLength={100}/></label>
+      <label>Licence number<input value={licence} onChange={e=>setLicence(e.target.value)} maxLength={100}/></label>
+      <div style={{background:'#e7eddf',padding:12,borderRadius:8}}>
+       <strong>Brokerage terms</strong>
+       <p>Agent split: {invite.agent_split}% · Brokerage: {100-Number(invite.agent_split)}%</p>
+       <p>Monthly office: {Number(invite.monthly_office_fee).toFixed(2)} CAD · Software: {Number(invite.monthly_software_fee).toFixed(2)} CAD · Board: {Number(invite.monthly_board_fee).toFixed(2)} CAD</p>
+       <p>GST: {invite.fee_gst_rate}% · {invite.billing_method} · Start: {invite.start_date}</p>
+      </div>
+      <label><input type="checkbox" required checked={agree} onChange={e=>setAgree(e.target.checked)}/> I accept these brokerage terms.</label>
+    </>}
+    <p>No payment is collected by this step.</p>
+    <button disabled={busy||!!invite&&!agree} type="submit">{busy?'Activating…':invite?'Accept invitation':'Create workspace'}</button>
+    {message&&<p role="alert">{message}</p>}
+  </form>;
   // Only a quiet, consistent transition is visible during the secure exchange.
   if (busy || complete || (autoStart && ready)) return <p role="status" aria-live="polite" style={{margin:0,color:'#193e32'}}>Opening your workspace…</p>;
   return <main style={{width:'100%',maxWidth:440, padding:24, boxSizing:'border-box', color:'#193e32'}}>

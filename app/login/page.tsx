@@ -5,7 +5,7 @@ import { clerkPilotOrigin } from '../../lib/rv-clerk-pilot-181';
 import MarketingLanding from '../../components/rv-marketing/MarketingLanding';
 import ProductionFrame from '../clerk-production/production-frame';
 import { mainLoginPilotAvailable } from '../../lib/rv-clerk-routing-183b';
-import { originalWorkspaceLoginEnabled } from '../../lib/rv-clerk-production-183';
+import { originalWorkspaceLoginEnabled, clerkMembershipPilotEnabled } from '../../lib/rv-clerk-production-183';
 import BrandedLogin from './branded-login';
 import { MAIN_LOGIN_PILOT } from '../../lib/rv-clerk-main-login-pilot';
 import EnterWorkspace from '../clerk-pilot/open-workspace/enter';
@@ -21,7 +21,7 @@ export default async function MainLogin({searchParams}: {searchParams: Promise<{
     const query = await searchParams;
     // Authenticate in the embedded Clerk form before starting the existing OAuth exchange.
     // The existing email login is a separate recovery route during the pilot.
-    if (clerkAvailable && query.method !== 'email') return <ClerkProvider signInUrl="/login/" signInForceRedirectUrl="/login/"><ProductionFrame><BrandedLogin /></ProductionFrame></ClerkProvider>;
+    if (clerkAvailable && query.method !== 'email') return <ClerkProvider signInUrl="/login/" signInForceRedirectUrl="/login/"><ProductionFrame><BrandedLogin membershipPilot={clerkMembershipPilotEnabled()} /></ProductionFrame></ClerkProvider>;
     return <MarketingLanding loginOnly />;
   }
   if (!MAIN_LOGIN_PILOT || clerkPilotOrigin() !== 'https://realvolt.ca' ||

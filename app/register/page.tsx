@@ -1,3 +1,9 @@
 import Registration from './registration';
-export const dynamic = 'force-dynamic';
-export default Registration;
+import MembershipRegistration from './membership-registration';
+import {clerkMembershipPilotEnabled} from '../../lib/rv-clerk-production-183';
+export const dynamic='force-dynamic';
+export default async function RegisterPage({searchParams}:{searchParams:Promise<{plan?:string|string[]}>}){
+ if(!clerkMembershipPilotEnabled())return <Registration/>;
+ const {plan}=await searchParams;
+ return <MembershipRegistration membershipPilot={clerkMembershipPilotEnabled()} plan={plan==='agent'||plan==='brokerage'?plan:null}/>;
+}

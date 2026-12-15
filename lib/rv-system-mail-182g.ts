@@ -1,4 +1,6 @@
 import {db,emailOK,env} from './rv-mail-server';
+import {clerkClient} from '@clerk/nextjs/server';
+import {clerkMembershipPilotEnabled} from './rv-clerk-production-183';
 import {deliverResend,resendSystemIdentity} from './rv-resend-server';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function managedSystem(b:Record<string,unknown>,owner:string){
@@ -10,10 +12,30 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
   const profile=String(b.profileId||'');if(!uuid.test(profile)||system.from!=='notifications@realvolt.ca')throw new Error('Invitation configuration unavailable');
   const a=await store.from('office_agents').select('id,brokerage_id,email,status,user_id').eq('id',profile).single();
   if(a.error||!a.data||a.data.status!=='Invited'||a.data.user_id||String(a.data.email).trim().toLowerCase()!==to.toLowerCase())throw new Error('Invitation unavailable');
-  const subject='Your brokerage invitation to RealVolt';const html=typeof b.html==='string'&&b.html.length<=30000?b.html:undefined;
+  const subject='Your brokerage invitation to RealVolt';let html=typeof b.html==='string'&&b.html.length<=30000?b.html:undefined;let inviteText=text;
   const reserve=await store.rpc('rv182g_reserve_brokerage',{p_user:owner,p_brokerage:a.data.brokerage_id,p_sender:system.from,p_recipient:to,p_subject:subject,p_request:request,p_profile:profile});
   if(reserve.error||!reserve.data)throw new Error('Invitation authorization or audit unavailable');const id=String(reserve.data);
-  const result=await deliverResend({...system,to,subject,text,html,idempotencyKey:'rv182g/invite/'+id},env('RESEND_API_KEY'));
+  if(clerkMembershipPilotEnabled()){
+   // The existing service-side reservation and brokerage-admin check must pass before Clerk creates an invitation.
+   const pre=await store.rpc('rv_invitation_preflight_092',{p_profile:profile,p_admin:owner});
+   if(pre.error||!pre.data)throw new Error('Reserved invitation identity unavailable');
+   const native=await store.auth.admin.getUserById(String(pre.data));
+   if(native.error||native.data.user?.app_metadata?.rv_invite_profile!==profile||native.data.user.email?.toLowerCase()!==to.toLowerCase())throw new Error('Reserved invitation identity did not match');
+   // Use the same approved Resend system sender. Do not send a second Clerk email or disclose the ticket.
+   const clerk=await clerkClient();
+   let link:string;
+   try{
+    const issued=await clerk.invitations.createInvitation({emailAddress:to,redirectUrl:'https://realvolt.ca/register/?plan=agent',notify:false,ignoreExisting:false,expiresInDays:14});
+    if(!issued.url||issued.emailAddress.toLowerCase()!==to.toLowerCase())throw new Error('Missing invitation');
+    const url=new URL(issued.url);
+    if(url.protocol!=='https:'||url.username||url.password)throw new Error('Invalid invitation');
+    link=url.href;
+   }catch{throw new Error('Clerk invitation unavailable. Check the invitation status before retrying.');}
+   const escaped=link.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+   inviteText='Your brokerage has invited you to RealVolt. Create your secure Clerk login and review your brokerage terms before accepting.\\n\\n'+link+'\\n\\nIf you did not expect this invitation, contact your brokerage. Keep this link private.';
+   html='<div style="font-family:Arial,sans-serif;color:#193e32;padding:24px"><h1>Welcome to RealVolt</h1><p>Your brokerage has invited you. Create your secure account and review your brokerage terms.</p><p><a style="background:#193e32;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="'+escaped+'">Accept invitation</a></p><p>Keep this invitation private.</p></div>';
+  }
+  const result=await deliverResend({...system,to,subject,text:inviteText,html,idempotencyKey:'rv182g/invite/'+id},env('RESEND_API_KEY'));
   const saved=await store.from('rv_brokerage_mail_log').update({status:result.status,provider_id:result.providerId??null}).eq('id',id).eq('brokerage_id',a.data.brokerage_id).select('id').maybeSingle();
   if(saved.error||!saved.data||result.status!=='accepted')throw new Error('Invitation delivery unconfirmed; check brokerage Sent before retrying');return Response.json({status:'accepted',id});
  }
