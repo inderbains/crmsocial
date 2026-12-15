@@ -130,8 +130,11 @@ test('workspace logout uses the prepared matching Clerk browser session or falls
  assert.ok(logout.indexOf('await finishClerkLogout(expectedSubject)') < logout.indexOf("window.location.replace('/clerk-production/sign-out/')"));
 });
 
-test('Clerk registration route is restricted to existing production gate and legacy fallback is preserved',()=>{
- const env={...prod,RV_CLERK_OIDC_READY:'true'};
+test('Clerk registration route is restricted to explicit membership gate and legacy fallback is preserved',()=>{
+ const base={...prod,RV_CLERK_OIDC_READY:'true'};
+ const env={...base,RV_CLERK_MEMBERSHIP_PILOT:'true'};
+ assert.equal(route(base,'/register/?plan=agent').url,'https://realvolt.ca/?rv_legacy_signup=1');
+ assert.equal(route(base,'/register/?plan=brokerage').url,'https://realvolt.ca/?rv_brokerage=register');
  assert.equal(route(env,'/register/?plan=agent').type,'clerk');
  assert.equal(route(env,'/register/?plan=brokerage').type,'clerk');
  assert.equal(route(prod,'/register/?plan=agent').url,'https://realvolt.ca/?rv_legacy_signup=1');
