@@ -1,0 +1,37 @@
+RealVolt 184B — existing-project development CRM pilot
+
+Use only if the existing crmsocial Supabase project is a development/test database
+with no real client, financial, or confidential records. Back it up first. Disable
+real email, payment, and scheduled external integrations during the test. Restrict
+Clerk production registration to authorized test users. If any of these conditions
+cannot be met, leave the production provider disabled and use a separate staging DB.
+Adding the production Clerk provider trusts tokens across the Supabase project;
+this pilot's UI and server checks do not restrict other direct Supabase endpoints.
+This is NOT approval for production launch.
+
+1. Replace three existing files in GitHub (184A must already be installed):
+   lib/rv-clerk-staging-184a.ts
+   app/clerk-production/workspace/page.tsx
+   app/clerk-production/workspace/staging-workspace.tsx
+   The existing API route is unchanged. Tests are optional for GitHub.
+2. Add RV_CLERK_EXISTING_TEST_DB_ENABLED=true in Hostinger. Existing
+   NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY are reused;
+   no staging credentials are needed. Production Clerk keys remain unchanged.
+   RV_CLERK_PRODUCTION_VERIFY must be true. Keep all existing development pilot,
+   main-login, preview, bridge and link-probe flags false.
+3. After a successful deploy, temporarily add https://clerk.realvolt.ca as a
+   third-party auth provider to the existing test-only Supabase project. Do not
+   remove Development or Custom OIDC. The prior 183C and 183D migrations and
+   the linked test identity must already be present.
+4. Open https://realvolt.ca/clerk-production/workspace/ using the linked Clerk
+   test account. Expected: Development CRM connected. Create, edit, delete a
+   dummy fixture. The pilot returns only marked fixtures and rejects foreign-owner
+   visibility. This tests actual Clerk JWT acceptance by Supabase and scoped CRM
+   access; it does not validate all direct API access, storage, financial operations,
+   session revocation or the normal workspace.
+5. Remove the production provider again immediately after the test, then set
+   RV_CLERK_EXISTING_TEST_DB_ENABLED=false and redeploy. Keep legacy login intact.
+   Do not activate the main Clerk login until remaining checks are completed.
+
+Testing: 14 local mocked transport/configuration tests passed. TypeScript syntax
+checks are local only; no full build, actual network call or live DB test was run.
