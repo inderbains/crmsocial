@@ -13,6 +13,7 @@ const EMAIL = 'real2volt@gmail.com';
 const MARKER = 'rv-clerk-workspace-pending-v2';
 const EXPECTED = 'rv-clerk-membership-subject';
 const PLAN = 'rv-clerk-membership-plan';
+const INVITE_PROFILE = 'rv-clerk-invitation-profile';
 type Plan = 'agent' | 'brokerage';
 const CALLBACK = '/login/callback/';
 const STORAGE = 'sb-ilrylxpsbjxeluiuleyk-auth-token';
@@ -32,7 +33,7 @@ function getPilotClient(enrollment=false): SupabaseClient {
   }});
 }
 
-export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilot=false, expectedSubject, membershipPlan }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/'; membershipPilot?:boolean; expectedSubject?:string; membershipPlan?:Plan }) {
+export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilot=false, expectedSubject, membershipPlan, invitationProfile }: { entryPath?: '/clerk-sso/' | '/login/' | '/login/?method=clerk' | '/login/callback/'; membershipPilot?:boolean; expectedSubject?:string; membershipPlan?:Plan; invitationProfile?:string }) {
   const marker = MARKER;
   const autoStart = entryPath === '/login/' || entryPath === '/login/?method=clerk';
   const checked = useRef(false);
@@ -61,7 +62,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     if(verified.error||verified.data.user?.id!==uid){await shared.auth.signOut({scope:'local'});throw new Error('Workspace identity did not match.');}
     // Do not sign out the isolated client: the same native session is now used by the workspace.
     sessionStorage.removeItem('rv-clerk-membership-186');
-    sessionStorage.removeItem(MARKER);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);
+    sessionStorage.removeItem(MARKER);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);sessionStorage.removeItem(INVITE_PROFILE);
     setComplete(true);window.location.replace('/workspace/');
   }
 
@@ -127,6 +128,8 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
           if(error||!user||!user.email_confirmed_at||!storedSubject||!/^user_[A-Za-z0-9]+$/.test(storedSubject))throw new Error('Verified membership identity required.');
           const status=await db.rpc('rv_clerk_membership_status_186');
           if(status.error||status.data?.subject!==storedSubject||!['active','new','invited'].includes(status.data?.state))throw new Error('This membership requires review before workspace access.');
+          const requestedInvite=sessionStorage.getItem(INVITE_PROFILE);
+          if(requestedInvite&&(status.data.state!=='invited'||status.data.terms?.id!==requestedInvite))throw new Error('This account does not match the pending brokerage invitation. Sign in with the exact invited email.');
           if(status.data.state==='active'){await enterEnrollmentWorkspace(db,user.id);return;}
           pending.current={db,subject:storedSubject,uid:user.id};
           if(status.data.state==='invited'){
@@ -138,6 +141,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
           window.history.replaceState(null,'',entryPath);
           setEnrolling(true);setMessage('');return;
         }
+        if(sessionStorage.getItem(INVITE_PROFILE))throw new Error('The brokerage invitation is for a different account.');
         const identity = user?.identities?.find(i => i.provider === PROVIDER &&
           (i.identity_data?.sub === SUBJECT || i.id === SUBJECT));
         if (error || !user || user.id !== UID || user.email?.toLowerCase() !== EMAIL || !user.email_confirmed_at || !identity) {
@@ -153,7 +157,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
         if (initiated) {
           try { await db?.auth.signOut({scope:'local'}); } catch { /* Do not expose credentials. */ }
         }
-        try { sessionStorage.removeItem(marker);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN); } catch { /* Storage unavailable. */ }
+        try { sessionStorage.removeItem(marker);sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);sessionStorage.removeItem(INVITE_PROFILE); } catch { /* Storage unavailable. */ }
         window.history.replaceState(null, '', entryPath);
         setMessage(e instanceof Error ? e.message : 'Sign-in failed.');
       } finally { setBusy(false); }
@@ -173,6 +177,8 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       const existing = await db.auth.getSession();
       if(existing.error)throw new Error('Could not confirm a clean browser session.');
       if(existing.data.session){if(!enrollment)throw new Error('Could not confirm a clean browser session.');const out=await db.auth.signOut({scope:'local'});if(out.error)throw new Error('Could not close an abandoned membership session.');}
+      if(invitationProfile){if(!enrollment)throw new Error('Sign in with the invited agent account, not your existing administrator account.');sessionStorage.setItem(INVITE_PROFILE,invitationProfile);}
+      else sessionStorage.removeItem(INVITE_PROFILE);
       sessionStorage.setItem(marker, '1');
       if(enrollment){sessionStorage.setItem(EXPECTED,expectedSubject!);if(membershipPlan)sessionStorage.setItem(PLAN,membershipPlan);else sessionStorage.removeItem(PLAN);}
       else {sessionStorage.removeItem(EXPECTED);sessionStorage.removeItem(PLAN);}
