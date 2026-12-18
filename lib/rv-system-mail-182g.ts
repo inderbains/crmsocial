@@ -2,6 +2,8 @@ import {db,emailOK,env} from './rv-mail-server';
 import {createClerkClient} from '@clerk/nextjs/server';
 import {clerkMembershipPilotEnabled} from './rv-clerk-production-183';
 import {deliverResend,resendSystemIdentity} from './rv-resend-server';
+import {onboardingBrand,onboardingTransport} from './rv-onboarding-mail-188';
+import {headerName,renderOnboarding} from './rv-onboarding-brand-188';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Report a fixed stage and numeric provider status only. Never log the error body,
 // email, headers, credentials, or invitation ticket.
@@ -23,11 +25,13 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
   let stage='profile';
   try {
   const profile=String(b.profileId||'');if(!uuid.test(profile)||system.from!=='notifications@realvolt.ca')throw new Error('Invitation configuration unavailable');
-  const a=await store.from('office_agents').select('id,brokerage_id,email,status,user_id').eq('id',profile).single();
+  const a=await store.from('office_agents').select('id,brokerage_id,email,status,user_id,full_name').eq('id',profile).single();
   if(a.error||!a.data||a.data.status!=='Invited'||a.data.user_id||String(a.data.email).trim().toLowerCase()!==to.toLowerCase())throw new Error('Invitation unavailable');
-  const subject='Your brokerage invitation to RealVolt';let html=typeof b.html==='string'&&b.html.length<=30000?b.html:undefined;let inviteText=text;
+  stage='branding';
+  const brand=await onboardingBrand(a.data.brokerage_id),transport=await onboardingTransport(brand,a.data.brokerage_id,owner);
+  const subject=headerName(brand.name)+' — invitation to join RealVolt';let link:string;
   stage='audit-reservation';
-  const reserve=await store.rpc('rv182g_reserve_brokerage',{p_user:owner,p_brokerage:a.data.brokerage_id,p_sender:system.from,p_recipient:to,p_subject:subject,p_request:request,p_profile:profile});
+  const reserve=await store.rpc(transport.custom?'rv188_reserve_custom_invite':'rv182g_reserve_brokerage',{p_user:owner,p_brokerage:a.data.brokerage_id,p_sender:transport.from,p_recipient:to,p_subject:subject,p_request:request,p_profile:profile});
   if(reserve.error||!reserve.data)throw new Error('Invitation authorization or audit unavailable');const id=String(reserve.data);
   if(clerkMembershipPilotEnabled()){
    // The existing service-side reservation and brokerage-admin check must pass before Clerk creates an invitation.
@@ -40,7 +44,6 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
    // Use the same approved Resend system sender. Do not send a second Clerk email or disclose the ticket.
    stage='clerk-server-key';
    const clerk=createClerkClient({secretKey:invitationSecret()});
-   let link:string;
    {
     // Retry an invitation only if Clerk already bound it to this exact reserved profile and native identity.
     stage='clerk-list-invitations';
@@ -61,12 +64,16 @@ export async function managedSystem(b:Record<string,unknown>,owner:string){
     if(url.protocol!=='https:'||url.username||url.password)throw new Error('Invalid invitation');
     link=url.href;
    }
-   const escaped=link.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-   inviteText='Your brokerage has invited you to RealVolt. Create your secure Clerk login and review your brokerage terms before accepting.\n\n'+link+'\n\nIf you did not expect this invitation, contact your brokerage. Keep this link private.';
-   html='<div style="font-family:Arial,sans-serif;color:#193e32;padding:24px"><h1>Welcome to RealVolt</h1><p>Your brokerage has invited you. Create your secure account and review your brokerage terms.</p><p><a style="background:#193e32;color:white;padding:14px 22px;border-radius:8px;text-decoration:none" href="'+escaped+'">Accept invitation</a></p><p>Keep this invitation private.</p></div>';
+  }else{
+   // The legacy edge bridge supplies a reserved one-time activation URL. Never use arbitrary caller HTML.
+   const match=text.match(/https:\/\/[^\s]+/);
+   if(!match)throw new Error('Invitation link unavailable');
+   const url=new URL(match[0]);if(url.origin!=='https://realvolt.ca'||url.pathname!=='/'||url.searchParams.get('rv_agent')!=='activate'||url.searchParams.get('invite')!==profile||!new URLSearchParams(url.hash.slice(1)).has('token_hash'))throw new Error('Invitation link unavailable');
+   link=url.href;
   }
+  const rendered=renderOnboarding(brand,String(a.data.full_name||''),'invite',link);
   stage='resend-submit';
-  const result=await deliverResend({...system,to,subject,text:inviteText,html,idempotencyKey:'rv182g/invite/'+id},env('RESEND_API_KEY'));
+  const result=await deliverResend({from:transport.from,name:transport.name,to,subject,text:rendered.text,html:rendered.html,attachments:rendered.attachments,idempotencyKey:'rv182g/invite/'+id},transport.key,fetch,transport.domain);
   if(result.status!=='accepted')invitationFailure('resend-'+result.status,{status:result.httpStatus});
   stage='audit-confirmation';
   const saved=await store.from('rv_brokerage_mail_log').update({status:result.status,provider_id:result.providerId??null}).eq('id',id).eq('brokerage_id',a.data.brokerage_id).select('id').maybeSingle();

@@ -3,13 +3,15 @@ import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {getSupabase} from '../../lib/supabase';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import styles from './activation.module.css';
+import {AgreementReader,AgreementConsent,type AgreementOffer} from '../brokerage-agreement';
+import {dispatchWelcome} from '../../lib/rv-onboarding-client-188';
 
 type Invitation={id:string;brokerage_id:string;brokerage_name:string;email:string;full_name:string;phone:string;license_number:string;agent_split:number;monthly_office_fee:number;monthly_software_fee:number;monthly_board_fee:number;fee_gst_rate:number;billing_method:string;start_date:string};
-const money=(n:number)=>Number(n).toLocaleString('en-CA',{style:'currency',currency:'CAD'});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const message=(e:unknown)=>e instanceof Error?e.message:typeof e==='object'&&e!==null&&'message' in e?String(e.message):'Unable to continue. Please try again.';
 export default function AcceptInvitation(){
  const [stage,setStage]=useState<'loading'|'verify'|'form'|'done'|'invalid'>('loading');
+ const [agreement,setAgreement]=useState<AgreementOffer|null>(null);
  const [invite,setInvite]=useState<Invitation|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [name,setName]=useState(''),[phone,setPhone]=useState(''),[licence,setLicence]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[agree,setAgree]=useState(false);
  const token=useRef(''),profile=useRef(''),verifiedUser=useRef(''),inFlight=useRef(false);
@@ -38,6 +40,9 @@ export default function AcceptInvitation(){
    if(details.error)throw details.error;
    const data=details.data as Invitation;
    if(!data||data.id!==profile.current||data.email.toLowerCase()!==result.data.user.email?.toLowerCase())throw new Error('Invitation does not match your verified account.');
+   const offer=await db.rpc('rv_agreement_invite_187',{p_profile:profile.current});
+   if(offer.error||!offer.data||offer.data.profile_id!==profile.current||offer.data.acceptance)throw new Error('The current brokerage agreement is unavailable. Contact your brokerage.');
+   setAgreement(offer.data as AgreementOffer);setAgree(false);
    // After verified identity and exact invitation match, retire only the previous local browser session.
    const normal=getSupabase();if(!normal)throw new Error('RealVolt authentication is unavailable.');
    const previous=await normal.auth.getSession();if(previous.error)throw previous.error;
@@ -47,7 +52,7 @@ export default function AcceptInvitation(){
  }
  async function accept(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(inFlight.current||!invite)return;
-  if(!agree||!name.trim()||password.length<12||password!==confirm){setError('Enter your name, use matching passwords of at least 12 characters and accept the invitation terms.');return;}
+  if(!agree||!agreement||!name.trim()||password.length<12||password!==confirm){setError('Enter your name, use matching passwords of at least 12 characters and accept the invitation terms.');return;}
   inFlight.current=true;setBusy(true);setError('');
   try{
    const db=activation.current;if(!db)throw new Error('Your verification session is unavailable. Request a fresh invitation.');
@@ -55,11 +60,13 @@ export default function AcceptInvitation(){
    if(user.error||user.data.user?.id!==verifiedUser.current||user.data.user.email?.toLowerCase()!==invite.email.toLowerCase())throw new Error('Your session has changed. Request a fresh invitation.');
    const fresh=await db.rpc('rv_invitation_details',{p_profile:invite.id});if(fresh.error)throw fresh.error;
    const updated=fresh.data as Invitation;
-   if(JSON.stringify(updated)!==JSON.stringify(invite)){setInvite(updated);setAgree(false);throw new Error('The brokerage invitation has changed. Review the updated terms and accept again.');}
+   const offer=await db.rpc('rv_agreement_invite_187',{p_profile:invite.id});if(offer.error||!offer.data)throw new Error('Agreement unavailable. Ask your brokerage to publish updated terms.');
+   if(JSON.stringify(updated)!==JSON.stringify(invite)||offer.data.id!==agreement.id){setInvite(updated);setAgreement(offer.data as AgreementOffer);setAgree(false);throw new Error('The brokerage agreement has changed. Review the updated version and accept again.');}
    const changed=await db.auth.updateUser({password});if(changed.error)throw changed.error;
    // RPC derives brokerage/role server-side, checks verified email, expiration and existing membership.
-   const result=await db.rpc('rv_accept_invitation',{p_profile:invite.id,p_name:name.trim(),p_phone:phone,p_licence:licence,p_expected:invite});
-   if(result.error)throw result.error;
+   const result=await db.rpc('rv_accept_invitation',{p_profile:invite.id,p_name:name.trim(),p_phone:phone,p_licence:licence,p_expected:invite,p_agreement:agreement.id,p_agreed:agree});
+   if(result.error){setAgree(false);throw result.error;}
+   await dispatchWelcome(db,agreement.id);
    setPassword('');setConfirm('');setStage('done');
    // Do not copy the OTP session to the shared workspace client. Sign in explicitly as the new agent.
    const normal=getSupabase();if(!normal)throw new Error('Account activated. Sign in using a private browser window.');
@@ -80,14 +87,13 @@ export default function AcceptInvitation(){
   {stage==='verify'&&<><h1>You've been invited!</h1><p>Verify your secure email link to create your RealVolt account and join your brokerage.</p><button className={styles.primary} type="button" disabled={busy} onClick={()=>void verify()}>{busy?'Verifying…':'Continue to create account'}</button><p className={styles.small}>If you are testing another account, use a private browser window. The previous local browser session is closed after your invitation is verified.</p></>}
   {stage==='form'&&invite&&<><h1>Create your agent profile</h1><p>Create your account and accept your brokerage invitation.</p><form onSubmit={accept} className={styles.form}>
    <label>Assigned brokerage (locked)<input readOnly value={invite.brokerage_name} /></label>
-   <label>Full name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} /></label>
+   <label>Full name for electronic acceptance<input required autoComplete="name" value={name} onChange={e=>{setName(e.target.value);setAgree(false)}} /></label>
    <label>Login username (verified email address)<input type="email" readOnly value={invite.email} autoComplete="username" /></label>
    <div className={styles.two}><label>Phone (optional)<input autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></label><label>Licence number (optional)<input value={licence} onChange={e=>setLicence(e.target.value)}/></label></div>
    <label>Create password<input type="password" required minLength={12} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
    <label>Confirm password<input type="password" required minLength={12} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)}/></label>
-   <div className={styles.terms}><strong>Your brokerage terms</strong><p>Agent split: {invite.agent_split}% · Brokerage: {100-Number(invite.agent_split)}%</p><p>Monthly office: {money(invite.monthly_office_fee)} · Software: {money(invite.monthly_software_fee)} · Board: {money(invite.monthly_board_fee)}</p><p>Plus GST at {invite.fee_gst_rate}% · {invite.billing_method} · Start: {invite.start_date}</p></div>
-   <label className={styles.check}><input type="checkbox" required checked={agree} onChange={e=>setAgree(e.target.checked)}/>I accept this brokerage invitation and have reviewed the commission split, fees, GST and collection method.</label>
-   <button className={styles.primary} disabled={busy||!agree} type="submit">{busy?'Creating account…':'Accept invitation & create profile'}</button>
+   {agreement&&<><AgreementReader offer={agreement}/><AgreementConsent checked={agree} onChange={setAgree} disabled={busy}/></>}
+   <button className={styles.primary} disabled={busy||!agree||!agreement} type="submit">{busy?'Creating account…':'Accept invitation & create profile'}</button>
   </form></>}
   {stage==='done'&&<><h1>Invitation accepted!</h1><p>Your account is active with {invite?.brokerage_name}. You can now sign in with your email and password.</p>{dashboardReady?<button className={styles.primary} disabled={busy} type="button" onClick={async()=>{setBusy(true);const normal=getSupabase();try{const u=await normal?.auth.getUser();if(!u||u.error||u.data.user?.id!==verifiedUser.current){setDashboardReady(false);setError('The browser account changed. Sign in privately with your invited email.');return;}window.location.replace(`${base}/workspace/`);}finally{setBusy(false);}}}>Open my dashboard</button>:<p>Sign in from a private browser window using your new email and password if your previous account is still signed in.</p>}</>}
   {stage==='invalid'&&<><h1>Invitation unavailable</h1><p>Contact your brokerage administrator for a new invitation.</p></>}

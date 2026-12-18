@@ -164,7 +164,8 @@ test('new enrollment has isolated session and exact provider identity check',()=
  assert.match(s,/rv_clerk_accept_invitation_186/);
  assert.match(s,/saved.data.user\?\.id!==uid/);
  assert.match(s,/p_expected:invite/);
- assert.match(s,/invite&&!agree/);
+ assert.match(s,/invite&&\(!agree\|\|!agreement\)/);
+ assert.match(s,/p_agreement:agreement!\.id,p_agreed:agree/);
 });
 test('membership SQL derives user and identity, preserves brokerage eligibility and exact reserved invitation',()=>{
  const sql=read('supabase/186_clerk_membership_enrollment.sql');
@@ -196,7 +197,8 @@ test('Clerk invitation link is issued only after existing brokerage authorizatio
  assert.match(s,/rv_invitation_preflight_092/);
  assert.match(s,/rv_invite_profile!==profile/);
  assert.match(s,/notify:false,ignoreExisting:false/);
- assert.match(s,/deliverResend\(\{\.\.\.system,to,subject,text:inviteText,html/);
+ assert.match(s,/deliverResend\(\{from:transport\.from,name:transport\.name,to,subject,text:rendered\.text,html:rendered\.html/);
+ assert.match(s,/rv188_reserve_custom_invite/);
 });
 
 test('invitation retries reuse only exact reserved agent identity and cannot silently create an independent membership',()=>{
@@ -230,8 +232,10 @@ test('brokerage invitation server logs only safe stage and status, and never sen
     createInvitation:async opts=>{calls.push('create');assert.equal(opts.notify,false);assert.equal(opts.publicMetadata.rv_invite_uid,reserved);return issued;}
    }}}},
    './rv-clerk-production-183':{clerkMembershipPilotEnabled:()=>true},
-   './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca',name:'RealVolt'}),deliverResend:async m=>{calls.push('send');assert.ok(m.text.includes(ticket));return {status:'accepted',providerId:'mail_test'}}}
-  },{console:{error:(...args)=>logs.push(args)},Response});
+   './rv-onboarding-mail-188':{onboardingBrand:async()=>({name:'Test Brokerage',color:'#193e32',logo:'',mime:''}),onboardingTransport:async()=>({from:'notifications@realvolt.ca',name:'Test Brokerage via RealVolt',key:'re_example',domain:'realvolt.ca',custom:false})},
+   './rv-onboarding-brand-188':load('lib/rv-onboarding-brand-188.ts',{}),
+   './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca',name:'RealVolt'}),deliverResend:async m=>{calls.push('send');assert.ok(m.text.includes(ticket));assert.ok(m.subject.includes('Test Brokerage'));return {status:'accepted',providerId:'mail_test'}}}
+  },{console:{error:(...args)=>logs.push(args)},Response,fetch:async()=>{throw Error('unexpected fetch')}});
   const work=managedSystem({action:'managed-agent-invite',profileId:profile,to:email,body:'Invitation',requestId:request},owner);
   if(failure||secret.includes('…'))await assert.rejects(work,/Invitation delivery unconfirmed/);
   else assert.equal((await work).status,200);
