@@ -2,25 +2,16 @@
 
 import {useEffect, useState, type FormEvent} from 'react';
 import {
-  ArrowRight, ArrowUpRight, Building2,
-  Check, ChevronRight, Globe2, Home, LockKeyhole, Menu,
-  PenLine, Sparkles, Users, X,
+  ArrowDown, ArrowRight, ArrowUpRight, Building2,
+  Check, ChevronRight, LockKeyhole, Menu, Users, X,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
+import {HomepageShowcase, ScrollMotion} from './TechnologyShowcase';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 type Plan = 'agent' | 'brokerage';
-
-const features = [
-  {icon: Users, name: 'Real estate CRM', description: 'Keep contacts, inquiries and your pipeline organized in one workspace.'},
-  {icon: PenLine, name: 'SignVolt E-Sign', description: 'Prepare documents, request signatures and follow their progress.'},
-  {icon: Home, name: 'Open Houses', description: 'QR registration, visitor details and a simpler follow-up workflow.'},
-  {icon: Sparkles, name: 'Social Studio', description: 'Design listing posts, manage your content calendar and stay on brand.'},
-  {icon: Globe2, name: 'Agent Websites', description: 'Launch a multi-page website with your own profile and colours.'},
-  {icon: Building2, name: 'Brokerage operations', description: 'Manage agents, transactions, approvals and office workflows.'},
-] as const;
 
 const agentFeatures = ['CRM and lead pipeline', 'SignVolt e-signatures', 'Open Houses and QR registration', 'Social Studio and content calendar', 'Professional agent website'];
 const brokerageFeatures = ['Everything in RealVolt Agent', 'Agent management and onboarding', 'Transactions and Back Office', 'Trust and commission workflows', 'Brokerage reporting and permissions'];
@@ -169,7 +160,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   if (loginOnly) return <div className={styles.site}>{authDialog}</div>;
 
   return (
-    <div className={styles.site}>
+    <div className={styles.site} data-rv-scroll-root>
+      <ScrollMotion/>
       <header className={styles.topbar}>
         <div className={styles.navInner}>
           <a className={styles.brand} href="#top" aria-label="RealVolt homepage">
@@ -177,8 +169,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           </a>
           <nav className={styles.desktopNav} aria-label="Main navigation">
             <a href="#platform">Platform</a>
-            <a href="#solutions">Solutions</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#solutions">Who it’s for</a>
+            <a href="#pricing">Plans</a>
           </nav>
           <div className={styles.headerActions}>
             {signedIn ? (
@@ -197,12 +189,13 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
         {mobileOpen && (
           <nav className={styles.mobileNav} aria-label="Mobile navigation">
             <a href="#platform" onClick={() => setMobileOpen(false)}>Platform</a>
-            <a href="#solutions" onClick={() => setMobileOpen(false)}>Solutions</a>
-            <a href="#pricing" onClick={() => setMobileOpen(false)}>Pricing</a>
+            <a href="#solutions" onClick={() => setMobileOpen(false)}>Who it’s for</a>
+            <a href="#pricing" onClick={() => setMobileOpen(false)}>Plans</a>
             <button onClick={() => signedIn ? window.location.assign('/workspace') : openAuth('login')}>{signedIn ? 'Open dashboard' : 'Log in'}</button>
             <button onClick={() => openAuth('signup')}>Get started</button>
           </nav>
         )}
+        <div className={styles.scrollProgress} data-rv-page-progress/>
       </header>
 
       <main className={styles.main} id="top">
@@ -210,20 +203,18 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           <div className={styles.maxWidth}>
             <div className={styles.heroGrid}>
               <div className={styles.heroContent}>
-                <span className={styles.eyebrow}><span className={styles.eyebrowDot}/> ONE CONNECTED REAL ESTATE WORKSPACE</span>
-                <h1>Build relationships.<br/><em>Close with confidence.</em></h1>
-                <p>CRM, e-signatures, open houses, websites and brokerage operations — thoughtfully brought together in one place.</p>
+                <span className={styles.eyebrow}><span className={styles.eyebrowDot}/> YOUR CONNECTED REAL ESTATE WORKSPACE</span>
+                <h1>Real estate.<br/><em>In motion.</em></h1>
+                <p>One connected platform for your relationships, transactions, signatures, marketing and brokerage operations.</p>
                 <div className={styles.heroButtons}>
-                  <button className={styles.primaryBtn} onClick={() => openAuth('signup')}>
-                    Explore RealVolt <ArrowRight size={18}/>
-                  </button>
-                  <a className={styles.secondaryBtn} href="#platform">See what’s inside <ChevronRight size={18}/></a>
+                  <a className={styles.primaryBtn} href="#platform">Explore the platform <ArrowRight size={18}/></a>
+                  <button className={styles.secondaryBtn} onClick={() => openAuth('signup')}>Get started <ChevronRight size={18}/></button>
                 </div>
-                <div className={styles.heroFoot}><span className={styles.miniCheck}><Check size={15}/></span> Made for individual agents and growing brokerages</div>
+                <a className={styles.heroFoot} href="#platform"><span className={styles.miniCheck}><ArrowDown size={15}/></span> Scroll to discover</a>
               </div>
             </div>
           </div>
-          <figure className={styles.heroVisual}>
+          <figure className={styles.heroVisual} data-rv-motion="hero">
             {/* Original RealVolt concept artwork, optimized for the web. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className={styles.heroImage} src="/realvolt-hero-light.webp" width={1672} height={941} alt="Concept illustration of RealVolt with white dashboards on a laptop and phone, surrounded by real estate, transaction and signing tools." fetchPriority="high" decoding="async"/>
@@ -231,43 +222,23 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           </figure>
         </section>
 
-        <section className={styles.statementStrip}>
-          <div className={styles.maxWidth}>
-            <span>ONE LOGIN</span><i/><span>CONNECTED TOOLS</span><i/><span>YOUR BRAND</span><i/><span>YOUR WORKSPACE</span>
-          </div>
-        </section>
-
-        <section className={styles.featuresSection} id="platform">
-          <div className={styles.maxWidth}>
-            <div className={styles.sectionHeading}>
-              <div><span className={styles.sectionKicker}>EVERYTHING WORKS BETTER TOGETHER</span><h2>Your real estate day,<br/>a lot more organized.</h2></div>
-              <p>From your first conversation to the signed documents, use one connected place to manage the work that matters.</p>
-            </div>
-            <div className={styles.featureGrid}>
-              {features.map((feature, index) => <article className={styles.featureCard} key={feature.name}>
-                <span className={`${styles.featureIcon} ${index === 3 ? styles.featureOrange : ''}`}><feature.icon size={24}/></span>
-                <h3>{feature.name}</h3><p>{feature.description}</p>
-                <span className={styles.featureNumber}>0{index+1}</span>
-              </article>)}
-            </div>
-          </div>
-        </section>
+        <HomepageShowcase/>
 
         <section className={styles.solutionsSection} id="solutions">
           <div className={styles.maxWidth}>
             <div className={styles.solutionsIntro}><span className={styles.sectionKicker}>THE RIGHT FIT FOR YOUR BUSINESS</span><h2>One platform.<br/>Built for the way you work.</h2></div>
-            <div className={styles.solutionsGrid}>
+            <div className={styles.solutionsGrid} data-rv-motion="panels">
               <article className={styles.solutionCard}>
-                <div className={styles.solutionTop}><span><Users size={21}/></span><span>01 / AGENTS</span></div>
+                <div className={styles.solutionTop}><span><Users size={21}/></span><span>INDEPENDENT AGENTS</span></div>
                 <h3>Everything you need to grow your own business.</h3>
                 <p>Build your brand, capture leads and keep clients organized with tools that work together.</p>
-                <a href="#pricing">Explore agent plan <ArrowUpRight size={16}/></a>
+                <a href="/technology/crm/">Explore agent tools <ArrowUpRight size={16}/></a>
               </article>
               <article className={`${styles.solutionCard} ${styles.solutionDark}`}>
-                <div className={styles.solutionTop}><span><Building2 size={21}/></span><span>02 / BROKERAGES</span></div>
+                <div className={styles.solutionTop}><span><Building2 size={21}/></span><span>BROKERAGES</span></div>
                 <h3>Bring your people and operations into one place.</h3>
                 <p>Give agents their own workspaces while managing brokerage workflows and permissions.</p>
-                <a href="#pricing">Explore brokerage plan <ArrowUpRight size={16}/></a>
+                <a href="/technology/brokerage/">Explore brokerage tools <ArrowUpRight size={16}/></a>
               </article>
             </div>
           </div>
@@ -276,7 +247,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
         <section className={styles.pricingSection} id="pricing">
           <div className={styles.maxWidth}>
             <div className={styles.pricingHeading}><span className={styles.sectionKicker}>SIMPLE, CLEAR PRICING</span><h2>Find your RealVolt.</h2><p>Flexible software for individual real estate professionals and brokerage teams.</p></div>
-            <div className={styles.pricingGrid}>
+            <div className={styles.pricingGrid} data-rv-motion="panels">
               <article className={styles.priceCard}>
                 <div className={styles.planHeader}><span className={styles.planIcon}><Users size={19}/></span><span>FOR INDIVIDUAL AGENTS</span></div>
                 <h3>RealVolt Agent</h3><p>Your essential tools, in one connected workspace.</p>
@@ -317,7 +288,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
       <footer className={styles.footer}>
         <div className={styles.maxWidth}>
           <div className={styles.footerBrand}><RealVoltLogo size="small" onDark/></div>
-          <span>Real estate, thoughtfully connected.</span>
+          <span className={styles.footerLinks}><a href="#platform">Platform</a><a href="#solutions">Solutions</a><a href="#pricing">Plans</a><a href="/login/">Log in</a></span>
           <a href="#top">Back to top ↑</a>
         </div>
       </footer>
