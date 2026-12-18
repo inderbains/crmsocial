@@ -15,6 +15,20 @@ test('branded email embeds the selected logo, escapes brokerage name and include
  assert.equal(m.attachments[0].content_id,'rv-brokerage-logo');assert.match(m.subject,/Orange & Co/);
  assert.throws(()=>renderOnboarding(brand,'Agent','welcome','https://realvolt.ca/login/'),/attachment required/);
 });
+test('onboarding HTML uses readable fallback labels with the original exact destination and plain-text URL',()=>{
+ const cases=[['invite','https://clerk.realvolt.ca/v1/tickets/accept?ticket='+ 'X'.repeat(1500)+'&other=1','Open invitation here',undefined],['welcome','https://realvolt.ca/login/','Open your workspace here','agreement.pdf']];
+ for(const [kind,url,label,attachment] of cases){
+  const m=renderOnboarding(brand,'Agent',kind,url,attachment);
+  const links=[...m.html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g)];
+  assert.equal(links.length,2);
+  assert.equal(links[0][1],url.replaceAll('&','&amp;'));
+  assert.equal(links[1][1],links[0][1]);
+  assert.equal(links[1][2],label);
+  assert.doesNotMatch(m.html,/>https?:\/\//);
+  assert.ok(m.text.includes(url));
+  if(kind==='welcome')assert.ok(m.html.includes('agreement.pdf'));
+ }
+});
 test('authoritative accepted receipt generates a real PDF, and exact UTF-8 for unsupported characters',async()=>{
  const exports={};const js=ts.transpileModule(read('lib/rv-agreement-pdf-188.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  // pdf-lib validates Date, Array and typed array instances in its own realm.
