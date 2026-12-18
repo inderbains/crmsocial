@@ -4,6 +4,7 @@ import {getSupabase} from '../../lib/supabase';
 import {createClient,type SupabaseClient} from '@supabase/supabase-js';
 import styles from './activation.module.css';
 import {AgreementReader,AgreementConsent,type AgreementOffer} from '../brokerage-agreement';
+import {dispatchWelcome} from '../../lib/rv-onboarding-client-188';
 
 type Invitation={id:string;brokerage_id:string;brokerage_name:string;email:string;full_name:string;phone:string;license_number:string;agent_split:number;monthly_office_fee:number;monthly_software_fee:number;monthly_board_fee:number;fee_gst_rate:number;billing_method:string;start_date:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,6 +66,7 @@ export default function AcceptInvitation(){
    // RPC derives brokerage/role server-side, checks verified email, expiration and existing membership.
    const result=await db.rpc('rv_accept_invitation',{p_profile:invite.id,p_name:name.trim(),p_phone:phone,p_licence:licence,p_expected:invite,p_agreement:agreement.id,p_agreed:agree});
    if(result.error){setAgree(false);throw result.error;}
+   await dispatchWelcome(db,agreement.id);
    setPassword('');setConfirm('');setStage('done');
    // Do not copy the OTP session to the shared workspace client. Sign in explicitly as the new agent.
    const normal=getSupabase();if(!normal)throw new Error('Account activated. Sign in using a private browser window.');

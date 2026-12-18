@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {AgreementReader,AgreementConsent,type AgreementOffer} from '../brokerage-agreement';
 import agreementStyles from '../brokerage-agreement.module.css';
+import {dispatchWelcome} from '../../lib/rv-onboarding-client-188';
 
 // 184H: isolated OAuth compatibility test. No service-role token or custom session minting.
 const ORIGIN = 'https://realvolt.ca';
@@ -76,6 +77,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       if(invite&&(!agree||!agreement))throw new Error('Review and accept the brokerage agreement first.');
       const {data,error}=invite?await p.db.rpc('rv_clerk_accept_invitation_186',{p_profile:invite.id,p_name:fullName.trim(),p_phone:phone,p_licence:licence,p_expected:invite,p_agreement:agreement!.id,p_agreed:agree}):await p.db.rpc('rv_clerk_enroll_186',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
       if(error||data?.state!=='active'||data?.subject!==p.subject){setAgree(false);throw new Error('Membership could not be activated. If the agreement or terms changed, return to sign-in and review the new version.');}
+      if(invite&&agreement)await dispatchWelcome(p.db,agreement.id);
       await enterEnrollmentWorkspace(p.db,p.uid);
     }catch(e){setMessage(e instanceof Error?e.message:'Unable to activate membership.');}
     finally{enrollRunning.current=false;setBusy(false);}

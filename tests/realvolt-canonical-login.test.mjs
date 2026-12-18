@@ -231,8 +231,10 @@ test('brokerage invitation server logs only safe stage and status, and never sen
     createInvitation:async opts=>{calls.push('create');assert.equal(opts.notify,false);assert.equal(opts.publicMetadata.rv_invite_uid,reserved);return issued;}
    }}}},
    './rv-clerk-production-183':{clerkMembershipPilotEnabled:()=>true},
-   './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca',name:'RealVolt'}),deliverResend:async m=>{calls.push('send');assert.ok(m.text.includes(ticket));return {status:'accepted',providerId:'mail_test'}}}
-  },{console:{error:(...args)=>logs.push(args)},Response});
+   './rv-onboarding-mail-188':{onboardingBrand:async()=>({name:'Test Brokerage',color:'#193e32',logo:'',mime:''}),onboardingTransport:async()=>({from:'notifications@realvolt.ca',name:'Test Brokerage via RealVolt',key:'re_example',domain:'realvolt.ca',custom:false})},
+   './rv-onboarding-brand-188':load('lib/rv-onboarding-brand-188.ts',{}),
+   './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca',name:'RealVolt'}),deliverResend:async m=>{calls.push('send');assert.ok(m.text.includes(ticket));assert.ok(m.subject.includes('Test Brokerage'));return {status:'accepted',providerId:'mail_test'}}}
+  },{console:{error:(...args)=>logs.push(args)},Response,fetch:async()=>{throw Error('unexpected fetch')}});
   const work=managedSystem({action:'managed-agent-invite',profileId:profile,to:email,body:'Invitation',requestId:request},owner);
   if(failure||secret.includes('…'))await assert.rejects(work,/Invitation delivery unconfirmed/);
   else assert.equal((await work).status,200);

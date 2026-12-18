@@ -37,15 +37,18 @@ function printAgreement(offer:AgreementOffer){
 }
 export default function BrokerageAgreementPanel({profileId,status,admin=false,notify}:{profileId:string;status:string;admin?:boolean;notify:(message:string)=>void}){
  const db=getSupabase();
+ const [welcome,setWelcome]=useState<{id:string;status:string}|null>(null),[welcomeBusy,setWelcomeBusy]=useState(false);
  const [rows,setRows]=useState<AgreementOffer[]>([]),[selectedId,setSelectedId]=useState(''),[clauses,setClauses]=useState(DEFAULT_CLAUSES),[name,setName]=useState(''),[agree,setAgree]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const load=useCallback(async()=>{
   setLoading(true);setError('');setAgree(false);
   try{if(!db)throw new Error('Sign in first.');const r=await db.rpc('rv_agreements_list_187',{p_profile:profileId});if(r.error)throw r.error;
+   const w=await db.rpc('rv188_welcome_status',{p_profile:profileId});setWelcome(w.error?null:w.data);
    const next=(r.data||[]) as AgreementOffer[];setRows(next);setSelectedId(next[0]?.id||'');setClauses(next[0]?.clauses||DEFAULT_CLAUSES);
   }catch(e){setError(readable(e));setRows([]);setSelectedId('');}finally{setLoading(false)}
  },[db,profileId]);
  useEffect(()=>{void load()},[load]);
  const latest=rows[0],selected=rows.find(o=>o.id===selectedId)||latest;
+ async function sendQueued(){if(!db||!welcome||welcome.status!=='queued'||welcomeBusy)return;setWelcomeBusy(true);try{const s=(await db.auth.getSession()).data.session;if(!s)throw new Error('Sign in first.');const r=await fetch('/api/rv-mail/onboarding/',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+s.access_token},body:JSON.stringify({offerId:welcome.id})});if(!r.ok)throw new Error('Welcome email not confirmed; check Brokerage Sent.');await load();}catch(e){setError(readable(e));}finally{setWelcomeBusy(false)}}
  const canPublish=admin&&(status==='Invited'||status==='Active');
  const canAccept=!admin&&status==='Active'&&!!latest&&!latest.acceptance&&selected?.id===latest.id;
  async function publish(){
@@ -64,6 +67,7 @@ export default function BrokerageAgreementPanel({profileId,status,admin=false,no
  }
  return <section className="panel" style={{marginTop:16}}>
   <div className="sectionhead"><div><h2>Brokerage agreements</h2><p>{admin?'Publish a new version without altering previously accepted copies.':'Review the latest agreement and access your accepted copies.'}</p></div><button type="button" className="btn" disabled={busy||loading} onClick={()=>void load()}>Refresh</button></div>
+  {welcome&&<div className={styles.row}><div><strong>Welcome email</strong><p>{welcome.status==='accepted'?'Accepted by email provider · agreement attached':welcome.status==='queued'?'Queued for delivery':welcome.status==='processing'?'Sending…':'Delivery requires review in Brokerage Sent; not automatically resent.'}</p></div>{welcome.status==='queued'&&<button type="button" className="btn" disabled={welcomeBusy} onClick={()=>void sendQueued()}>Send queued welcome</button>}</div>}
   {loading&&<p role="status">Loading agreements…</p>}{error&&<p role="alert" className="notice">{error}</p>}
   {!loading&&!error&&!rows.length&&<p>No electronic agreement recorded. Existing memberships are not retroactively marked as agreed.</p>}
   {rows.map((o,i)=><div className={styles.row} key={o.id}><div><strong>Version {o.version} · {o.acceptance?'Accepted':i===0?'Awaiting acceptance':'Superseded'}</strong><p>{o.acceptance?'Accepted '+new Date(o.acceptance.accepted_at).toLocaleString('en-CA'):'Published '+new Date(o.published_at).toLocaleString('en-CA')}</p></div><div className="actions"><button type="button" className="btn" aria-pressed={selected?.id===o.id} onClick={()=>{setSelectedId(o.id);setAgree(false)}}>View</button>{o.acceptance&&<button type="button" className="btn" onClick={()=>{try{printAgreement(o)}catch(e){setError(readable(e))}}}>Print / Save PDF</button>}</div></div>)}
