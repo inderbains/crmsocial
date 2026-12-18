@@ -164,7 +164,8 @@ test('new enrollment has isolated session and exact provider identity check',()=
  assert.match(s,/rv_clerk_accept_invitation_186/);
  assert.match(s,/saved.data.user\?\.id!==uid/);
  assert.match(s,/p_expected:invite/);
- assert.match(s,/invite&&!agree/);
+ assert.match(s,/invite&&\(!agree\|\|!agreement\)/);
+ assert.match(s,/p_agreement:agreement!\.id,p_agreed:agree/);
 });
 test('membership SQL derives user and identity, preserves brokerage eligibility and exact reserved invitation',()=>{
  const sql=read('supabase/186_clerk_membership_enrollment.sql');

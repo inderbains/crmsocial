@@ -17,5 +17,24 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node --test tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
+      - run: node --test tests/rv187-agreements.test.mjs tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
       - run: npm run build
+  agreement-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated-ci-only
+          POSTGRES_DB: realvolt
+        options: >-
+          --health-cmd "pg_isready -U postgres -d realvolt"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute agreement migrations and acceptance tests in disposable PostgreSQL
+        run: |
+          cat tests/sql/rv187-fixture.sql supabase/092b_invitation_details.sql supabase/092c_invitation_acceptance.sql supabase/186_clerk_membership_enrollment.sql supabase/187_brokerage_agreements.sql tests/sql/rv187-agreements.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d realvolt -v ON_ERROR_STOP=1
