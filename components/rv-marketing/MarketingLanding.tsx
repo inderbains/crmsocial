@@ -160,7 +160,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   if (loginOnly) return <div className={styles.site}>{authDialog}</div>;
 
   return (
-    <div className={styles.site} data-rv-scroll-root>
+    <div className={styles.site}>
+      <div className={styles.publicSite} data-rv-scroll-root>
       <ScrollMotion/>
       <header className={styles.topbar}>
         <div className={styles.navInner}>
@@ -292,6 +293,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           <a href="#top">Back to top ↑</a>
         </div>
       </footer>
+      </div>
 
       {authDialog}
     </div>

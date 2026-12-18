@@ -30,3 +30,18 @@ test('the chapters fit the viewport without fixed height or forced scroll and ke
   assert.doesNotMatch(css,/scroll-snap-type/);
   assert.doesNotMatch(read('components/rv-marketing/TechnologyShowcase.tsx'),/preventDefault\(|scrollTo\(/);
 });
+
+test('the brighter theme is isolated from the sign-in and authenticated workspace',()=>{
+  const landing=read('components/rv-marketing/MarketingLanding.tsx');
+  const css=read('components/rv-marketing/MarketingLanding.module.css');
+  const publicTheme=css.split('/* RV194: luminous editorial layout.')[1];
+  assert.ok(publicTheme);
+  assert.match(landing,/if \(loginOnly\) return <div className=\{styles.site\}>\{authDialog\}<\/div>/);
+  assert.match(landing,/<div className=\{styles.publicSite\} data-rv-scroll-root>/);
+  assert.match(landing,/<\/footer>\s*<\/div>\s*\{authDialog\}/);
+  // Every visual override is under .publicSite, including within media queries.
+  const selectors=[...publicTheme.matchAll(/(?:^|[{}])\s*([^{}]+?)(?=\{)/g)].map(m=>m[1].trim()).filter(s=>!s.startsWith('@'));
+  const rules=selectors.filter(s=>!s.includes('*/'));
+  assert.ok(rules.length>40);
+  assert.ok(rules.every(s=>s.split(',').every(part=>part.trim().startsWith('.publicSite'))));
+});
