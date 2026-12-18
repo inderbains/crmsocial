@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import styles from './platform.module.css';
 import ManagementPanel from './management-panel';
+import RegistrationApprovals from './registration-approvals';
 import AccountDirectory,{type DirectoryPerson} from './account-directory';
 
 type Account = {id:string;email:string|null;account_name:string;brokerage:string|null;brokerage_role:string|null;created_at:string;last_sign_in_at:string|null;verified:boolean;banned:boolean;platform_owner:boolean};
@@ -85,6 +86,7 @@ export default function PlatformAdmin(){
  {phase==='verify'&&<form className={styles.auth} onSubmit={verify}><h1>Check your email</h1><p>Enter the six-digit code sent to your registered platform owner email. It expires after 10 minutes.</p><label>Six-digit email code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy}>{busy?'Verifying…':'Verify & open dashboard'}</button><button type="button" disabled={busy} onClick={()=>void resend()}>Resend code</button></form>}
  {phase==='dashboard'&&<><div className={styles.heading}><div><h1>Platform overview</h1><p>Account directory and aggregated usage. Private customer content is not available here.</p></div><button disabled={busy} onClick={()=>void refresh()}>Refresh</button></div>
  {data&&<><p className={styles.updated}>Updated {date(data.generated_at)} · Recent sign-ins are not a live online-user count.</p><div className={styles.grid}>{Object.entries(data.stats).map(([k,v])=><div className={styles.stat} key={k}><p>{labels[k]||k}</p><strong>{v.toLocaleString()}</strong></div>)}</div></>}
+ {data&&<RegistrationApprovals sb={getClient()} onChange={()=>void refresh(0,'')}/>}
  {data&&<AccountDirectory sb={getClient()} onManage={a=>{setFocused(a);window.requestAnimationFrame(()=>document.getElementById('rv-account-management')?.scrollIntoView({behavior:'smooth',block:'start'}));}} onChange={()=>{setFocused(null);void refresh(0,'');}}/>}
  {data&&<div id="rv-account-management"><ManagementPanel sb={getClient()} accounts={focused?[focused,...data.accounts.filter(a=>a.id!==focused.id)]:data.accounts} focusId={focused?.id}/></div>}
  {data&&<section className={styles.panel}><h2>Recent platform access</h2>{data.recent_admin_activity.map(a=><div className={styles.log} key={a.id}><span>{a.action}</span><span>{date(a.occurred_at)}</span></div>)}</section>}
