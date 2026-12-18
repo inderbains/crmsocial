@@ -2,7 +2,7 @@
 
 import {useEffect, useState, type FormEvent} from 'react';
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, Building2,
+  ArrowRight, ArrowUpRight, Building2,
   Check, ChevronRight, LockKeyhole, Menu, Users, X,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
@@ -203,21 +203,21 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           <div className={styles.maxWidth}>
             <div className={styles.heroGrid}>
               <div className={styles.heroContent}>
-                <span className={styles.eyebrow}><span className={styles.eyebrowDot}/> YOUR CONNECTED REAL ESTATE WORKSPACE</span>
-                <h1>Real estate.<br/><em>In motion.</em></h1>
+                <span className={styles.eyebrow}><span className={styles.eyebrowDot}/> REAL ESTATE SOFTWARE FOR AGENTS & BROKERAGES</span>
+                <h1>Real estate. <em>In motion.</em></h1>
                 <p>One connected platform for your relationships, transactions, signatures, marketing and brokerage operations.</p>
                 <div className={styles.heroButtons}>
                   <a className={styles.primaryBtn} href="#platform">Explore the platform <ArrowRight size={18}/></a>
                   <button className={styles.secondaryBtn} onClick={() => openAuth('signup')}>Get started <ChevronRight size={18}/></button>
                 </div>
-                <a className={styles.heroFoot} href="#platform"><span className={styles.miniCheck}><ArrowDown size={15}/></span> Scroll to discover</a>
+                
               </div>
             </div>
           </div>
           <figure className={styles.heroVisual} data-rv-motion="hero">
             {/* Original RealVolt concept artwork, optimized for the web. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.heroImage} src="/realvolt-hero-light.webp" width={1672} height={941} alt="Concept illustration of RealVolt with white dashboards on a laptop and phone, surrounded by real estate, transaction and signing tools." fetchPriority="high" decoding="async"/>
+            <img className={styles.heroImage} src="/realvolt-showcase-hero.webp" width={1672} height={941} alt="Illustrative RealVolt dashboard on a single silver laptop against a bright studio background." fetchPriority="high" decoding="async"/>
             <figcaption className={styles.previewLabel}>Illustrative product preview</figcaption>
           </figure>
         </section>

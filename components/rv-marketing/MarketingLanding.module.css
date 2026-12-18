@@ -217,3 +217,67 @@
 @media(max-width:850px){.hero{min-height:0}.heroContent{width:100%}.heroContent h1{font-size:clamp(51px,10vw,74px)}.heroContent>p{font-size:16px}.heroVisual::after{background:linear-gradient(#06130d,transparent 20%)}.solutionsSection{padding:70px 0}.solutionCard{padding:32px;min-height:320px}.footerLinks{gap:12px;justify-content:start}}
 @media(max-width:580px){.heroContent h1{font-size:clamp(48px,12vw,59px)}.heroButtons .primaryBtn,.hero .secondaryBtn{width:100%;justify-content:center}.heroContent>p{font-size:15px}.heroVisual{aspect-ratio:1.45}.footerLinks{width:100%}}
 @media(prefers-reduced-motion:reduce){.heroImage{scale:1!important;translate:none!important;transition:none!important}.solutionsGrid>article,.pricingGrid>article{scale:1!important}.scrollProgress{display:none}}
+
+/* RV194: luminous editorial layout. One visual in each product chapter; no floating collage. */
+.site{--forest:#26345a;--deep:#17233e;--lime:#e9edff;--orange:#5262e9;--cream:#f5f8fd;--ink:#142037;--muted:#58677c;--line:#dce4f0}
+.topbar{border-color:#e4eaf3}
+.desktopNav a,.signinBtn{color:#34445c}
+.desktopNav a:hover{color:#5262e9}
+.primaryBtn{border-radius:999px;background:#26345a;border-color:#26345a;color:#fff}
+.primaryBtn:hover{background:#4557d9;border-color:#4557d9}
+.scrollProgress{background:#6877f2}
+.hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(20px,3vh,38px);min-height:calc(100vh - 82px);min-height:calc(100svh - 82px);padding:42px 0 30px;background:linear-gradient(180deg,#fff 0%,#f8faff 45%,#edf3ff 100%);color:var(--ink)}
+.hero .maxWidth{margin:0 auto;width:min(100% - 48px,1200px)}
+.heroGrid{display:block;width:100%}
+.heroContent{width:100%;max-width:100%;text-align:center;padding:0}
+.eyebrow{margin-bottom:16px;color:#546381;letter-spacing:1.35px}
+.eyebrowDot{display:none}
+.heroContent h1{font-size:clamp(47px,6.2vw,91px);letter-spacing:-.066em;line-height:1.02;color:#142037;margin-bottom:18px}
+.heroContent h1 em{color:#5262e9;font-style:normal}
+.heroContent>p{margin:0 auto;font-size:clamp(15px,1.5vw,18px);max-width:690px;color:#58677c;line-height:1.55}
+.heroButtons{justify-content:center;gap:12px;margin-top:22px}
+.heroButtons .primaryBtn{background:#26345a;border:1px solid #26345a;color:#fff!important;padding:14px 21px}
+.heroButtons .primaryBtn:hover{background:#4557d9;border-color:#4557d9}
+.hero .secondaryBtn{background:#fff;border:1px solid #dce4f0;color:#26345a;padding:14px 20px}
+.hero .secondaryBtn:hover{background:#e9edff;color:#26345a}
+.heroVisual{position:relative;inset:auto;pointer-events:auto;display:block;flex:0 1 auto;width:min(1120px,calc(100% - 64px),calc((100svh - 385px) * 1.777));min-width:min(100% - 64px,520px);max-width:none;min-height:0;margin:0 auto;aspect-ratio:1672/941;overflow:visible;border-radius:24px;--rv-scale:1;--rv-shift:0px;--rv-focus:1}
+.heroVisual::after{content:none}
+.heroImage{display:block;object-fit:contain;object-position:center;width:100%;height:auto;aspect-ratio:1672/941;border-radius:24px;box-shadow:0 20px 65px #273e761a;scale:var(--rv-scale);translate:0 var(--rv-shift);transform-origin:center;transition:scale .1s linear,translate .1s linear;will-change:scale}
+.previewLabel{bottom:12px;right:15px;background:#ffffffdb;color:#3d4a61;backdrop-filter:blur(8px);font-size:10px}
+.sectionKicker,.planHeader,.calcEyebrow{color:#5262e9}
+.sectionHeading h2,.solutionsIntro h2,.pricingHeading h2,.finalCta h2{color:#142037}
+.solutionsSection{background:#f5f8fd}
+.solutionCard,.solutionDark{background:#fff;border:1px solid #dde5f1;box-shadow:0 15px 40px #203a6a08}
+.solutionDark{background:#eef2ff}
+.solutionTop,.solutionDark .solutionTop{color:#536580}
+.solutionTop>span:first-child,.solutionDark .solutionTop>span:first-child,.planIcon,.featuredPrice .planIcon{background:#e8edff;color:#5262e9}
+.solutionCard h3,.solutionDark h3{color:#142037}
+.solutionCard p,.solutionDark p{color:#58677c}
+.solutionCard a,.solutionDark a{color:#3746c4;background:#f1f4ff}
+.pricingHeading p{color:#58677c}
+.priceCard,.featuredPrice{color:#142037;border-color:#dce4f0;box-shadow:0 10px 38px #223c7410}
+.featuredPrice{background:#f1f4ff;border-color:#b6c4f2}
+.priceCard h3,.featuredPrice h3,.featuredPrice .price strong{color:#142037}
+.priceCard>p,.featuredPrice>p,.price>span,.featuredPrice .price>span{color:#58677c}
+.featuredPrice .planHeader{color:#5262e9}
+.priceRule,.featuredPrice .priceRule{background:#dce4f0}
+.priceFeatures>div,.featuredPrice .priceFeatures>div{color:#34445c}
+.priceFeatures svg,.featuredPrice .priceFeatures svg{color:#5262e9}
+.priceAction,.featuredPrice .priceAction{background:#26345a;color:#fff;border-color:#26345a}
+.priceAction:hover,.featuredPrice .priceAction:hover{background:#4557d9;color:#fff}
+.mostPopular{background:#e2e8ff;color:#3746c4}
+.seatCalculator{background:#f8faff;border-color:#dce4f0}
+.seatCalculator strong,.calcTotal strong,.calcInputs input{color:#26345a}
+.seatCalculator p,.calcInputs label,.calcTotal span,.priceNote{color:#58677c!important}
+.calcInputs input{border-color:#c7d2e4}
+.finalCta{background:#eef3ff}
+.finalCta p{color:#58677c}
+.finalButton{background:#26345a}
+.finalButton:hover{background:#4557d9}
+.footer{background:#17233e;color:#e1e8f6}
+.footer .maxWidth>span,.footer a{color:#e1e8f6}
+.mobileToggle{background:#f3f6fc;color:#26345a;border-color:#dce4f0}
+.mobileNav a,.mobileNav button{color:#26345a;border-color:#e4eaf3}
+@media(max-width:850px){.hero{min-height:calc(100vh - 72px);min-height:calc(100svh - 72px);padding:38px 0 30px;gap:28px}.hero .maxWidth{width:min(100% - 36px,680px)}.heroContent h1{font-size:clamp(43px,8vw,65px)}.heroVisual{width:min(100% - 36px,680px);min-width:0;aspect-ratio:1672/941;margin:0 auto}.heroImage{border-radius:18px}.heroVisual::after{content:none}}
+@media(max-width:580px){.hero{gap:23px;padding:35px 0 25px}.heroContent h1{font-size:clamp(42px,10.6vw,57px);letter-spacing:-.06em}.heroContent>p{font-size:15px}.heroButtons{align-items:center;flex-direction:row;flex-wrap:wrap;gap:8px;margin-top:19px}.heroButtons .primaryBtn,.hero .secondaryBtn{width:auto;justify-content:center;padding:12px 16px;font-size:12px}.heroVisual{width:calc(100% - 30px);aspect-ratio:1672/941}.previewLabel{font-size:8px;bottom:7px;right:8px}}
+@media(prefers-reduced-motion:reduce){.heroImage{scale:1!important;translate:none!important;transition:none!important}}
