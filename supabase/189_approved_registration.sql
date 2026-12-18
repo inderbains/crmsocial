@@ -26,7 +26,7 @@ ALTER TABLE rv_registration_private.legacy_access ENABLE ROW LEVEL SECURITY;
 -- Capture exactly once, not on a migration re-run.
 CREATE TABLE IF NOT EXISTS rv_registration_private.rollout(singleton boolean PRIMARY KEY CHECK(singleton),installed_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE rv_registration_private.rollout ENABLE ROW LEVEL SECURITY;
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM rv_registration_private.rollout WHERE singleton) THEN
   INSERT INTO rv_registration_private.legacy_access(user_id)
   SELECT u.id FROM auth.users u
@@ -35,7 +35,7 @@ DO $ BEGIN
   ON CONFLICT DO NOTHING;
   INSERT INTO rv_registration_private.rollout(singleton) VALUES(true);
  END IF;
-END $;
+END $$;
 REVOKE ALL ON ALL TABLES IN SCHEMA rv_registration_private FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE OR REPLACE FUNCTION rv_registration_private.plan_enabled(p_plan text)
@@ -140,7 +140,7 @@ BEGIN
 END $$;
 -- Application workspace admission; this does not replace existing per-table RLS.
 CREATE OR REPLACE FUNCTION public.rv189_workspace_access()
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE u auth.users; st jsonb;
 BEGIN
  SELECT * INTO u FROM auth.users WHERE id=auth.uid();
@@ -154,7 +154,7 @@ BEGIN
  -- A later legacy brokerage invitation must actually be accepted before workspace access.
  RETURN EXISTS(SELECT 1 FROM public.office_agents a JOIN public.brokerage_members m ON m.user_id=a.user_id AND m.brokerage_id=a.brokerage_id
  WHERE a.user_id=u.id AND a.status='Active' AND a.email=lower(u.email) AND m.role='agent');
-END $;
+END $$;
 -- Keep the working invited-agent acceptance RPC and recovery paths unchanged.
 -- Old new-membership and legacy brokerage RPCs are internal only; no client bypass.
 REVOKE ALL ON FUNCTION public.rv_clerk_enroll_186(text,text,text),public.rv_register_brokerage_091(text,text,text) FROM PUBLIC,anon,authenticated;
