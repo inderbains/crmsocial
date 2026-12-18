@@ -213,3 +213,32 @@ test('invitation retries reuse only exact reserved agent identity and cannot sil
  assert.match(sso,/requestedInvite&&\(status.data.state!=='invited'\|\|status.data.terms\?\.id!==requestedInvite\)/);
  assert.match(sso,/rv_clerk_accept_invitation_186/);
 });
+
+
+test('brokerage invitation server logs only safe stage and status, and never sends on Clerk failure',async()=>{
+ const owner='11111111-1111-4111-8111-111111111111',profile='22222222-2222-4222-8222-222222222222',request='33333333-3333-4333-8333-333333333333',reserved='44444444-4444-4444-8444-444444444444';
+ const email='agent@example.test',ticket='https://clerk.realvolt.ca/invite?ticket=private-test';
+ async function attempt({secret='sk_live_example',failure=false,reuse=false}={}){
+  const logs=[],calls=[];
+  const chain={select(){return this},eq(){return this},single:async()=>({data:{id:profile,brokerage_id:owner,email,status:'Invited',user_id:null}}),update(){return this},maybeSingle:async()=>({data:{id:request}})};
+  const store={from:()=>chain,auth:{admin:{getUserById:async id=>({data:{user:id===owner?{email_confirmed_at:'confirmed'}:{email,app_metadata:{rv_invite_profile:profile}}}})}},rpc:async name=>({data:name==='rv_invitation_preflight_092'?reserved:request})};
+  const issued={url:ticket,emailAddress:email,publicMetadata:{rv_invite_profile:profile,rv_invite_uid:reserved}};
+  const {managedSystem}=load('lib/rv-system-mail-182g.ts',{CLERK_SECRET_KEY:secret},{
+   './rv-mail-server':{db:()=>store,emailOK:()=>true,env:()=> 're_example'},
+   '@clerk/nextjs/server':{createClerkClient:opts=>{assert.equal(opts.secretKey,secret);return {invitations:{
+    getInvitationList:async()=>{calls.push('list');if(failure)throw Object.assign(new Error(ticket),{status:401});return {data:reuse?[issued]:[]};},
+    createInvitation:async opts=>{calls.push('create');assert.equal(opts.notify,false);assert.equal(opts.publicMetadata.rv_invite_uid,reserved);return issued;}
+   }}}},
+   './rv-clerk-production-183':{clerkMembershipPilotEnabled:()=>true},
+   './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca',name:'RealVolt'}),deliverResend:async m=>{calls.push('send');assert.ok(m.text.includes(ticket));return {status:'accepted',providerId:'mail_test'}}}
+  },{console:{error:(...args)=>logs.push(args)},Response});
+  const work=managedSystem({action:'managed-agent-invite',profileId:profile,to:email,body:'Invitation',requestId:request},owner);
+  if(failure||secret.includes('…'))await assert.rejects(work,/Invitation delivery unconfirmed/);
+  else assert.equal((await work).status,200);
+  return {logs,calls};
+ }
+ assert.deepEqual(await attempt({failure:true}),{logs:[['[RV_INVITE_12]','clerk-list-invitations',401]],calls:['list']});
+ assert.deepEqual(await attempt({secret:'sk_live_example…'}),{logs:[['[RV_INVITE_12]','clerk-server-key','no-http-status']],calls:[]});
+ assert.deepEqual(await attempt(),{logs:[],calls:['list','create','send']});
+ assert.deepEqual(await attempt({reuse:true}),{logs:[],calls:['list','send']});
+});
