@@ -2,9 +2,9 @@
 
 import {useEffect, useState, type FormEvent} from 'react';
 import {
-  ArrowRight, ArrowUpRight, BarChart3, Building2,
+  ArrowRight, ArrowUpRight, Building2,
   Check, ChevronRight, Globe2, Home, LockKeyhole, Menu,
-  PenLine, Sparkles, Users, X, Zap,
+  PenLine, Sparkles, Users, X,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
 import styles from './MarketingLanding.module.css';
@@ -207,7 +207,6 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
 
       <main className={styles.main} id="top">
         <section className={styles.hero}>
-          <div className={styles.heroGlow}/>
           <div className={styles.maxWidth}>
             <div className={styles.heroGrid}>
               <div className={styles.heroContent}>
@@ -222,40 +221,14 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
                 </div>
                 <div className={styles.heroFoot}><span className={styles.miniCheck}><Check size={15}/></span> Made for individual agents and growing brokerages</div>
               </div>
-              <div className={styles.heroVisual} aria-label="Illustrative RealVolt workspace preview">
-                <div className={styles.orbitOne}/><div className={styles.orbitTwo}/>
-                <div className={styles.floatBadge}><span className={styles.floatDot}/> One workspace. More momentum.</div>
-                <div className={styles.demoWindow}>
-                  <div className={styles.demoSidebar}>
-                    <div className={styles.demoBrand}><Zap size={16} fill="currentColor"/> rv<span>.</span></div>
-                    <div className={styles.demoSideActive}><BarChart3 size={15}/><span>Overview</span></div>
-                    <div><Users size={15}/><span>CRM</span></div>
-                    <div><Home size={15}/><span>Open Houses</span></div>
-                    <div><PenLine size={15}/><span>SignVolt</span></div>
-                    <div><Globe2 size={15}/><span>Website</span></div>
-                    <div><Building2 size={15}/><span>Back Office</span></div>
-                  </div>
-                  <div className={styles.demoMain}>
-                    <div className={styles.demoTop}><span>Dashboard <span className={styles.demoTopMuted}>/ Overview</span></span><span className={styles.demoAvatar}>RV</span></div>
-                    <div className={styles.demoWelcome}><span>Welcome back</span><strong>Your business, at a glance.</strong></div>
-                    <div className={styles.demoStats}>
-                      <div><span>My contacts</span><b>128</b><small>CRM</small></div>
-                      <div><span>Active deals</span><b>12</b><small>Transactions</small></div>
-                      <div><span>Upcoming events</span><b>06</b><small>Open houses</small></div>
-                    </div>
-                    <div className={styles.demoChartWrap}>
-                      <div className={styles.demoChartHeader}><span>Activity overview</span><span>Last 6 months</span></div>
-                      <div className={styles.demoChart}>
-                        {[37,57,46,80,64,92,72,88,63,95,79,100].map((height, index) => <span key={index} style={{height: `${height}%`}}/>)}
-                      </div>
-                    </div>
-                    <div className={styles.demoBottom}><span className={styles.demoStatus}><span/> New inquiry received</span><span className={styles.demoMiniCta}>Open CRM <ArrowUpRight size={12}/></span></div>
-                  </div>
-                </div>
-                <div className={styles.previewLabel}>Illustrative product preview</div>
-              </div>
             </div>
           </div>
+          <figure className={styles.heroVisual}>
+            {/* Original RealVolt concept artwork, optimized for the web. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.heroImage} src="/realvolt-hero-light.webp" width={1672} height={941} alt="Concept illustration of RealVolt with white dashboards on a laptop and phone, surrounded by real estate, transaction and signing tools." fetchPriority="high" decoding="async"/>
+            <figcaption className={styles.previewLabel}>Illustrative product preview</figcaption>
+          </figure>
         </section>
 
         <section className={styles.statementStrip}>
