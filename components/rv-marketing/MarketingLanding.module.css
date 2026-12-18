@@ -289,7 +289,7 @@
 .publicSite .heroContent h1 em{color:#5262e9}
 .publicSite .eyebrow{font-size:10px;letter-spacing:.10em;margin-bottom:13px}
 .publicSite .heroButtons{margin-top:18px}
-.publicSite .heroVisual{width:min(1140px,calc(100% - 42px),calc((100svh - 330px)*2.12));min-width:min(100% - 42px,540px);max-width:none;aspect-ratio:auto;overflow:visible;position:relative}
+.publicSite .heroVisual{width:min(1100px,calc(100% - 42px),calc((100svh - 398px)*2.12));min-width:min(100% - 42px,480px);max-width:none;aspect-ratio:auto;overflow:visible;position:relative}
 @media(max-width:850px){
   .publicSite .hero{min-height:calc(100svh - 72px);padding:36px 0 22px;gap:24px}
   .publicSite .heroContent h1{font-size:clamp(44px,8.5vw,74px);line-height:1.02}

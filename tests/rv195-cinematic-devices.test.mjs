@@ -9,9 +9,11 @@ test('each single-image product uses separate display and keyboard perspective p
   assert.equal((scene.match(/<img\b/g)||[]).length,1);
   assert.match(scene,/deviceLid/);assert.match(scene,/deviceDeck/);
   assert.match(css,/transform-style:preserve-3d/);
-  assert.match(css,/transform:rotateX\(74deg\)/);
+  assert.match(css,/transform:rotateX\(78deg\)/);
   assert.match(css,/rotateY\(var\(--rv-yaw\)\)/);
   assert.match(css,/deviceArrival 2\.4s/);
+  assert.match(css,/background-image:var\(--keyboard-image\)/);
+  assert.match(scene,/keyboardCrops/);
   for(const slug of ['hero','crm','transactions','signvolt','marketing','brokerage']){
     const matches=tsx.match(new RegExp(slug+': \\[([0-9, ]+)\\]'));
     assert.ok(matches,slug);

@@ -88,9 +88,23 @@ const screenCrops: Record<SceneSlug, readonly [number,number,number,number]> = {
   marketing: [294, 82, 1088, 665],
   brokerage: [264, 86, 1141, 644],
 };
+const keyboardCrops: Record<SceneSlug, readonly [number,number,number,number]> = {
+  hero: [325,744,1020,45],
+  crm: [306,780,1060,44],
+  transactions: [298,783,1072,47],
+  signvolt: [300,771,1070,43],
+  marketing: [320,793,1035,31],
+  brokerage: [300,783,1070,39],
+};
 export function ProductScene({slug, priority=false, direction=1}: {slug: SceneSlug; priority?: boolean; direction?: number}) {
   const [left,top,width,height] = screenCrops[slug];
+  const [keyLeft,keyTop,keyWidth,keyHeight] = keyboardCrops[slug];
   const texture = {
+    '--keyboard-image': 'url(/realvolt-showcase-'+slug+'.webp)',
+    '--keyboard-width': (1672/keyWidth*100)+'%',
+    '--keyboard-height': (941/keyHeight*100)+'%',
+    '--keyboard-x': (keyLeft/(1672-keyWidth)*100)+'%',
+    '--keyboard-y': (keyTop/(941-keyHeight)*100)+'%',
     '--texture-width': (1672/width*100)+'%',
     '--texture-height': (941/height*100)+'%',
     '--texture-left': (-left/width*100)+'%',

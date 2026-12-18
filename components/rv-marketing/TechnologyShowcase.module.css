@@ -84,9 +84,9 @@
 .showcase .learnLink:hover{background:#26345a;color:#fff!important}
 .showcase .sceneFrame{width:min(1060px,100%,calc((100svh - 343px)*2.12));min-width:min(100%,520px)}
 .sceneFrame{--rv-device-scale:1;--rv-yaw:0deg;--rv-pitch:0deg;--rv-drift:0px;--rv-lift:0px}
-.scene{display:grid;place-items:center;aspect-ratio:2.12;background:transparent!important;isolation:isolate;overflow:visible;border-radius:0;box-shadow:none;transform:none;transition:none;will-change:auto;perspective:1100px}
+.scene{display:grid;place-items:center;aspect-ratio:2.12;background:transparent!important;isolation:isolate;overflow:visible;border-radius:0;box-shadow:none;transform:none;transition:none;will-change:auto;perspective:1500px}
 .scene::before{content:"";position:absolute;z-index:-1;width:70%;height:12%;bottom:10%;left:15%;border-radius:50%;background:#23325b32;filter:blur(20px);transform:scaleX(var(--rv-device-scale));opacity:calc(.35 + var(--rv-focus,.8)*.4)}
-.deviceIntro{width:72%;aspect-ratio:1.60;position:relative;display:block;transform-style:preserve-3d}
+.deviceIntro{width:64%;aspect-ratio:1.60;position:relative;display:block;transform-style:preserve-3d}
 .scene[data-hero=true] .deviceIntro{animation:deviceArrival 2.4s cubic-bezier(.16,.8,.25,1) both}
 @keyframes deviceArrival{
   0%{opacity:0;transform:translate3d(-19%,9%,0) rotateY(-40deg) rotateZ(-5deg) scale(.72)}
@@ -99,11 +99,11 @@
 .deviceLid::after{content:"";position:absolute;width:5px;height:5px;top:3px;left:calc(50% - 2px);background:#778491;border-radius:50%;box-shadow:0 0 0 1px #182333}
 .deviceDisplay{position:relative;width:100%;height:100%;overflow:hidden;border-radius:4px;background:#f3f6fc}
 .deviceDisplay .productImage{position:absolute;display:block;width:var(--texture-width);height:var(--texture-height);left:var(--texture-left);top:var(--texture-top);max-width:none!important;max-height:none!important;aspect-ratio:auto;object-fit:fill}
-.deviceDeck{position:absolute;left:-3%;right:-3%;top:89%;height:55%;transform-origin:50% 0;transform:rotateX(74deg);transform-style:preserve-3d;border-radius:5px 5px 12px 12px;background:linear-gradient(105deg,#b7bec7 0%,#f1f2f4 18%,#c7cbd0 58%,#e0e3e7 84%,#959eab);border:1px solid #858e9c;box-shadow:0 5px 1px #788493}
-.keyboard{position:absolute;top:6%;left:9%;right:9%;height:49%;border-radius:4%;border:2px solid #737d89;background:repeating-linear-gradient(90deg,transparent 0 6%,#8f99a6 6.2% 6.8%),repeating-linear-gradient(0deg,#2e3540 0 17%,#a1a8b3 18% 21%);box-shadow:0 0 0 2px #dce1e6}
+.deviceDeck{position:absolute;left:-3%;right:-3%;top:89%;height:37%;transform-origin:50% 0;transform:rotateX(78deg);transform-style:preserve-3d;border-radius:5px 5px 12px 12px;background:linear-gradient(105deg,#b7bec7 0%,#f1f2f4 18%,#c7cbd0 58%,#e0e3e7 84%,#959eab);border:1px solid #858e9c;box-shadow:0 5px 1px #788493}
+.keyboard{position:absolute;top:6%;left:9%;right:9%;height:49%;border-radius:4%;border:2px solid #737d89;background-color:#343d47;background-image:var(--keyboard-image);background-size:var(--keyboard-width) var(--keyboard-height);background-position:var(--keyboard-x) var(--keyboard-y);background-repeat:no-repeat;box-shadow:0 0 0 2px #dce1e6}
 .trackpad{position:absolute;top:60%;height:33%;left:33%;right:33%;border:1px solid #909aa7;border-radius:8px;background:linear-gradient(135deg,#dce0e5,#bec6d0)}
 .deckLip{position:absolute;top:100%;left:0;right:0;height:5%;transform-origin:50% 0;transform:rotateX(-90deg);border-radius:0 0 12px 12px;background:linear-gradient(#f0f1f2,#9ea8b7 55%,#707b8a)}
-.scene figcaption{bottom:0;right:10%;background:#ffffffb8;font-size:10px;color:#465772}
+.scene figcaption{bottom:0;right:4%;background:#ffffffb8;font-size:10px;color:#465772}
 .detailHero .sceneFrame{width:100%}
 @media(max-width:850px){
   .showcase .productSection{padding:34px 0 20px;min-height:calc(100svh - 129px)}
@@ -112,7 +112,7 @@
   .showcase .productCopy p{font-size:14px;max-width:620px}
   .showcase .sceneFrame{width:min(100%,700px);min-width:0}
   .scene{perspective:850px;aspect-ratio:1.78}
-  .deviceIntro{width:79%}
+  .deviceIntro{width:73%}
   .device{transform:translate3d(0,var(--rv-lift),0) rotateX(var(--rv-pitch)) rotateY(var(--rv-yaw)) scale(var(--rv-device-scale))}
   .scene figcaption{right:5%;font-size:9px}
 }
@@ -123,7 +123,7 @@
   .showcase .productLayout{gap:14px}
   .deviceLid{box-shadow:0 0 0 1px #c5cbd1,0 8px 25px #263b6329}
   .scene::before{filter:blur(11px)}
-  .deviceIntro{width:83%}
+  .deviceIntro{width:75%}
   .device{transform:rotateX(var(--rv-pitch)) rotateY(var(--rv-yaw)) scale(var(--rv-device-scale))}
   .scene figcaption{font-size:8px;right:3%}
 }
