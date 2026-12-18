@@ -10,6 +10,7 @@ import BrandedLogin from './branded-login';
 import { MAIN_LOGIN_PILOT } from '../../lib/rv-clerk-main-login-pilot';
 import EnterWorkspace from '../clerk-pilot/open-workspace/enter';
 
+import {selfServiceTestEnabled} from '../../lib/rv-self-service-191';
 export const dynamic = 'force-dynamic';
 const SUBJECT = 'user_3NPFeARbd2e7k7V6LTxSJ2pxAiM';
 const ISSUER = 'https://positive-pheasant-9496.clerk.accounts.dev';
@@ -21,7 +22,7 @@ export default async function MainLogin({searchParams}: {searchParams: Promise<{
     const query = await searchParams;
     // Authenticate in the embedded Clerk form before starting the existing OAuth exchange.
     // The existing email login is a separate recovery route during the pilot.
-    if (clerkAvailable && query.method !== 'email') return <ClerkProvider signInUrl="/login/" signInForceRedirectUrl="/login/"><ProductionFrame><BrandedLogin membershipPilot={clerkMembershipPilotEnabled()} /></ProductionFrame></ClerkProvider>;
+    if (clerkAvailable && query.method !== 'email') return <ClerkProvider signInUrl="/login/" signInForceRedirectUrl="/login/"><ProductionFrame><BrandedLogin membershipPilot={clerkMembershipPilotEnabled()} selfServiceTest={selfServiceTestEnabled()} /></ProductionFrame></ClerkProvider>;
     return <MarketingLanding loginOnly />;
   }
   if (!MAIN_LOGIN_PILOT || clerkPilotOrigin() !== 'https://realvolt.ca' ||
