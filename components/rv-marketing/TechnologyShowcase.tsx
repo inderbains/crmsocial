@@ -1,7 +1,7 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, ArrowUpRight, Building2, Check, CheckCircle2, ChevronRight, FileCheck2, Home, Menu, PenLine, Users, X} from 'lucide-react';
+import {useEffect, useRef, useState, type CSSProperties} from 'react';
+import {ArrowLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronRight, FileCheck2, Home, Menu, PenLine, Users, X} from 'lucide-react';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
 import {technologyProducts, type TechnologyProduct, type TechnologySlug} from './technology-content';
 import styles from './TechnologyShowcase.module.css';
@@ -25,7 +25,10 @@ export function ScrollMotion() {
         // The wrapper itself is never transformed, so its position remains stable.
         const bounds = element.getBoundingClientRect();
         const centre = bounds.top + bounds.height / 2;
-        const distance = Math.min(1, Math.abs(centre - viewport * 0.52) / (viewport * .72));
+        const isDevice = element.dataset.rvMotion === 'stage' || element.dataset.rvMotion === 'hero';
+        const target = viewport * (isDevice ? .65 : .52);
+        const travel = Math.max(-1, Math.min(1, (centre - target) / (viewport * .67)));
+        const distance = Math.min(1, Math.abs(centre - target) / (viewport * .72));
         const focus = 1 - distance;
         const eased = focus * focus * (3 - 2 * focus);
         const shift = Math.max(-28, Math.min(28, (viewport * .52 - centre) * .052));
@@ -33,6 +36,14 @@ export function ScrollMotion() {
         element.style.setProperty('--rv-scale', preference.matches ? '1' : (0.84 + eased * .19).toFixed(3));
         element.style.setProperty('--rv-shift', preference.matches ? '0px' : shift.toFixed(1) + 'px');
         element.style.setProperty('--rv-focus', preference.matches ? '1' : eased.toFixed(3));
+        if (isDevice) {
+          const direction = element.dataset.rvMotion === 'hero' ? 1 : Number(element.dataset.rvDirection || '1');
+          element.style.setProperty('--rv-device-scale', preference.matches ? '1' : (.72 + eased * .34).toFixed(3));
+          element.style.setProperty('--rv-yaw', preference.matches ? '0deg' : (travel * direction * 32).toFixed(2) + 'deg');
+          element.style.setProperty('--rv-pitch', preference.matches ? '0deg' : (travel * 12).toFixed(2) + 'deg');
+          element.style.setProperty('--rv-drift', preference.matches ? '0px' : (travel * direction * 68).toFixed(1) + 'px');
+          element.style.setProperty('--rv-lift', preference.matches ? '0px' : (travel * -26).toFixed(1) + 'px');
+        }
       }
       const scrollable = Math.max(1, document.documentElement.scrollHeight - viewport);
       if (progress) progress.style.transform = 'scaleX(' + Math.max(0, Math.min(1, window.scrollY / scrollable)).toFixed(4) + ')';
@@ -57,18 +68,49 @@ export function ScrollMotion() {
 }
 
 // Each module has exactly one full, local, optimized product illustration.
-const visualDescriptions: Record<TechnologySlug,string> = {
+type SceneSlug = TechnologySlug | 'hero';
+const visualDescriptions: Record<SceneSlug,string> = {
+  hero: 'Illustrative RealVolt dashboard showing property and transaction activity.',
   crm: 'Illustrative RealVolt CRM desktop showing contact and lead pipeline columns.',
   transactions: 'Illustrative RealVolt transaction desktop showing a property, deal milestones and documents.',
   signvolt: 'Illustrative SignVolt desktop showing an agreement and signing progress.',
   marketing: 'Illustrative RealVolt marketing desktop showing a property listing post and content tools.',
   brokerage: 'Illustrative RealVolt brokerage desktop showing transaction activity and office operations.',
 };
-function ProductScene({slug, priority=false}: {slug: TechnologySlug; priority?: boolean}) {
-  return <figure className={styles.sceneFrame} data-rv-motion="stage">
-    <div className={styles.scene}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.productImage} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
+// The original single-laptop artwork provides the display texture. Each region
+// isolates the actual UI from the photographic background; the frame and keyboard
+// are separate CSS perspective planes, not a flat rotated picture.
+const screenCrops: Record<SceneSlug, readonly [number,number,number,number]> = {
+  hero: [303, 80, 1065, 625],
+  crm: [291, 77, 1091, 660],
+  transactions: [273, 59, 1121, 672],
+  signvolt: [304, 75, 1068, 654],
+  marketing: [294, 82, 1088, 665],
+  brokerage: [264, 86, 1141, 644],
+};
+export function ProductScene({slug, priority=false, direction=1}: {slug: SceneSlug; priority?: boolean; direction?: number}) {
+  const [left,top,width,height] = screenCrops[slug];
+  const texture = {
+    '--texture-width': (1672/width*100)+'%',
+    '--texture-height': (941/height*100)+'%',
+    '--texture-left': (-left/width*100)+'%',
+    '--texture-top': (-top/height*100)+'%',
+  } as CSSProperties;
+  return <figure className={styles.sceneFrame} data-rv-motion={slug==='hero'?'hero':'stage'} data-rv-direction={direction}>
+    <div className={styles.scene} data-hero={slug==='hero'} style={texture}>
+      <div className={styles.deviceIntro}>
+        <div className={styles.device}>
+          <div className={styles.deviceLid}>
+            <div className={styles.deviceDisplay}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.productImage} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
+            </div>
+          </div>
+          <div className={styles.deviceDeck} aria-hidden="true">
+            <div className={styles.keyboard}/><div className={styles.trackpad}/><div className={styles.deckLip}/>
+          </div>
+        </div>
+      </div>
       <figcaption>Illustrative product preview</figcaption>
     </div>
   </figure>;
@@ -101,9 +143,9 @@ export function HomepageShowcase() {
   return <section className={styles.showcase} id="platform" ref={ref} aria-label="Explore the RealVolt platform">
     <div className={styles.productNavWrap}><nav className={styles.productNav} aria-label="Explore technologies">{technologyProducts.map(product=>{const Icon=icons[product.slug];return <a key={product.slug} href={'#'+product.slug} aria-current={active===product.slug?'location':undefined}><Icon size={17}/><span>{product.name}</span></a>;})}</nav></div>
     {technologyProducts.map((product,i)=>{const Icon=icons[product.slug];return <article className={styles.productSection} data-product-section={product.slug} data-tone={i%2===1?'soft':'white'} id={product.slug} key={product.slug}>
-      <div className={styles.productLayout} data-reverse={i%2===1}>
-        <div className={styles.productCopy}><span className={styles.productLabel}><Icon size={18}/>{product.name}</span><h2>{product.heading}</h2><p>{product.description}</p><ul>{product.benefits.map(item=><li key={item}><Check size={16}/>{item}</li>)}</ul><a className={styles.learnLink} href={'/technology/'+product.slug+'/'}>Explore {product.name}<ArrowUpRight size={19}/></a></div>
-        <ProductScene slug={product.slug}/>
+      <div className={styles.productLayout}>
+        <div className={styles.productCopy}><span className={styles.productLabel}><Icon size={18}/>{product.name}</span><h2>{product.heading}</h2><p>{product.description}</p><a className={styles.learnLink} href={'/technology/'+product.slug+'/'}>Explore {product.name}<ArrowUpRight size={19}/></a></div>
+        <ProductScene slug={product.slug} direction={i%2===0?1:-1}/>
       </div>
     </article>;})}
   </section>;

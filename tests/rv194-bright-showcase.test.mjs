@@ -13,10 +13,12 @@ test('the bright product tour uses one optimized local illustration per product 
   }
   const landing=read('components/rv-marketing/MarketingLanding.tsx');
   const showcase=read('components/rv-marketing/TechnologyShowcase.tsx');
-  assert.match(landing,/src="\/realvolt-showcase-hero\.webp"/);
-  const scene=showcase.split('function ProductScene')[1].split('export function HomepageShowcase')[0];
+  assert.match(landing,/<ProductScene slug="hero" priority\/>/);
+  const scene=showcase.split('export function ProductScene')[1].split('export function HomepageShowcase')[0];
   assert.equal((scene.match(/<img\b/g)||[]).length,1);
   assert.match(scene,/realvolt-showcase-/);
+  assert.match(scene,/deviceLid/);
+  assert.match(scene,/deviceDeck/);
   assert.doesNotMatch(showcase,/floatCard|phoneMock|sceneObjects/);
   assert.match(showcase,/Illustrative product preview/);
   assert.match(showcase,/loading=\{priority\?'eager':'lazy'\}/);

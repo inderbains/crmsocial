@@ -282,3 +282,22 @@
 @media(max-width:850px){.publicSite .hero{min-height:calc(100vh - 72px);min-height:calc(100svh - 72px);padding:38px 0 30px;gap:28px}.publicSite .hero .maxWidth{width:min(100% - 36px,680px)}.publicSite .heroContent h1{font-size:clamp(43px,8vw,65px)}.publicSite .heroVisual{width:min(100% - 36px,680px);min-width:0;aspect-ratio:1672/941;margin:0 auto}.publicSite .heroImage{border-radius:18px}.publicSite .heroVisual::after{content:none}}
 @media(max-width:580px){.publicSite .hero{gap:23px;padding:35px 0 25px}.publicSite .heroContent h1{font-size:clamp(42px,10.6vw,57px);letter-spacing:-.06em}.publicSite .heroContent>p{font-size:15px}.publicSite .heroButtons{align-items:center;flex-direction:row;flex-wrap:wrap;gap:8px;margin-top:19px}.publicSite .heroButtons .primaryBtn,.publicSite .hero .secondaryBtn{width:auto;justify-content:center;padding:12px 16px;font-size:12px}.publicSite .heroVisual{width:calc(100% - 30px);aspect-ratio:1672/941}.publicSite .previewLabel{font-size:8px;bottom:7px;right:8px}}
 @media(prefers-reduced-motion:reduce){.publicSite .heroImage{scale:1!important;translate:none!important;transition:none!important}}
+
+/* RV195: public-only immersive arrival. The login/recovery UI is outside this wrapper. */
+.publicSite .hero{gap:clamp(10px,1.8vh,24px);padding:clamp(24px,4vh,46px) 0 16px;min-height:calc(100svh - 82px);background:radial-gradient(ellipse at 52% 78%,#dce7ff 0%,#f7faff 49%,#fff 86%)}
+.publicSite .heroContent h1{font-size:clamp(48px,6.8vw,102px);letter-spacing:-.072em;margin:0 0 14px}
+.publicSite .heroContent h1 em{color:#5262e9}
+.publicSite .eyebrow{font-size:10px;letter-spacing:.10em;margin-bottom:13px}
+.publicSite .heroButtons{margin-top:18px}
+.publicSite .heroVisual{width:min(1140px,calc(100% - 42px),calc((100svh - 330px)*2.12));min-width:min(100% - 42px,540px);max-width:none;aspect-ratio:auto;overflow:visible;position:relative}
+@media(max-width:850px){
+  .publicSite .hero{min-height:calc(100svh - 72px);padding:36px 0 22px;gap:24px}
+  .publicSite .heroContent h1{font-size:clamp(44px,8.5vw,74px);line-height:1.02}
+  .publicSite .heroVisual{width:min(100% - 34px,720px);min-width:0}
+}
+@media(max-width:460px){
+  .publicSite .hero{padding:30px 0 20px;gap:20px}
+  .publicSite .heroContent h1{font-size:clamp(43px,11vw,57px)}
+  .publicSite .eyebrow{font-size:9px;letter-spacing:.075em}
+  .publicSite .heroVisual{width:calc(100% - 24px)}
+}

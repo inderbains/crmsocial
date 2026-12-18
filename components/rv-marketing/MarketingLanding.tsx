@@ -8,7 +8,7 @@ import {
 import {getSupabase} from '@/lib/supabase';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
-import {HomepageShowcase, ScrollMotion} from './TechnologyShowcase';
+import {HomepageShowcase, ProductScene, ScrollMotion} from './TechnologyShowcase';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 type Plan = 'agent' | 'brokerage';
@@ -215,12 +215,9 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
               </div>
             </div>
           </div>
-          <figure className={styles.heroVisual} data-rv-motion="hero">
-            {/* Original RealVolt concept artwork, optimized for the web. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.heroImage} src="/realvolt-showcase-hero.webp" width={1672} height={941} alt="Illustrative RealVolt dashboard on a single silver laptop against a bright studio background." fetchPriority="high" decoding="async"/>
-            <figcaption className={styles.previewLabel}>Illustrative product preview</figcaption>
-          </figure>
+          <div className={styles.heroVisual}>
+            <ProductScene slug="hero" priority/>
+          </div>
         </section>
 
         <HomepageShowcase/>
