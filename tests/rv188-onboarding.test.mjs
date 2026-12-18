@@ -16,7 +16,10 @@ test('branded email embeds the selected logo, escapes brokerage name and include
  assert.throws(()=>renderOnboarding(brand,'Agent','welcome','https://realvolt.ca/login/'),/attachment required/);
 });
 test('authoritative accepted receipt generates a real PDF, and exact UTF-8 for unsupported characters',async()=>{
- const {agreementAttachment}=load('lib/rv-agreement-pdf-188.ts',{'pdf-lib':pdf});
+ const exports={};const js=ts.transpileModule(read('lib/rv-agreement-pdf-188.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ // pdf-lib validates Date, Array and typed array instances in its own realm.
+ new Function('exports','require',js)(exports,id=>{assert.equal(id,'pdf-lib');return pdf});
+ const {agreementAttachment}=exports;
  const a={id:'10000000-0000-4000-8000-000000000001',version:2,document_text:'ORIGINAL AGREEMENT\nAgent 80%; brokerage 20%.',published_at:'2026-12-17T00:00:00Z',acceptance:{signer_name:'Agent A',signer_email:'agent@example.test',accepted_at:'2026-12-17T00:01:00Z',consent:'I agree.'}};
  const file=await agreementAttachment(a);assert.match(file.filename,/\.pdf$/);const loaded=await pdf.PDFDocument.load(Buffer.from(file.content,'base64'));assert.ok(loaded.getPageCount()>0);
  const unicode=await agreementAttachment({...a,document_text:'ਵਪਾਰਕ ਸਮਝੌਤਾ'});
