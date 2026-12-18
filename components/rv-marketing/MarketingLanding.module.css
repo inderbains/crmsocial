@@ -301,3 +301,18 @@
   .publicSite .eyebrow{font-size:9px;letter-spacing:.075em}
   .publicSite .heroVisual{width:calc(100% - 24px)}
 }
+
+
+/* RV196: transparent sticky navigation and an uncluttered multi-device hero. */
+.publicSite .topbar{background:transparent;border-bottom-color:transparent;backdrop-filter:blur(20px) saturate(125%);-webkit-backdrop-filter:blur(20px) saturate(125%)}
+.publicSite .mobileToggle{background:#ffffff50;border-color:#dce4f0}
+.publicSite .heroVisual{width:min(1220px,calc(100% - 36px),calc((100svh - 355px)*2.05));min-width:min(100% - 36px,520px)}
+@media(max-width:850px){.publicSite .heroVisual{width:min(100% - 30px,740px);min-width:0}}
+@media(max-width:460px){.publicSite .heroVisual{width:calc(100% - 20px);min-width:0}}
+
+/* A little white glass only when content passes behind the transparent bar. */
+.publicSite[data-rv-scrolled] .topbar{background:#ffffffb3}
+@media(min-width:851px){
+  .publicSite .heroContent h1{font-size:clamp(48px,6.2vw,91px)}
+  .publicSite .heroVisual{width:min(1120px,calc(100% - 48px),calc((100svh - 435px)*2.05))}
+}

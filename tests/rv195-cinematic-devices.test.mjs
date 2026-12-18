@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(path,'utf8');
 const tsx=read('components/rv-marketing/TechnologyShowcase.tsx');
 const css=read('components/rv-marketing/TechnologyShowcase.module.css');
-test('each single-image product uses separate display and keyboard perspective planes',()=>{
-  const scene=tsx.split('export function ProductScene')[1].split('export function HomepageShowcase')[0];
+test('each laptop uses separate display and keyboard perspective planes',()=>{
+  const scene=tsx.split('function LaptopDevice')[1].split('function CompactScreen')[0];
   assert.equal((scene.match(/<img\b/g)||[]).length,1);
   assert.match(scene,/deviceLid/);assert.match(scene,/deviceDeck/);
   assert.match(css,/transform-style:preserve-3d/);
@@ -30,3 +30,4 @@ test('perspective animation follows signed scroll distance, preserves native scr
   assert.match(css,/\.device\{transform:none!important;transition:none!important/);
   assert.doesNotMatch(tsx,/preventDefault\(|scrollTo\(/);
 });
+

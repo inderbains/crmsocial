@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {technologyProducts} from '../components/rv-marketing/technology-content.ts';
 const read=path=>readFileSync(path,'utf8');
 
-test('the bright product tour uses one optimized local illustration per product and a separate hero',()=>{
+test('the bright product tour preserves optimized local illustrations and one device per chapter',()=>{
   for(const slug of ['hero',...technologyProducts.map(p=>p.slug)]){
     const file=readFileSync('public/realvolt-showcase-'+slug+'.webp');
     assert.equal(file.subarray(0,4).toString(),'RIFF');
@@ -14,11 +14,12 @@ test('the bright product tour uses one optimized local illustration per product 
   const landing=read('components/rv-marketing/MarketingLanding.tsx');
   const showcase=read('components/rv-marketing/TechnologyShowcase.tsx');
   assert.match(landing,/<ProductScene slug="hero" priority\/>/);
-  const scene=showcase.split('export function ProductScene')[1].split('export function HomepageShowcase')[0];
-  assert.equal((scene.match(/<img\b/g)||[]).length,1);
-  assert.match(scene,/realvolt-showcase-/);
-  assert.match(scene,/deviceLid/);
-  assert.match(scene,/deviceDeck/);
+  const laptop=showcase.split('function LaptopDevice')[1].split('function CompactScreen')[0];
+  assert.equal((laptop.match(/<img\b/g)||[]).length,1);
+  assert.match(laptop,/realvolt-showcase-/);
+  assert.match(laptop,/deviceLid/);
+  assert.match(laptop,/deviceDeck/);
+  assert.match(showcase,/device=\{homepageDevices\[product.slug\]\}/);
   assert.doesNotMatch(showcase,/floatCard|phoneMock|sceneObjects/);
   assert.match(showcase,/Illustrative product preview/);
   assert.match(showcase,/loading=\{priority\?'eager':'lazy'\}/);
@@ -47,3 +48,4 @@ test('the brighter theme is isolated from the sign-in and authenticated workspac
   assert.ok(rules.length>40);
   assert.ok(rules.every(s=>s.split(',').every(part=>part.trim().startsWith('.publicSite'))));
 });
+

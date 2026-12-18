@@ -38,13 +38,14 @@ export function ScrollMotion() {
         element.style.setProperty('--rv-focus', preference.matches ? '1' : eased.toFixed(3));
         if (isDevice) {
           const direction = element.dataset.rvMotion === 'hero' ? 1 : Number(element.dataset.rvDirection || '1');
-          element.style.setProperty('--rv-device-scale', preference.matches ? '1' : (.72 + eased * .34).toFixed(3));
+          element.style.setProperty('--rv-device-scale', preference.matches ? '1' : (element.dataset.rvMotion === 'hero' ? (.78 + eased * .22) : (.72 + eased * .34)).toFixed(3));
           element.style.setProperty('--rv-yaw', preference.matches ? '0deg' : (travel * direction * 32).toFixed(2) + 'deg');
           element.style.setProperty('--rv-pitch', preference.matches ? '0deg' : (travel * 12).toFixed(2) + 'deg');
           element.style.setProperty('--rv-drift', preference.matches ? '0px' : (travel * direction * 68).toFixed(1) + 'px');
           element.style.setProperty('--rv-lift', preference.matches ? '0px' : (travel * -26).toFixed(1) + 'px');
         }
       }
+      root.toggleAttribute('data-rv-scrolled', window.scrollY > 12);
       const scrollable = Math.max(1, document.documentElement.scrollHeight - viewport);
       if (progress) progress.style.transform = 'scaleX(' + Math.max(0, Math.min(1, window.scrollY / scrollable)).toFixed(4) + ')';
     }
@@ -67,8 +68,19 @@ export function ScrollMotion() {
   return null;
 }
 
-// Each module has exactly one full, local, optimized product illustration.
+// Product illustrations are local. The hero alone combines three independent device frames.
 type SceneSlug = TechnologySlug | 'hero';
+type DeviceKind = 'laptop' | 'phone' | 'tablet';
+
+// Match each workflow to a device on the public homepage. The technology detail
+// pages retain their existing laptop previews.
+const homepageDevices: Record<TechnologySlug,DeviceKind> = {
+  crm: 'laptop',
+  transactions: 'phone',
+  signvolt: 'tablet',
+  marketing: 'phone',
+  brokerage: 'laptop',
+};
 const visualDescriptions: Record<SceneSlug,string> = {
   hero: 'Illustrative RealVolt dashboard showing property and transaction activity.',
   crm: 'Illustrative RealVolt CRM desktop showing contact and lead pipeline columns.',
@@ -96,7 +108,7 @@ const keyboardCrops: Record<SceneSlug, readonly [number,number,number,number]> =
   marketing: [320,793,1035,31],
   brokerage: [300,783,1070,39],
 };
-export function ProductScene({slug, priority=false, direction=1}: {slug: SceneSlug; priority?: boolean; direction?: number}) {
+function LaptopDevice({slug, priority=false}: {slug: SceneSlug; priority?: boolean}) {
   const [left,top,width,height] = screenCrops[slug];
   const [keyLeft,keyTop,keyWidth,keyHeight] = keyboardCrops[slug];
   const texture = {
@@ -110,21 +122,67 @@ export function ProductScene({slug, priority=false, direction=1}: {slug: SceneSl
     '--texture-left': (-left/width*100)+'%',
     '--texture-top': (-top/height*100)+'%',
   } as CSSProperties;
-  return <figure className={styles.sceneFrame} data-rv-motion={slug==='hero'?'hero':'stage'} data-rv-direction={direction}>
-    <div className={styles.scene} data-hero={slug==='hero'} style={texture}>
-      <div className={styles.deviceIntro}>
-        <div className={styles.device}>
-          <div className={styles.deviceLid}>
-            <div className={styles.deviceDisplay}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={styles.productImage} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
-            </div>
-          </div>
-          <div className={styles.deviceDeck} aria-hidden="true">
-            <div className={styles.keyboard}/><div className={styles.trackpad}/><div className={styles.deckLip}/>
-          </div>
+  return <div className={styles.deviceIntro} data-device-kind="laptop" style={texture}>
+    <div className={styles.device}>
+      <div className={styles.deviceLid}>
+        <div className={styles.deviceDisplay}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.productImage} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
         </div>
       </div>
+      <div className={styles.deviceDeck} aria-hidden="true">
+        <div className={styles.keyboard}/><div className={styles.trackpad}/><div className={styles.deckLip}/>
+      </div>
+    </div>
+  </div>;
+}
+
+// Purpose-built compact layouts, not squeezed desktop screenshots. Sample data
+// matches the illustrative marketing artwork and is not a live account.
+function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
+  const isTablet = kind==='tablet';
+  const isSigning = slug==='signvolt';
+  const isMarketing = slug==='marketing';
+  const isDashboard = slug==='hero' && isTablet;
+  const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'Dashboard' : 'Transactions';
+  return <div className={styles.compactScreen} aria-hidden="true">
+    <div className={styles.compactStatus}><span>9:41</span><span>••• ▰</span></div>
+    <div className={styles.compactHeader}><span className={styles.compactBrand}><span>ϟ</span> {isSigning?'SignVolt':'RealVolt'}</span><span className={styles.compactAvatar}>R</span></div>
+    <div className={styles.compactBody}>
+      <div className={styles.compactHeading}><strong>{title}</strong><span>{isSigning?'Agreement awaiting signature':isMarketing?'Create and share your listings':isDashboard?'Your business at a glance':'Keep every deal moving'}</span></div>
+      {isSigning ? <><div className={styles.compactDocument}>
+        <span className={styles.compactDocTop}>REALVOLT &nbsp; / &nbsp; SIGNVOLT</span><strong>Purchase agreement</strong><span>Rivermere Estate</span>
+        <div className={styles.compactDocLines}>{[100,90,96,72,86].map((width,i)=><i key={i} style={{width:width+'%'}}/>)}</div>
+        <div className={styles.compactSignBox}><em>J. Morgan</em><small>Signature</small></div>
+        </div><div className={styles.compactRow}><span>✓ &nbsp; Prepared</span><span>1 of 2 signed</span></div><div className={styles.compactButton}>Review document →</div></>
+      : isMarketing ? <><div className={styles.compactCard}><div className={styles.compactRow}><strong>Listing social post</strong><span>•••</span></div><div className={styles.compactPhoto} data-photo="marketing"/><strong>Just listed</strong><span>4 beds · 3.5 baths</span><div className={styles.compactRow}><span>♥ &nbsp; ◇ &nbsp; ↗</span><span>Draft</span></div></div><div className={styles.compactButton}>Create content ＋</div></>
+      : <><div className={styles.compactStats}><div><span>Active listings</span><strong>28</strong></div><div><span>Transactions</span><strong>12</strong></div></div>
+        <div className={styles.compactCard}><div className={styles.compactPhoto} data-photo="hero"/><strong>Rivermere Estate</strong><span>{isDashboard?'Featured property':'Accepted offer'}</span></div>
+        {isDashboard ? <div className={styles.compactChart}><div><span>Portfolio value</span><strong>$24.8M</strong></div><div className={styles.compactBars}>{[23,44,37,61,51,78,65,91].map((height,i)=><i key={i} style={{height:height+'%'}}/>)}</div></div> : <div className={styles.compactMilestones}><strong>Next steps</strong><span>✓ &nbsp; Offer accepted</span><span>◉ &nbsp; Documents requested</span><span>○ &nbsp; Completion</span></div>}
+      </>}
+    </div>
+    <div className={styles.compactDock}><span>⌂</span><span>▤</span><span>◈</span><span>○</span></div>
+  </div>;
+}
+
+function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
+  const name=kind==='phone'?'Phone':'Tablet';
+  return <div className={styles.compactIntro} data-device-kind={kind}>
+    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?(kind==='tablet'?'RealVolt dashboard':'RealVolt transactions'):slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
+      <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/><div className={styles.compactHome}/>
+    </div>
+  </div>;
+}
+
+export function ProductScene({slug, priority=false, direction=1, device='laptop'}: {slug: SceneSlug; priority?: boolean; direction?: number; device?: DeviceKind}) {
+  const hero=slug==='hero';
+  return <figure className={styles.sceneFrame} data-rv-motion={hero?'hero':'stage'} data-rv-direction={direction}>
+    <div className={styles.scene} data-hero={hero} data-device={hero?'ensemble':device}>
+      {hero ? <div className={styles.heroCluster}>
+        <CompactDevice slug="hero" kind="tablet"/>
+        <LaptopDevice slug="hero" priority={priority}/>
+        <CompactDevice slug="hero" kind="phone"/>
+      </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority}/> : <CompactDevice slug={slug} kind={device}/>}
       <figcaption>Illustrative product preview</figcaption>
     </div>
   </figure>;
@@ -159,7 +217,7 @@ export function HomepageShowcase() {
     {technologyProducts.map((product,i)=>{const Icon=icons[product.slug];return <article className={styles.productSection} data-product-section={product.slug} data-tone={i%2===1?'soft':'white'} id={product.slug} key={product.slug}>
       <div className={styles.productLayout}>
         <div className={styles.productCopy}><span className={styles.productLabel}><Icon size={18}/>{product.name}</span><h2>{product.heading}</h2><p>{product.description}</p><a className={styles.learnLink} href={'/technology/'+product.slug+'/'}>Explore {product.name}<ArrowUpRight size={19}/></a></div>
-        <ProductScene slug={product.slug} direction={i%2===0?1:-1}/>
+        <ProductScene slug={product.slug} device={homepageDevices[product.slug]} direction={i%2===0?1:-1}/>
       </div>
     </article>;})}
   </section>;
@@ -178,3 +236,4 @@ export function TechnologyDetail({product}: {product: TechnologyProduct}) {
     <footer className={styles.detailFooter}><a href="/"><RealVoltLogo onDark size="small"/></a><a href="/#pricing">View plans</a><a href="/login/">Log in</a></footer>
   </div>;
 }
+
