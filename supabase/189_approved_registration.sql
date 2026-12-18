@@ -160,6 +160,6 @@ END $$;
 REVOKE ALL ON FUNCTION public.rv_clerk_enroll_186(text,text,text),public.rv_register_brokerage_091(text,text,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA rv_registration_private FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.rv189_workspace_access(),public.rv189_registration_list(),public.rv189_approve_registration(text,text),public.rv189_revoke_registration(uuid),public.rv189_claim_registration_invite(uuid),public.rv189_finish_registration_invite(uuid,text,text),public.rv189_registration_status(),public.rv189_enroll(text,text,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.rv189_registration_list(),public.rv189_approve_registration(text,text),public.rv189_revoke_registration(uuid),public.rv189_claim_registration_invite(uuid),public.rv189_registration_status(),public.rv189_enroll(text,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.rv189_workspace_access(),public.rv189_registration_list(),public.rv189_approve_registration(text,text),public.rv189_revoke_registration(uuid),public.rv189_claim_registration_invite(uuid),public.rv189_registration_status(),public.rv189_enroll(text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rv189_finish_registration_invite(uuid,text,text) TO service_role;
 COMMIT;
