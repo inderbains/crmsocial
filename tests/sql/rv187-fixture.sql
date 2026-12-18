@@ -25,8 +25,8 @@ CREATE FUNCTION public.is_brokerage_admin(b uuid) RETURNS boolean LANGUAGE sql S
  SELECT EXISTS(SELECT 1 FROM public.brokerage_members WHERE user_id=auth.uid() AND brokerage_id=b AND role='admin') $$;
 CREATE FUNCTION rv_platform_private.invite_identity_ok_092(u uuid,p uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT EXISTS(SELECT 1 FROM auth.users WHERE id=u AND raw_app_meta_data->>'rv_invite_profile'=p::text) $$;
-CREATE FUNCTION public.rv_brokerage_eligible_093(e text) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
-CREATE FUNCTION public.rv_register_brokerage_091(n text,a text,e text) RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;
+CREATE FUNCTION public.rv_brokerage_eligible_093(p_email text) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
+CREATE FUNCTION public.rv_register_brokerage_091(p_name text,p_admin_name text,p_expected_email text) RETURNS uuid LANGUAGE sql AS $$ SELECT null::uuid $$;
 -- Baseline function signature is replaced by the real 092c script.
 INSERT INTO public.brokerages VALUES('10000000-0000-4000-8000-000000000001','Orange Realty'),('10000000-0000-4000-8000-000000000002','Other Realty');
 INSERT INTO auth.users(id,email,email_confirmed_at,raw_app_meta_data) VALUES
