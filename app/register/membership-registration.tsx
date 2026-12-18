@@ -1,5 +1,6 @@
 'use client';
 import {SignUp,SignOutButton,useAuth} from '@clerk/nextjs';
+import SubscriptionPicker190 from './subscription-picker-190';
 import ClerkSsoTest from '../clerk-sso/sso-client';
 import {OIDC_TEST_SUBJECT} from '../../lib/rv-clerk-oidc-logout';
 
@@ -19,6 +20,7 @@ export default function MembershipRegistration({plan,membershipPilot=false,invit
    <SignOutButton redirectUrl="/"><button type="button">Sign out</button></SignOutButton>
   </section>;
  }
+ if(!invitation&&!registrationInvite&&!hasTicket)return <SubscriptionPicker190 initialPlan={plan}/>;
  return <section style={{width:'100%',maxWidth:440,display:'grid',gap:16}}>
   <div style={{background:'white',padding:24,border:'1px solid #dce4d8',borderRadius:16}}>
    <h1 style={{marginTop:0}}>{invitation?'Accept your brokerage invitation':'Create your RealVolt account'}</h1>

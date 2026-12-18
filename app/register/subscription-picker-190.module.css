@@ -1,0 +1,12 @@
+.panel{width:100%;max-width:560px;padding:24px;box-sizing:border-box;border-radius:22px;background:#fff;box-shadow:0 14px 40px #193e3214;border:1px solid #dce4d8}
+.panel h1{font-size:clamp(24px,5vw,32px);letter-spacing:-.04em;margin:0;color:#193e32}
+.panel p{line-height:1.55}.period{display:flex;gap:4px;padding:5px;border-radius:12px;background:#e8eee8;width:max-content;margin:18px 0}
+.period button{border:0;border-radius:8px;background:transparent;color:#193e32;padding:10px 20px;font-weight:650}
+.period button[aria-pressed=true]{background:#193e32;color:white}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.offer{display:flex;flex-direction:column;gap:9px;align-items:flex-start;text-align:left;padding:18px;border:1px solid #dce4d8;border-radius:15px;background:linear-gradient(145deg,#fff,#f1f5f0);color:#193e32;min-width:0;cursor:pointer}
+.offer[aria-pressed=true]{border:2px solid #28684a;padding:17px;box-shadow:0 5px 18px #193e3220;background:linear-gradient(130deg,#e8f3e9,#fff)}
+.offer:focus-visible,.period button:focus-visible{outline:3px solid #318961;outline-offset:2px}
+.offer strong{font-size:18px}.price{font-size:25px;font-weight:750;letter-spacing:-.04em;overflow-wrap:anywhere}.description{font-size:13px;line-height:1.45}.mark{font-weight:700;font-size:12px;color:#376b51}
+.notice{padding:12px;background:#f3f5f0;border-radius:10px;font-size:13px}
+@media(max-width:440px){.cards{grid-template-columns:1fr}.panel{padding:18px}}
