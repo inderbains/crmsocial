@@ -3,6 +3,13 @@ import {useEffect,useState,type FormEvent} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {annualPrice,money,validOffer,type SubscriptionOffer} from '../../lib/rv-subscription-offers-190';
 import styles from './management.module.css';
+type Pilot={enabled:boolean;remaining:number;closes_at:string|null;enrolled:number};
+function PilotWindow({sb}:{sb:SupabaseClient}){
+ const [pilot,setPilot]=useState<Pilot|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{let active=true;sb.rpc('rv191_pilot_admin').then(r=>{if(!active)return;if(r.error)setError('Registration test unavailable. Install migration 191.');else setPilot(r.data as Pilot)});return()=>{active=false}},[sb]);
+ async function change(enabled:boolean){if(!window.confirm(enabled?'Open the limited no-charge membership test for up to 10 new accounts over 7 days? No payments will be collected.':'Close registration test? Existing test memberships will remain active.'))return;setBusy(true);setError('');try{const r=await sb.rpc('rv191_set_pilot',{p_enabled:enabled});if(r.error)throw Error(r.error.message);setPilot(r.data as Pilot)}catch(e){setError(e instanceof Error?e.message:'Registration test update failed')}finally{setBusy(false)}}
+ return <section><h4>Self-service registration test</h4><p>No payment collection, no per-user approval. Enable only in a controlled test after the Clerk and database admission checks. Close the window when testing is complete.</p>{error&&<p role="alert">{error}</p>}{pilot&&<><p>{pilot.enabled?'Open':'Closed'} · {pilot.remaining} test registrations remaining · {pilot.enrolled} completed</p>{pilot.enabled&&pilot.closes_at&&<p>Closes {new Date(pilot.closes_at).toLocaleString()}</p>}<button type="button" disabled={busy} onClick={()=>void change(!pilot.enabled)}>{pilot.enabled?'Close registration test':'Open registration test'}</button></>}</section>
+}
 export default function SubscriptionOffers190({sb,onSaved}:{sb:SupabaseClient;onSaved:()=>Promise<void>}){
  const [rows,setRows]=useState<SubscriptionOffer[]>([]),[draft,setDraft]=useState<SubscriptionOffer|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  async function refresh(){const r=await sb.rpc('rv190_admin_offers');if(r.error||!Array.isArray(r.data))throw Error('Subscription settings unavailable. Install migration 190.');setRows(r.data.filter(validOffer));}
@@ -17,5 +24,6 @@ export default function SubscriptionOffers190({sb,onSaved}:{sb:SupabaseClient;on
  {draft&&<form className={styles.form} onSubmit={save}><h4>{draft.name}</h4><label>Monthly price (CAD){draft.code==='brokerage'?' per agent':''}<input required type="number" min="0.50" max="100000" step="0.01" value={draft.monthly_cents/100} onChange={e=>setDraft({...draft,monthly_cents:Math.round(Number(e.target.value)*100)})}/></label>
  <label>Annual discount (months free)<select value={draft.annual_free_months} onChange={e=>setDraft({...draft,annual_free_months:Number(e.target.value)})}>{[0,1,2,3,4,5,6].map(n=><option key={n} value={n}>{n===0?'No discount':n+' months free'}</option>)}</select></label>
  <label>Free trial (days; 0 disables trial)<input required type="number" min="0" max="90" step="1" value={draft.trial_days} onChange={e=>setDraft({...draft,trial_days:Number(e.target.value)})}/></label><p>Annual price: {preview||'Enter a valid monthly price'} · Card required for test checkout.</p><div className={styles.actions}><button disabled={busy||!preview}>Save offer</button><button type="button" disabled={busy} onClick={()=>setDraft(null)}>Cancel</button></div></form>}
+ <PilotWindow sb={sb}/>
  </section>
 }
