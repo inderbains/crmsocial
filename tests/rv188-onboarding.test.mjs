@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as pdf from 'pdf-lib';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-function load(path,deps={},env={}){const exports={};const js=ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext(js,{exports,Buffer,TextDecoder,URL,AbortSignal,fetch,process:{env},require:id=>{if(!(id in deps))throw Error('Unexpected import '+id);return deps[id]}});return exports;}
+function load(path,deps={},env={}){const exports={};const js=ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext(js,{exports,Buffer,Date,Uint8Array,ArrayBuffer,TextDecoder,URL,AbortSignal,fetch,process:{env},require:id=>{if(!(id in deps))throw Error('Unexpected import '+id);return deps[id]}});return exports;}
 const brand={name:'Orange & Co <Office>',color:'#236734',logo:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64'),mime:'image/png'};
 const {renderOnboarding}=load('lib/rv-onboarding-brand-188.ts');
 test('branded email embeds the selected logo, escapes brokerage name and includes secure CTA',()=>{

@@ -197,7 +197,8 @@ test('Clerk invitation link is issued only after existing brokerage authorizatio
  assert.match(s,/rv_invitation_preflight_092/);
  assert.match(s,/rv_invite_profile!==profile/);
  assert.match(s,/notify:false,ignoreExisting:false/);
- assert.match(s,/deliverResend\(\{\.\.\.system,to,subject,text:inviteText,html/);
+ assert.match(s,/deliverResend\(\{from:transport\.from,name:transport\.name,to,subject,text:rendered\.text,html:rendered\.html/);
+ assert.match(s,/rv188_reserve_custom_invite/);
 });
 
 test('invitation retries reuse only exact reserved agent identity and cannot silently create an independent membership',()=>{
