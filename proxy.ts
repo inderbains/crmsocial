@@ -48,6 +48,16 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
     return clerkMiddleware({authorizedParties:['https://realvolt.ca']})(request,event);
   }
 
+  // During the approved Clerk pilot, canonical Get Started must not offer legacy self-signup.
+  if (path === '/' && request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&
+      (request.method === 'GET' || request.method === 'HEAD') && clerkMembershipPilotEnabled() &&
+      (request.nextUrl.searchParams.get('rv_legacy_signup') === '1' || request.nextUrl.searchParams.get('rv_brokerage') === 'register')) {
+    const plan = request.nextUrl.searchParams.get('rv_brokerage') === 'register' ? 'brokerage' : 'agent';
+    const response = NextResponse.redirect(new URL('/register/?plan='+plan,'https://realvolt.ca'),307);
+    response.headers.set('Cache-Control','no-store');
+    return response;
+  }
+
   // Do not replace working registration until new membership activation is enabled.
   if (/^\/register\/?$/.test(path) &&
       request.headers.get('host')?.toLowerCase() === 'realvolt.ca' &&

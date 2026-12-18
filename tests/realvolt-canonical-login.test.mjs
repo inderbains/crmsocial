@@ -140,6 +140,8 @@ test('Clerk registration route is restricted to explicit membership gate and leg
  assert.equal(route(prod,'/register/?plan=agent').url,'https://realvolt.ca/?rv_legacy_signup=1');
  assert.equal(route(prod,'/register/?plan=brokerage').url,'https://realvolt.ca/?rv_brokerage=register');
  assert.equal(route(env,'/?rv_brokerage=activate').type,'next');
+ assert.equal(route(env,'/?rv_legacy_signup=1').url,'https://realvolt.ca/register/?plan=agent');
+ assert.equal(route(env,'/?rv_brokerage=register').url,'https://realvolt.ca/register/?plan=brokerage');
  assert.equal(route(env,'/?rv_agent=activate').type,'next');
  const registration=read('app/register/membership-registration.tsx');
  assert.match(registration,/<SignUp routing="hash"/);
@@ -160,7 +162,9 @@ test('new enrollment has isolated session and exact provider identity check',()=
  assert.match(s,/storageKey:'rv-clerk-membership-186'/);
  assert.match(s,/status.data\?\.subject!==storedSubject/);
  assert.match(s,/rv_clerk_membership_status_186/);
- assert.match(s,/rv_clerk_enroll_186/);
+ assert.match(s,/rv189_registration_status/);
+ assert.match(s,/rv189_enroll/);
+ assert.doesNotMatch(s,/\.rpc\('rv_clerk_enroll_186'/);
  assert.match(s,/rv_clerk_accept_invitation_186/);
  assert.match(s,/saved.data.user\?\.id!==uid/);
  assert.match(s,/p_expected:invite/);

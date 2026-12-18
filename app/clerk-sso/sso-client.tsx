@@ -49,6 +49,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
   const [plan,setPlan]=useState<Plan>(membershipPlan||'agent');
   const [fullName,setFullName]=useState('');
   const [brokerageName,setBrokerageName]=useState('');
+  const [approvedEmail,setApprovedEmail]=useState('');
   const [invite,setInvite]=useState<{id:string;brokerage_name:string;email:string;full_name:string;phone?:string;license_number?:string;agent_split:number;monthly_office_fee:number;monthly_software_fee:number;monthly_board_fee:number;fee_gst_rate:number;billing_method:string;start_date:string}|null>(null);
   const [phone,setPhone]=useState(''),[licence,setLicence]=useState(''),[agree,setAgree]=useState(false);
   const [agreement,setAgreement]=useState<AgreementOffer|null>(null);
@@ -75,7 +76,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     enrollRunning.current=true;setBusy(true);setMessage('');
     try{
       if(invite&&(!agree||!agreement))throw new Error('Review and accept the brokerage agreement first.');
-      const {data,error}=invite?await p.db.rpc('rv_clerk_accept_invitation_186',{p_profile:invite.id,p_name:fullName.trim(),p_phone:phone,p_licence:licence,p_expected:invite,p_agreement:agreement!.id,p_agreed:agree}):await p.db.rpc('rv_clerk_enroll_186',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
+      const {data,error}=invite?await p.db.rpc('rv_clerk_accept_invitation_186',{p_profile:invite.id,p_name:fullName.trim(),p_phone:phone,p_licence:licence,p_expected:invite,p_agreement:agreement!.id,p_agreed:agree}):await p.db.rpc('rv189_enroll',{p_plan:plan,p_name:brokerageName.trim(),p_admin_name:fullName.trim()});
       if(error||data?.state!=='active'||data?.subject!==p.subject){setAgree(false);throw new Error('Membership could not be activated. If the agreement or terms changed, return to sign-in and review the new version.');}
       if(invite&&agreement)await dispatchWelcome(p.db,agreement.id);
       await enterEnrollmentWorkspace(p.db,p.uid);
@@ -145,7 +146,13 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
             setAgreement(offer.data as AgreementOffer);setAgree(false);
             setInvite(terms);setFullName(terms.full_name||'');setPhone(terms.phone||'');setLicence(terms.license_number||'');
           }
-          const savedPlan=sessionStorage.getItem(PLAN);if(savedPlan==='agent'||savedPlan==='brokerage')setPlan(savedPlan);
+          if(status.data.state==='new'){
+            const admission=await db.rpc('rv189_registration_status');
+            if(admission.error||admission.data?.state!=='approved'||admission.data.subject!==storedSubject||
+              !['agent','brokerage'].includes(admission.data.plan)||admission.data.email!==user.email?.toLowerCase())throw new Error('New membership requires platform approval. Ask RealVolt to approve your email and send an invitation.');
+            // The approved database plan wins over browser and URL plan indicators.
+            setPlan(admission.data.plan as Plan);setApprovedEmail(admission.data.email);
+          }
           window.history.replaceState(null,'',entryPath);
           setEnrolling(true);setMessage('');return;
         }
@@ -217,7 +224,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
 
   if(enrolling&&!complete)return <form onSubmit={enroll} className={agreementStyles.form}>
     <h1>{invite?'Accept brokerage invitation':'Complete your membership'}</h1>
-    {invite?<><p>You've been invited to {invite.brokerage_name}.</p><label>Verified email<input readOnly value={invite.email}/></label></>:<label>Membership type<select value={plan} onChange={e=>setPlan(e.target.value==='brokerage'?'brokerage':'agent')}><option value="agent">Independent agent</option><option value="brokerage">Brokerage</option></select></label>}
+    {invite?<><p>You've been invited to {invite.brokerage_name}.</p><label>Verified email<input readOnly value={invite.email}/></label></>:<><label>Verified email<input readOnly value={approvedEmail}/></label><label>Approved membership<input readOnly value={plan==='brokerage'?'Brokerage':'Independent agent'}/></label></>}
     <label>{invite?'Full name for electronic acceptance':'Full name'}<input required maxLength={150} value={fullName} onChange={e=>{setFullName(e.target.value);setAgree(false)}}/></label>
     {!invite&&plan==='brokerage'&&<label>Brokerage name<input required maxLength={100} value={brokerageName} onChange={e=>setBrokerageName(e.target.value)}/></label>}
     {invite&&<>
@@ -225,7 +232,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       <label>Licence number<input value={licence} onChange={e=>setLicence(e.target.value)} maxLength={100}/></label>
       {agreement?<><AgreementReader offer={agreement}/><AgreementConsent checked={agree} onChange={setAgree} disabled={busy}/></>:<p role="alert">Agreement unavailable. Ask your brokerage to publish one.</p>}
     </>}
-    <p>No payment is collected by this step.</p>
+    <p>{invite?'No payment is collected by this step.':'Your approved membership will create a private workspace. No payment is collected and billing remains separate during this pilot.'}</p>
     <button disabled={busy||!!invite&&(!agree||!agreement)} type="submit">{busy?'Activating…':invite?'Agree and accept invitation':'Create workspace'}</button>
     {message&&<><p role="alert">{message}</p><a href="/login/">Return to sign-in to review the latest agreement</a></>}
   </form>;
