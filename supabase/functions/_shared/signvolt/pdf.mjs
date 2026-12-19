@@ -1,4 +1,4 @@
-import {PDFDocument,PDFName,PDFSignature,StandardFonts,rgb,degrees} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFSignature,StandardFonts,rgb,degrees,pushGraphicsState,popGraphicsState,concatTransformationMatrix} from 'pdf-lib';
 export const consentText='I agree to use electronic records and signatures. I have reviewed this document and intend my submitted signature and initials to sign the fields assigned to me.';
 export async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(n=>n.toString(16).padStart(2,'0')).join('')}
 export function validateFields(fields,recipients,pageCount){
@@ -11,16 +11,25 @@ export async function mergeSigningPDFs(files){const result=await PDFDocument.cre
  if(result.getPageCount()===0)throw new Error('Choose at least one PDF');return {bytes:await result.save(),documents};}
 export function validateValues(fields,recipient,values,legalName){if(!values||typeof values!=='object'||Array.isArray(values)||!legalName?.trim()||legalName.length>150)throw new Error('Enter your legal name and complete the assigned fields');const own=fields.filter(f=>f.recipient_id===recipient);const allowed=new Set(own.map(f=>f.id));for(const key of Object.keys(values))if(!allowed.has(key))throw new Error('Only your own fields can be submitted');for(const f of own){if(['date','name','email'].includes(f.kind))continue;const v=values[f.id];if(f.required&&(v===undefined||v===null||v===''||v===false))throw new Error('Complete every required field');if(v===undefined||v===null||v==='')continue;if(f.kind==='checkbox'){if(typeof v!=='boolean')throw new Error('Invalid checkbox value')}else if(typeof v!=='string'||v.length>220000)throw new Error('Invalid field value');else if(v.startsWith('data:')){if(!['signature','initials'].includes(f.kind)||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v))throw new Error('Use a PNG signature image')}else if(v.length>2000)throw new Error('Text is too long')}return true}
 // The open-sided frame and tiny reference remain inside the assigned field.
-function markFrame(page,font,signatureFont,number,value,rect){
- const {x,y,w,h}=rect,ink=rgb(.15,.37,.43);
+function markFrame(page,font,signatureFont,number,value,rect,kind){
+ const {x,y,w,h}=rect,ink=rgb(.15,.37,.43),isInitial=kind==='initials';
  const widthAtOne=font.widthOfTextAtSize(number,1);
- const size=Math.min(5.5,(w-7)/widthAtOne),row=size+3;
- if(size<3.5||h<row+12||w<12||(!String(value).startsWith('data:')&&signatureFont.widthOfTextAtSize(String(value).replace(/[\r\n\t]+/g,' '),4)>w-4))return null;
- const left=x+0.5,bottom=y+0.5,top=y+h-0.5,arm=Math.min(w-1,Math.max(9,w*.46));
+ const naturalSize=Math.min(5.5,(w-7)/widthAtOne);
+ // The default square initials box is narrower than a signature box. Keep
+ // the complete number on one text line, gently condensing it as needed.
+ const size=isInitial?Math.max(3.5,naturalSize):naturalSize;
+ const scaleX=isInitial?Math.min(1,(w-5)/(widthAtOne*size)):1;
+ const row=size+3;
+ if(size<3.5||scaleX<.55||h<row+12||w<12||(!String(value).startsWith('data:')&&signatureFont.widthOfTextAtSize(String(value).replace(/[\r\n\t]+/g,' '),4)>w-4))return null;
+ const left=x+0.5,bottom=y+0.5,top=y+h-0.5,arm=Math.min(w-1,Math.max(9,w*.46)),bottomArm=isInitial?Math.min(w-1,Math.max(arm,widthAtOne*size*scaleX+4)):arm;
  page.drawLine({start:{x:left,y:bottom},end:{x:left,y:top},thickness:.6,color:ink});
  page.drawLine({start:{x:left,y:top},end:{x:left+arm,y:top},thickness:.6,color:ink});
- page.drawLine({start:{x:left,y:bottom},end:{x:left+arm,y:bottom},thickness:.6,color:ink});
- page.drawText(number,{x:x+3,y:y+2,size,font,color:ink});
+ page.drawLine({start:{x:left,y:bottom},end:{x:left+bottomArm,y:bottom},thickness:.6,color:ink});
+ if(scaleX<1){
+  page.pushOperators(pushGraphicsState(),concatTransformationMatrix(scaleX,0,0,1,x+3,y+2));
+  page.drawText(number,{x:0,y:0,size,font,color:ink});
+  page.pushOperators(popGraphicsState());
+ }else page.drawText(number,{x:x+3,y:y+2,size,font,color:ink});
  return {x:x+3,y:y+row+1,w:w-4,h:h-row-2};
 }
 // Only undersized fields need this extra margin; never cover the original page.
@@ -38,7 +47,7 @@ export async function paintPDF(bytes,fields,recipients,mode='all',timestamp='200
  if(f.kind==='strike'){const startY=f.direction==='down'?y+h:f.direction==='up'?y:y+h/2,endY=f.direction==='down'?y:f.direction==='up'?y+h:y+h/2;page.drawLine({start:{x,y:startY},end:{x:x+w,y:endY},thickness:1.3,color:rgb(0,0,0)});continue}
  let value=f.text||'',r=recipients.find(r=>r.id===f.recipient_id);if(!staticField){if(r?.status!=='Signed')continue;value=f.kind==='date'?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Vancouver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.signed_at)):f.kind==='name'?r.legal_name:f.kind==='email'?r.email:r.values?.[f.id];if(value===undefined||value===null||value===false||value==='')continue}
  if(documentNumber&&['signature','initials'].includes(f.kind)){
-  const placed=markFrame(page,normal,signature,documentNumber,value,{x,y,w,h});
+  const placed=markFrame(page,normal,signature,documentNumber,value,{x,y,w,h},f.kind);
   if(placed){({x,y,w,h}=placed)}else referenceMargins.add(f.page-1);
  }
  if(f.kind==='checkbox'){page.drawLine({start:{x:x+w*.15,y:y+h*.45},end:{x:x+w*.4,y:y+h*.15},thickness:1.5});page.drawLine({start:{x:x+w*.4,y:y+h*.15},end:{x:x+w*.9,y:y+h*.85},thickness:1.5});continue}
