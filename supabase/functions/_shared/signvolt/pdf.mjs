@@ -1,4 +1,4 @@
-import {PDFDocument,PDFName,PDFSignature,StandardFonts,rgb,degrees,pushGraphicsState,popGraphicsState,concatTransformationMatrix} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFSignature,StandardFonts,rgb,degrees,pushGraphicsState,popGraphicsState,concatTransformationMatrix,moveTo,lineTo,appendBezierCurve,stroke,setLineWidth,setStrokingColor,setLineCap,LineCapStyle} from 'pdf-lib';
 export const consentText='I agree to use electronic records and signatures. I have reviewed this document and intend my submitted signature and initials to sign the fields assigned to me.';
 export async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(n=>n.toString(16).padStart(2,'0')).join('')}
 export function validateFields(fields,recipients,pageCount){
@@ -13,23 +13,31 @@ export function validateValues(fields,recipient,values,legalName){if(!values||ty
 // The open-sided frame and tiny reference remain inside the assigned field.
 function markFrame(page,font,signatureFont,number,value,rect,kind){
  const {x,y,w,h}=rect,ink=rgb(.15,.37,.43),isInitial=kind==='initials';
- const widthAtOne=font.widthOfTextAtSize(number,1);
- const naturalSize=Math.min(5.5,(w-7)/widthAtOne);
- // The default square initials box is narrower than a signature box. Keep
- // the complete number on one text line, gently condensing it as needed.
+ const radius=isInitial?1.6:2.6,lead=isInitial?.8:1.8,gap=isInitial?.9:1.4,tail=isInitial?1.2:3;
+ const left=x+.6,right=x+w-.6,top=y+h-.6,labelX=left+radius+lead+gap;
+ const widthAtOne=font.widthOfTextAtSize(number,1),available=right-labelX-gap-tail;
+ const naturalSize=Math.min(5.5,available/widthAtOne);
+ // Condense the complete reference only when necessary for the narrow initials.
  const size=isInitial?Math.max(3.5,naturalSize):naturalSize;
- const scaleX=isInitial?Math.min(1,(w-5)/(widthAtOne*size)):1;
+ const scaleX=isInitial?Math.min(1,available/(widthAtOne*size)):1;
  const row=size+3;
  if(size<3.5||scaleX<.55||h<row+12||w<12||(!String(value).startsWith('data:')&&signatureFont.widthOfTextAtSize(String(value).replace(/[\r\n\t]+/g,' '),4)>w-4))return null;
- const left=x+0.5,bottom=y+0.5,top=y+h-0.5,arm=Math.min(w-1,Math.max(9,w*.46)),bottomArm=isInitial?Math.min(w-1,Math.max(arm,widthAtOne*size*scaleX+4)):arm;
- page.drawLine({start:{x:left,y:bottom},end:{x:left,y:top},thickness:.6,color:ink});
- page.drawLine({start:{x:left,y:top},end:{x:left+arm,y:top},thickness:.6,color:ink});
- page.drawLine({start:{x:left,y:bottom},end:{x:left+bottomArm,y:bottom},thickness:.6,color:ink});
+ // The reference replaces a section of the bottom border, centered vertically
+ // on its stroke. The short strokes stop before the text, never through it.
+ const baseline=y+1,bottom=baseline+size*.36,arm=Math.min(w-1.2,Math.max(9,w*.46));
+ const end=labelX+widthAtOne*size*scaleX+gap,k=radius*.5522847498;
+ page.pushOperators(pushGraphicsState(),setLineWidth(.6),setStrokingColor(ink),setLineCap(LineCapStyle.Round),
+  moveTo(left+arm,top),lineTo(left+radius,top),
+  appendBezierCurve(left+radius-k,top,left,top-radius+k,left,top-radius),
+  lineTo(left,bottom+radius),
+  appendBezierCurve(left,bottom+radius-k,left+radius-k,bottom,left+radius,bottom),
+  lineTo(labelX-gap,bottom),
+  moveTo(end,bottom),lineTo(end+tail,bottom),stroke(),popGraphicsState());
  if(scaleX<1){
-  page.pushOperators(pushGraphicsState(),concatTransformationMatrix(scaleX,0,0,1,x+3,y+2));
+  page.pushOperators(pushGraphicsState(),concatTransformationMatrix(scaleX,0,0,1,labelX,baseline));
   page.drawText(number,{x:0,y:0,size,font,color:ink});
   page.pushOperators(popGraphicsState());
- }else page.drawText(number,{x:x+3,y:y+2,size,font,color:ink});
+ }else page.drawText(number,{x:labelX,y:baseline,size,font,color:ink});
  return {x:x+3,y:y+row+1,w:w-4,h:h-row-2};
 }
 // Only undersized fields need this extra margin; never cover the original page.

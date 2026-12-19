@@ -27,7 +27,9 @@ test('final PDF puts matching very small permanent reference in each open-sided 
  assert.equal(doc.getSubject(),'SignVolt document '+number);
  assert.deepEqual(page.getSize(),{width:612,height:792});
  assert.equal(raw.split(hex).length-1,2);
- assert.equal((raw.match(/0\.6 w/g)||[]).length,6);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,2);
+ assert.equal((raw.match(/ c\n/g)||[]).length,4);
+ assert.equal((raw.match(/1 J\n/g)||[]).length,2);
  assert.equal((raw.match(/5\.5 Tf/g)||[]).length,2);
  assert.ok(raw.includes(Buffer.from('Original agreement').toString('hex').toUpperCase()));
 });
@@ -64,7 +66,9 @@ test('default square initials and full signature receive the same complete ID wi
  const {page,raw}=await contents(output);
  assert.deepEqual(page.getSize(),{width:612,height:792});
  assert.equal(raw.split(hex).length-1,2);
- assert.equal((raw.match(/0\.6 w/g)||[]).length,6);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,2);
+ assert.equal((raw.match(/ c\n/g)||[]).length,4);
+ assert.equal((raw.match(/1 J\n/g)||[]).length,2);
  assert.equal((raw.match(/3\.5 Tf/g)||[]).length,1);
  assert.match(raw,/0\.[0-9]+ 0 0 1 [\d.]+ [\d.]+ cm/);
 });
@@ -75,6 +79,25 @@ test('default square initials also receive the frame when drawn as a PNG',async(
  const {page,raw}=await contents(output);
  assert.deepEqual(page.getSize(),{width:612,height:792});
  assert.equal(raw.split(hex).length-1,1);
- assert.equal((raw.match(/0\.6 w/g)||[]).length,3);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,1);
+ assert.equal((raw.match(/ c\n/g)||[]).length,2);
  assert.match(raw,/\/Image-[\d]+ Do/);
+});
+
+test('bottom line stops before and resumes after the full number, with rounded corners',async()=>{
+ const output=await paintPDF(await blank(),[field('one',.13,.6)],signed({one:'Alex Client'}),'signatures',time,number);
+ const {raw}=await contents(output);
+ const lines=raw.split('\n');
+ const strokeStart=lines.findIndex(l=>l==='0.6 w');
+ const strokeEnd=lines.indexOf('S',strokeStart);
+ const commands=lines.slice(strokeStart,strokeEnd);
+ const coords=(str)=>str.trim().split(/ +/).slice(0,-1).map(Number);
+ const [leftEnd,rightStart,rightEnd]=commands.slice(-3).map(coords);
+ assert.equal(leftEnd[1],rightStart[1]);assert.equal(leftEnd[1],rightEnd[1]);
+ assert.ok(rightStart[0]>leftEnd[0]+20);assert.ok(rightEnd[0]-rightStart[0]<=3.001);
+ const matrix=lines.slice(strokeEnd).find(l=>l.endsWith(' Tm'));
+ const text=coords(matrix),fontSize=5.5;
+ assert.ok(text[4]>leftEnd[0]);assert.ok(text[5]<leftEnd[1]);
+ assert.ok(leftEnd[1]-text[5]<fontSize);
+ assert.ok(raw.includes(hex));
 });
