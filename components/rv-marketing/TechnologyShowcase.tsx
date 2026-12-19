@@ -10,8 +10,9 @@ const icons = {crm:Users, transactions:FileCheck2, signvolt:PenLine, marketing:H
 /** Native scrolling; never intercept wheel/touch or change the scroll position. */
 export function ScrollMotion() {
   useEffect(() => {
-    const root = document.querySelector<HTMLElement>('[data-rv-scroll-root]');
-    if (!root) return;
+    const scrollRoot = document.querySelector<HTMLElement>('[data-rv-scroll-root]');
+    if (!scrollRoot) return;
+    const root: HTMLElement = scrollRoot;
     const elements = Array.from(root.querySelectorAll<HTMLElement>('[data-rv-motion]'));
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const progress = root.querySelector<HTMLElement>('[data-rv-page-progress]');
