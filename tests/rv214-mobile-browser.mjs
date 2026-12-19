@@ -50,7 +50,10 @@ try{
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(.36,.7)]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(.65,.3)]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await pad.getByRole('button',{name:'Adopt signature'}).tap();
+  await cdp.detach();
+  // The touch gesture above uses a dedicated CDP session; a normal click then
+  // verifies the semantic adoption button without mixing touch injectors.
+  await pad.getByRole('button',{name:'Adopt signature'}).click();
   try{await pad.waitFor({state:'hidden',timeout:7000});await page.locator('.sv214-page[data-render-ready=true] canvas[aria-label="PDF page 2"]').waitFor({timeout:20000});}catch(e){console.log('After signature adoption:',await page.locator('body').innerText());console.log('PDF state',await page.locator('.sv214-page').count()?await page.locator('.sv214-page').evaluate(el=>({ready:el.dataset.renderReady,label:el.querySelector('canvas')?.getAttribute('aria-label'),width:el.style.width})):null);throw e}
   await actions.getByRole('button',{name:'Initial here'}).tap();
   await pad.getByRole('button',{name:'Adopt initials'}).tap();
