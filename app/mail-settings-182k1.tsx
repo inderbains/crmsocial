@@ -5,11 +5,12 @@ import PersonalEmailSettings from './personal-email-settings-182k2';
 import {getSupabase} from '../lib/supabase';
 
 type Access = 'loading'|'allowed'|'unavailable'|'error';
-export default function MailSettings182K1({sender,notify,onChange}:{sender:{email:string;display_name:string};notify:(s:string)=>void;onChange:()=>void}) {
+export default function MailSettings182K1({sender,notify,onChange,hideBrokerageSettings=false}:{hideBrokerageSettings?:boolean;sender:{email:string;display_name:string};notify:(s:string)=>void;onChange:()=>void}) {
  const [access,setAccess]=useState<Access>('loading');
  const [revision,setRevision]=useState(0);
  const [officeOpen,setOfficeOpen]=useState(false);
  useEffect(()=>{
+  if(hideBrokerageSettings)return;
   let active=true;
   async function check(){
    setAccess('loading');
@@ -25,14 +26,14 @@ export default function MailSettings182K1({sender,notify,onChange}:{sender:{emai
    }catch{if(active)setAccess('error');}
   }
   void check();return()=>{active=false;};
- },[revision]);
+ },[revision,hideBrokerageSettings]);
  return <div className="rvm-form">
   <div className="rvm-title"><h3>Email Settings</h3></div>
   <PersonalEmailSettings sender={sender} notify={notify} onChange={onChange}/>
-  <section className="rvm-options">
+  {!hideBrokerageSettings&&<section className="rvm-options">
    <h3>Brokerage email &amp; custom domain</h3>
    {access==='loading'?<p>Checking brokerage access…</p>:access==='allowed'?<><p>Manage your shared office mailbox and verify a business domain. These settings do not change your personal sender.</p><button className="btn" type="button" aria-expanded={officeOpen} onClick={()=>setOfficeOpen(v=>!v)}>{officeOpen?'Close brokerage settings':'Open brokerage settings'}</button></>:<><p className="rvm-subtle">{access==='error'?'Could not check brokerage permissions.':'Brokerage settings require an authorized brokerage administrator account.'}</p><button type="button" className="btn" onClick={()=>setRevision(v=>v+1)}>Check access again</button></>}
-  </section>
-  {access==='allowed'&&officeOpen&&<BrokerageMail notify={notify}/>}
+  </section>}
+  {!hideBrokerageSettings&&access==='allowed'&&officeOpen&&<BrokerageMail notify={notify}/>}
  </div>;
 }

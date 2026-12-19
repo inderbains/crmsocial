@@ -7,6 +7,23 @@ const reply=(v:object,status=200)=>Response.json(v,{status,headers:{'Cache-Contr
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export async function GET(req:Request){try{
  const u=await actor(req),s=db();const sender=await personalSender(u.id);
+ const params=new URL(req.url).searchParams;
+ // Metadata-only notification feed; the same identity and owner constraints as Inbox.
+ if(params.get('view')==='notifications'){
+  const q=await s.from('rv182f_inbox').select('id,sender,subject,received_at',{count:'exact'})
+   .eq('user_id',u.id).eq('identity_id',sender.id).eq('trashed',false).is('read_at',null)
+   .order('received_at',{ascending:false}).order('id',{ascending:false}).limit(100);
+  if(q.error)return reply({error:'Mail notifications unavailable'},503);
+  return reply({items:q.data||[],count:q.count??q.data?.length??0});
+ }
+ const message=params.get('message');
+ if(message!==null){
+  if(!uuid.test(message))return reply({error:'Invalid message'},400);
+  const q=await s.from('rv182f_inbox').select('id,recipient,sender,subject,body,attachment_count,received_at,read_at,trashed')
+   .eq('user_id',u.id).eq('identity_id',sender.id).eq('trashed',false).eq('id',message).maybeSingle();
+  if(q.error||!q.data)return reply({error:'Message unavailable'},404);
+  return reply({message:q.data});
+ }
  const [inbox,sent,drafts,scheduled]=await Promise.all([
  s.from('rv182f_inbox').select('id,recipient,sender,subject,body,attachment_count,received_at,read_at,trashed').eq('user_id',u.id).eq('identity_id',sender.id).order('received_at',{ascending:false}).limit(100),
  s.from('rv_mail_outbox').select('id,recipient,sender,subject,body,created_at,status,contact_id,provider_id').eq('user_id',u.id).order('created_at',{ascending:false}).limit(100),
