@@ -3,7 +3,7 @@ import {deliverResend,resendSystemIdentity} from './rv-resend-server';
 import {managedOutboundLive} from './rv-outbound-182l';
 import {customSendingKey} from './rv-custom-domain-182k';
 import {archiveSentFiles} from './rv-mail-archive-182n';
-import {renderOnboarding,headerName,type OnboardingBrand} from './rv-onboarding-brand-188';
+import {renderOnboarding,headerName,welcomeLetter,type OnboardingBrand} from './rv-onboarding-brand-188';
 import {agreementAttachment} from './rv-agreement-pdf-188';
 
 export async function onboardingBrand(brokerage:string):Promise<OnboardingBrand>{
@@ -34,7 +34,7 @@ export async function processWelcome(offer:string|null=null,actor:string|null=nu
   const stored=await onboardingBrand(j.brokerage_id);
   const brand={...stored,name:j.brokerage_name||stored.name};
   const transport=await onboardingTransport(brand,j.brokerage_id,j.admin_id);
-  const file=await agreementAttachment(j.agreement);
+  const file=await agreementAttachment(j.agreement,welcomeLetter(brand,j.signer_name));
   const rendered=renderOnboarding(brand,j.signer_name,'welcome','https://realvolt.ca/login/',file.filename);
   const reservation=await store.rpc('rv188_reserve_welcome',{p_offer:j.id,p_sender:transport.from,p_admin:j.admin_id,p_subject:rendered.subject});
   if(reservation.error||!reservation.data)throw new Error('Welcome reservation unavailable');
@@ -47,3 +47,4 @@ export async function processWelcome(offer:string|null=null,actor:string|null=nu
  if(logged.error||logged.data!==true)throw new Error('Welcome status uncertain; check Brokerage Sent');
  return {status};
 }
+
