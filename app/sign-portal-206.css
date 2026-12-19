@@ -22,3 +22,62 @@
 .sv208-remember small{display:block;font-size:12px;color:#657a76;margin-top:3px}
 .sv208-saved{padding:12px;margin:12px 0;border-radius:9px;background:#f0f7f5;color:#295a4e;font-size:13px}
 .sv208-saved p{margin:0 0 8px}
+
+/* RV214: touch-first controls for the public signing portal only. */
+.sv214-mobile-only{display:none!important}
+.sv214-document{min-width:0;width:100%}
+.sv214-viewport{min-width:0;overscroll-behavior-x:contain}
+.sv214-page[data-render-ready=false] .sv-signer-field{visibility:hidden;pointer-events:none}
+.sv214-active-field{outline:2px solid #19745f;box-shadow:0 0 0 3px #ffffffbb;z-index:1}
+@media (max-width:760px),(hover:none) and (pointer:coarse) and (max-width:1024px){
+ .sv206-public{max-width:100%;overflow-x:clip}
+ .sv206-public .sv-signing-main{padding:14px 12px!important}
+ .sv206-public .sv-public-document-title{flex-direction:column;align-items:stretch;gap:10px;margin-bottom:14px;overflow-wrap:anywhere}
+ .sv206-public .sv-public-document-title h1{font-size:22px;line-height:1.2}
+ .sv206-public .sv-public-document-title p{font-size:13px}
+ .sv206-public .sv-public-document-title .actions,.sv206-public .sv-success .actions{display:flex;flex-wrap:wrap;gap:8px}
+ .sv206-public .sv-public-document-title .btn,.sv206-public .sv-success .btn{min-height:44px;flex:1 1 auto}
+ .sv206-public .sv-signer-grid{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0}
+ .sv206-public .sv-signer-instructions{position:static;width:100%;padding:14px}
+ .sv206-public .sv-signer-instructions p{margin:8px 0}
+ .sv206-public .sv-signer-instructions input{font-size:16px;min-height:44px}
+ .sv206-public .sv214-desktop-next,.sv206-public .sv214-desktop-pages,.sv206-public .sv214-help{display:none!important}
+ .sv214-mobile-only{display:flex!important}
+ .sv214-checklist-toggle{width:100%;min-height:44px;align-items:center;justify-content:space-between;border:0;border-top:1px solid #dce6e8;background:#fff;color:#173b46;font-weight:700;padding:10px 0;text-align:left}
+ .sv214-checklist[data-expanded=false]{display:none}
+ .sv214-checklist[data-expanded=true] .sv-checklist{min-height:44px;font-size:14px}
+ .sv214-viewer-tools{position:relative;justify-content:space-between;align-items:center;gap:4px;background:white;border:1px solid #dce6e8;border-radius:12px 12px 0 0;padding:4px;min-height:51px}
+ .sv214-viewer-tools>div{display:flex;align-items:center;gap:2px;min-width:0}
+ .sv214-viewer-tools button{min-width:44px;min-height:44px;display:grid;place-items:center;background:#fff;color:#173b46;border:1px solid transparent;border-radius:8px;padding:0 5px;font-weight:700}
+ .sv214-viewer-tools button:focus-visible{outline:2px solid #19745f}
+ .sv214-viewer-tools button:disabled{opacity:.38}
+ .sv214-pages span{font-size:12px;white-space:nowrap;padding:0 3px}
+ .sv206-public .sv214-viewport{width:100%;padding:6px 0 8px;max-height:none;border-radius:0 0 12px 12px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y pinch-zoom;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+ .sv214-page{max-width:none;scroll-margin-top:20px}
+ .sv206-public .sv-signer-field{scroll-margin-block:100px 180px}
+ .sv206-public .sv-signer-field input{font-size:16px}
+ .sv206-public .sv-signer-field button{font-size:11px;touch-action:manipulation}
+ .sv214-actionbar{position:fixed;z-index:30;left:0;right:0;bottom:0;flex-direction:column;gap:8px;background:#fff;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #dce6e8;box-shadow:0 -5px 22px #163b3217}
+ .sv214-action-status{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;color:#52716e;line-height:1.3}
+ .sv214-action-status strong{font-size:13px;color:#173b46;white-space:nowrap}
+ .sv214-action-buttons{display:flex;gap:8px}
+ .sv214-action-buttons .btn{min-width:0;min-height:48px;flex:1;display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.15;padding:8px;font-size:13px;text-align:center;touch-action:manipulation;border-radius:10px}
+ .sv214-action-buttons .btn.primary{background:#19745f;color:white;border-color:#19745f}
+ .sv214-field-action{background:#e9f5f0;color:#175f50;border-color:#bcdad0}
+ .sv206-public .sv-finish{scroll-margin-top:12px;padding:16px;margin:16px 0}
+ .sv206-public .sv-finish .sv-consent{line-height:1.5}
+ .sv206-public .sv-finish .sv-consent input{width:24px;height:24px;margin-top:1px;accent-color:#19745f}
+ .sv206-public .sv-finish .actions .btn{min-height:48px;flex:1 1 100%;font-size:15px}
+ .sv206-public .sv-public-footer{padding:18px 14px}
+ .sv206-public[data-signing-active=true] .sv-public-footer{padding-bottom:calc(124px + env(safe-area-inset-bottom,0px))}
+ .sv206-public .sv214-pad-back{z-index:100;align-items:flex-end;padding:8px 0 0}
+ .sv206-public .sv214-pad{width:100%;max-width:100%!important;max-height:calc(100dvh - 8px)!important;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));border-radius:20px 20px 0 0;overscroll-behavior:contain}
+ .sv206-public .sv214-pad input:not([type=checkbox]){font-size:16px;min-height:44px}
+ .sv206-public .sv214-pad button{min-height:44px;touch-action:manipulation}
+ .sv206-public .sv214-pad .actions .btn.primary{flex:1;min-height:48px}
+ .sv206-public .sv214-pad .sv-sign-pad{height:auto;max-width:100%!important;touch-action:none}
+}
+@media(max-width:340px){
+ .sv214-viewer-tools button{min-width:40px;padding:0 2px}.sv214-pages span{padding:0}.sv214-viewer-tools>div{gap:0}.sv214-viewer-tools{gap:0}
+ .sv214-action-buttons .btn{font-size:12px}
+}
