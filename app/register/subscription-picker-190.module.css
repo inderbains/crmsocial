@@ -12,3 +12,18 @@
 @media(max-width:440px){.cards{grid-template-columns:1fr}.panel{padding:18px}}
 
 .continue{display:block;text-decoration:none;text-align:center;padding:14px 18px;border-radius:10px;background:#193e32;color:white;font-weight:700;margin:12px 0}.continue:focus-visible{outline:3px solid #318961;outline-offset:3px}
+
+.emailForm{display:grid;gap:13px;margin:18px 0 20px;padding:18px;border:1px solid #dce4d8;border-radius:14px;background:#f9fbf8;color:#193e32}
+.emailForm h2{font-size:20px;margin:0;letter-spacing:-.025em}
+.emailForm p{margin:0}.emailLabel{display:grid;gap:8px;font-size:14px;font-weight:650}
+.emailLabel input{width:100%;box-sizing:border-box;border:1px solid #c8d9cd;padding:13px;border-radius:9px;background:white;color:#193e32;font:inherit}
+.emailLabel input:focus-visible,.ack input:focus-visible{outline:3px solid #318961;outline-offset:2px}
+.ack{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.5}
+.ack input{margin:3px 0 0;accent-color:#193e32;width:17px;height:17px;flex:0 0 auto}
+.emailForm .continue{width:100%;border:0;cursor:pointer;margin:0;font-size:15px;min-height:48px}
+.emailForm .continue:disabled,.offer:disabled,.period button:disabled{opacity:.65;cursor:not-allowed}
+.help{color:#607268;font-size:12px;margin:10px 0}
+.formError{color:#912d22;background:#fff1ed;border-radius:8px;padding:10px;font-size:13px}
+.secondary{background:white;border:1px solid #c7d6cb;border-radius:8px;color:#193e32;padding:12px;font-weight:650}
+.secondaryLink{display:block;font-size:12px;margin:0 0 12px;color:#38674e}
+@media(max-width:440px){.emailForm{padding:14px}.emailForm h2{font-size:18px}}
