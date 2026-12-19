@@ -55,14 +55,14 @@ try{
   // verifies the semantic adoption button without mixing touch injectors.
   await pad.getByRole('button',{name:'Adopt signature'}).click();
   try{await pad.waitFor({state:'hidden',timeout:7000});await page.locator('.sv214-page[data-render-ready=true] canvas[aria-label="PDF page 2"]').waitFor({timeout:20000});}catch(e){console.log('After signature adoption:',await page.locator('body').innerText());console.log('PDF state',await page.locator('.sv214-page').count()?await page.locator('.sv214-page').evaluate(el=>({ready:el.dataset.renderReady,label:el.querySelector('canvas')?.getAttribute('aria-label'),width:el.style.width})):null);throw e}
-  await actions.getByRole('button',{name:'Initial here'}).tap();
-  await pad.getByRole('button',{name:'Adopt initials'}).tap();
+  await actions.getByRole('button',{name:'Initial here'}).click();
+  await pad.getByRole('button',{name:'Adopt initials'}).click();
   assert.equal(submissions,0);
-  await actions.getByRole('button',{name:'Review & finish'}).tap();
+  await actions.getByRole('button',{name:'Review & finish'}).click();
   const finish=page.getByRole('button',{name:'Finish signing',exact:true});
   assert.equal(await finish.isDisabled(),true);
   await page.locator('#sv214-consent').check();
-  await finish.tap();await page.getByText('Your signature is recorded.',{exact:true}).waitFor();
+  await finish.click();await page.getByText('Your signature is recorded.',{exact:true}).waitFor();
   assert.equal(submissions,1);assert.equal(await page.getByRole('button',{name:'Activity certificate'}).isVisible(),true);
   console.log('Mobile browser signing complete at '+width+'px');
   await context.close();
