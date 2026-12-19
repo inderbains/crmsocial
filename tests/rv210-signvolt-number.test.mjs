@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PDFDocument,decodePDFRawStream,StandardFonts} from 'pdf-lib';
+import {paintPDF,sha256} from '../supabase/functions/_shared/signvolt/pdf.mjs';
+const number='SV-000000000001', time='2026-12-19T06:00:00Z';
+const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const field=(id,x,y,w=.22,h=.045)=>({id,kind:'signature',recipient_id:'client',page:1,x,y,w,h,required:true});
+const signed=values=>[{id:'client',status:'Signed',values,signed_at:time}];
+async function blank(){
+ const doc=await PDFDocument.create(),page=doc.addPage([612,792]),font=await doc.embedFont(StandardFonts.Helvetica);
+ page.drawText('Original agreement',{x:36,y:740,font,size:12});
+ doc.setCreationDate(new Date(time));return doc.save();
+}
+async function contents(bytes){
+ const doc=await PDFDocument.load(bytes),page=doc.getPage(0);
+ const raw=page.node.Contents().asArray().map(ref=>Buffer.from(decodePDFRawStream(doc.context.lookup(ref)).decode()).toString()).join('\n');
+ return {doc,page,raw};
+}
+const hex=Buffer.from(number).toString('hex').toUpperCase();
+test('final PDF puts matching very small permanent reference in each open-sided signature half-box; retries keep bytes stable',async()=>{
+ const base=await blank(),fields=[field('one',.13,.60),field('two',.60,.76)],recipients=signed({one:'Alex Client',two:'Alex Client'});
+ const final=await paintPDF(base,fields,recipients,'signatures',time,number);
+ const again=await paintPDF(base,fields,recipients,'signatures',time,number);
+ assert.equal(await sha256(final),await sha256(again));
+ const {doc,page,raw}=await contents(final);
+ assert.equal(doc.getSubject(),'SignVolt document '+number);
+ assert.deepEqual(page.getSize(),{width:612,height:792});
+ assert.equal(raw.split(hex).length-1,2);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,6);
+ assert.equal((raw.match(/5\.5 Tf/g)||[]).length,2);
+ assert.ok(raw.includes(Buffer.from('Original agreement').toString('hex').toUpperCase()));
+});
+test('undersized field preserves original placement and adds reference in blank margin rather than covering contract text',async()=>{
+ const output=await paintPDF(await blank(),[field('tiny',.13,.60,.025,.035)],signed({tiny:'A'}),'signatures',time,number);
+ const {page,raw}=await contents(output);
+ assert.deepEqual(page.getSize(),{width:612,height:810});
+ assert.ok(raw.includes(hex));
+ assert.ok(raw.includes(Buffer.from('Original agreement').toString('hex').toUpperCase()));
+});
+test('drafts and partial copies do not receive a permanent document number',async()=>{
+ const base=await blank(),fields=[field('one',.13,.60)];
+ const partial=await paintPDF(base,fields,signed({one:'Alex Client'}),'signatures',time);
+ const {doc,raw}=await contents(partial);
+ assert.ok(!raw.includes(hex));
+ assert.ok(!doc.getSubject()?.includes('SignVolt document'));
+ await assert.rejects(paintPDF(base,fields,signed({one:'A'}),'static',time,number),/Invalid final/);
+ await assert.rejects(paintPDF(base,fields,signed({one:'A'}),'signatures',time,'incorrect'),/Invalid final/);
+});
+test('finalization reserves once, stamps the PDF before hashing, and writes the exact same ID on the audit certificate',()=>{
+ const edge=src('supabase/functions/signvolt/index.ts');
+ assert.match(edge,/if\(e.status==='Completed'\)\{await deliverCompleted\(e\);return e;\}/);
+ assert.match(edge,/db.rpc\('rv210_reserve_document_number',\{p_envelope:e.id\}\)/);
+ assert.match(edge,/const documentNumber=reserved.data;const output=await paintPDF\(source,e.fields,recipients,'signatures',e.completed_at,documentNumber\),digest=await sha256\(output\)/);
+ assert.match(edge,/Document number: \$\{documentNumber\}/);
+ assert.match(edge,/document_number:documentNumber/);
+});
