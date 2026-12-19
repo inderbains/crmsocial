@@ -33,6 +33,8 @@ try{
    return route.fulfill({status:200,contentType:'application/json',headers:responseHeaders,body:JSON.stringify(data)});
   });
   const page=await context.newPage();
+  page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log('Browser '+msg.type()+': '+msg.text())});
+  page.on('pageerror',err=>console.log('Browser exception: '+err.message));
   await page.goto('http://127.0.0.1:3099/sign/#token='+'a'.repeat(64),{waitUntil:'domcontentloaded'});
   await page.locator('.sv214-page[data-render-ready=true]').waitFor({timeout:45000});
   const metrics=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,toolbar:document.querySelector('.sv214-viewer-tools').clientWidth,toolbarScroll:document.querySelector('.sv214-viewer-tools').scrollWidth}));
@@ -49,7 +51,7 @@ try{
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(.65,.3)]});
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await pad.getByRole('button',{name:'Adopt signature'}).tap();
-  await page.locator('.sv214-page[data-render-ready=true] canvas[aria-label="PDF page 2"]').waitFor({timeout:20000});
+  try{await pad.waitFor({state:'hidden',timeout:7000});await page.locator('.sv214-page[data-render-ready=true] canvas[aria-label="PDF page 2"]').waitFor({timeout:20000});}catch(e){console.log('After signature adoption:',await page.locator('body').innerText());console.log('PDF state',await page.locator('.sv214-page').count()?await page.locator('.sv214-page').evaluate(el=>({ready:el.dataset.renderReady,label:el.querySelector('canvas')?.getAttribute('aria-label'),width:el.style.width})):null);throw e}
   await actions.getByRole('button',{name:'Initial here'}).tap();
   await pad.getByRole('button',{name:'Adopt initials'}).tap();
   assert.equal(submissions,0);
