@@ -1,3 +1,4 @@
+import {renderSignVoltMail} from './rv-signvolt-mail-206';
 import {archiveSentFiles} from './rv-mail-archive-182n';
 // Only invoked by the authenticated server-to-server bridge. No signing tokens or OTPs in Sent.
 import {createHash} from 'node:crypto';
@@ -50,9 +51,10 @@ export async function signVoltOutbound(b:Record<string,unknown>,owner:string):Pr
  const id=String(reserve.data);
  await archiveSentFiles('personal',id,attachments);let providerId:string|undefined;
  let status:'accepted'|'failed'|'unknown'='unknown';
- try{const result=await deliverResend({...sender,to,subject,text,attachments,idempotencyKey:key},mode==='signvolt-code'?env('RESEND_API_KEY'):route.key,fetch,mode==='signvolt-code'?'realvolt.ca':route.domain);status=result.status;providerId=result.providerId;}catch{status='failed';}
+ try{const result=await deliverResend({...sender,to,subject,text,html:renderSignVoltMail(key,subject,text),attachments,idempotencyKey:key},mode==='signvolt-code'?env('RESEND_API_KEY'):route.key,fetch,mode==='signvolt-code'?'realvolt.ca':route.domain);status=result.status;providerId=result.providerId;}catch{status='failed';}
  const saved=await store.from('rv_mail_outbox').update({status,provider_id:providerId??null}).eq('id',id).eq('user_id',owner).select('id').maybeSingle();
  const logged=await store.from('rv_mail_bridge_attempts').update({status,outbox_id:id}).eq('request_key',key).eq('user_id',owner).select('request_key').maybeSingle();
  if(saved.error||!saved.data||logged.error||!logged.data||status!=='accepted')throw new Error('Delivery not confirmed; check Sent and Resend');
  return Response.json({status,id});
 }
+
