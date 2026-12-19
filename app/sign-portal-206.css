@@ -17,3 +17,8 @@
 .sv206-protection{display:flex;align-items:center;gap:8px;justify-content:center;border-top:1px solid #e3ebed;padding-top:17px;margin-top:20px;color:#607783;font-size:12px;line-height:1.4}.sv206-protection svg{flex-shrink:0}
 .sv206-public .sv-signing-main .panel{border-color:#dce6e8;border-radius:14px;background:#fff}.sv206-public .sv-document-area{border-radius:12px;background:#dfe7ec}.sv206-public .sv-signing-main .btn.primary{background:#19745f;color:white;border-color:#19745f}.sv206-public .sv-public-document-title h1{color:#173b46}.sv206-public .sv-success{border-radius:14px;background:#e9f5f0;color:#215b4d}
 @media(max-width:520px){.sv206-header-secure{display:none}.sv206-public .sv-public-header{gap:8px}.sv206-public .sv-public-header .badge{font-size:11px}.sv206-steps{gap:5px;font-size:11px;padding:15px 8px}.sv206-steps>span{gap:4px}.sv206-steps i{width:13px}.sv206-steps>span>span{width:21px;height:21px}.sv206-public .sv-access{padding:23px 14px!important}.sv206-public .sv206-access-card{padding:25px 20px}}
+.sv208-remember{display:flex;align-items:flex-start;gap:10px;margin:16px 0;padding:12px;border:1px solid #dce9e6;border-radius:9px;background:#f3f8f6;color:#294c46;font-size:13px;line-height:1.5;text-align:left}
+.sv208-remember input{width:17px!important;height:17px!important;flex-shrink:0;margin:2px 0 0!important;accent-color:#19745f}
+.sv208-remember small{display:block;font-size:12px;color:#657a76;margin-top:3px}
+.sv208-saved{padding:12px;margin:12px 0;border-radius:9px;background:#f0f7f5;color:#295a4e;font-size:13px}
+.sv208-saved p{margin:0 0 8px}

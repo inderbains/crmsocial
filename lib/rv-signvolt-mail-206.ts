@@ -8,7 +8,7 @@ function frame(heading:string,content:string){
 // If the template changes, keep the original text email rather than guessing.
 export function renderSignVoltMail(key:string,subject:string,text:string):string|undefined{
  if(key.startsWith('signvolt-invite/')){
-  const match=text.match(/\n\nOpen SignVolt:\n([^\r\n]+)\n\nA verification code will be sent to your email before you can view and sign\. This request expires ([^\r\n]+)\.$/);
+  const match=text.match(/\n\nOpen SignVolt:\n([^\r\n]+)\n\n(?:A verification code will be sent to your email before you can view and sign\.|Open your private invitation link to review and sign\. Do not forward this link\.) This request expires ([^\r\n]+)\.$/);
   if(!match||!subject.startsWith('Please sign: '))return;
   let url:URL;
   try{url=new URL(match[1])}catch{return}
@@ -18,7 +18,7 @@ export function renderSignVoltMail(key:string,subject:string,text:string):string
   const introduction=text.slice(0,match.index).trimEnd();
   const expiry=new Date(match[2]);
   const expires=Number.isNaN(expiry.getTime())?match[2]:new Intl.DateTimeFormat('en-CA',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Vancouver'}).format(expiry)+' (Pacific time)';
-  return frame('You have a document to sign',`<p style="margin:0 0 18px">${safeText(introduction)}</p><div style="padding:16px;background:#f4f8f8;border:1px solid #dcebe8;border-radius:10px;margin:18px 0"><span style="font-size:12px;color:#657a83">DOCUMENT</span><br><strong>${escape(subject.slice(13))}</strong></div><p style="margin:24px 0;text-align:center"><a href="${escape(url.href)}" style="display:inline-block;background:#19745f;color:#fff;text-decoration:none;font-weight:bold;padding:15px 35px;border-radius:9px">Review &amp; Sign</a></p><p style="font-size:14px;color:#435967">After opening the link, confirm the six-digit code sent to your email to securely view and sign the document.</p><p style="font-size:13px;color:#435967">Link expires: ${escape(expires)}</p><p style="font-size:12px;color:#657a83">If the button does not work, copy this link into your browser:<br><a style="color:#19745f;word-break:break-all;overflow-wrap:anywhere" href="${escape(url.href)}">${escape(url.href)}</a></p>`);
+  return frame('You have a document to sign',`<p style="margin:0 0 18px">${safeText(introduction)}</p><div style="padding:16px;background:#f4f8f8;border:1px solid #dcebe8;border-radius:10px;margin:18px 0"><span style="font-size:12px;color:#657a83">DOCUMENT</span><br><strong>${escape(subject.slice(13))}</strong></div><p style="margin:24px 0;text-align:center"><a href="${escape(url.href)}" style="display:inline-block;background:#19745f;color:#fff;text-decoration:none;font-weight:bold;padding:15px 35px;border-radius:9px">Review &amp; Sign</a></p><p style="font-size:14px;color:#435967">Open your private invitation link to review and sign the document. Do not forward this link to anyone else.</p><p style="font-size:13px;color:#435967">Link expires: ${escape(expires)}</p><p style="font-size:12px;color:#657a83">If the button does not work, copy this link into your browser:<br><a style="color:#19745f;word-break:break-all;overflow-wrap:anywhere" href="${escape(url.href)}">${escape(url.href)}</a></p>`);
  }
  if(key.startsWith('signvolt-code/')&&subject==='Your SignVolt verification code'){
   const match=text.match(/^Your code is ([0-9]{6})\. It expires in 10 minutes\.\n\nRequest: ([\s\S]+)\n\nIf you did not request this code, you can ignore this email\.$/);
