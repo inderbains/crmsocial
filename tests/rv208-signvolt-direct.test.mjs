@@ -70,7 +70,7 @@ test('audit distinguishes invitation access from actual OTP verification and sig
  assert.doesNotMatch(sql,/verified_at\s*=/);
  assert.match(sql,/otp_verified',false/);
  assert.match(read('supabase/functions/_shared/signvolt/certificate.mjs'),/\['Email code verified',r.verified_at\?timestamp\(r.verified_at\):'Not performed'\]/);
- assert.match(portal,/if\(mark&&!values\[f.id\]\)setValues/);
+ assert.match(portal,/if\(mark&&!values\[f.id\]\)\{\s*setValues/);
  assert.match(portal,/await call\('submit',\{legal_name:name,values,consent\}\)/);
  assert.match(pad,/Remember this \{kind\} on this device/);
 });

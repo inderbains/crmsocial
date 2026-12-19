@@ -5,7 +5,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('opened notification originates from the successfully rendered PDF, not invitation link access',()=>{
  const canvas=read('app/sign-pdf.tsx'),portal=read('app/sign-portal.tsx'),edge=read('supabase/functions/signvolt/index.ts');
  assert.match(canvas,/await render.promise;if\(live\)renderedCallback.current\?\.\(\)/);
- assert.match(portal,/onRendered=\{\(\)=>\{rendered.current=true;void reportDocumentOpened\(\)\}\}/);
+ assert.match(portal,/onRendered=\{\(\)=>\{rendered.current=true;setRenderedView\(\{pdf,page,width:renderWidth\}\);void reportDocumentOpened\(\)\}\}/);
  assert.match(portal,/document.visibilityState!=='visible'/);
  assert.match(edge,/if\(action==='document_opened'\)\{const result=await db.rpc\('rv209_document_opened'/);
  assert.ok(edge.indexOf('if(!session||r.session_hash')<edge.indexOf("if(action==='document_opened')"));

@@ -17,8 +17,22 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/rv213-signvolt-certificate.test.mjs tests/rv210-signvolt-number.test.mjs tests/rv209-signvolt-notifications.test.mjs tests/rv208-signvolt-direct.test.mjs tests/rv206-signvolt-experience.test.mjs tests/rv205-membership-trial.test.mjs tests/rv203-independent-workspace.test.mjs tests/rv202-automatic-registration.test.mjs tests/rv201-admin-recovery.test.mjs tests/rv193-marketing.test.mjs tests/rv191-self-service.test.mjs tests/rv190-offers.test.mjs tests/rv189-registration.test.mjs tests/rv188-onboarding.test.mjs tests/rv187-agreements.test.mjs tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
+      - run: node --experimental-strip-types --test tests/rv214-mobile-signing.test.mjs tests/rv213-signvolt-certificate.test.mjs tests/rv210-signvolt-number.test.mjs tests/rv209-signvolt-notifications.test.mjs tests/rv208-signvolt-direct.test.mjs tests/rv206-signvolt-experience.test.mjs tests/rv205-membership-trial.test.mjs tests/rv203-independent-workspace.test.mjs tests/rv202-automatic-registration.test.mjs tests/rv201-admin-recovery.test.mjs tests/rv193-marketing.test.mjs tests/rv191-self-service.test.mjs tests/rv190-offers.test.mjs tests/rv189-registration.test.mjs tests/rv188-onboarding.test.mjs tests/rv187-agreements.test.mjs tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
       - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://signvolt-test.example.test
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: test-publishable-key
+      - name: Exercise touch signing with isolated browser and synthetic PDF
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rv214-browser" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
+          export RV214_PLAYWRIGHT_PATH="$RUNNER_TEMP/rv214-browser/node_modules/playwright-core"
+          export RV214_CHROME="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$RV214_CHROME" ]; then "$RUNNER_TEMP/rv214-browser/node_modules/.bin/playwright-core" install chromium; fi
+          npm run start -- --hostname 127.0.0.1 --port 3099 > "$RUNNER_TEMP/rv214-next.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/rv214-next.log"' EXIT
+          for i in $(seq 1 30); do if curl --silent --fail http://127.0.0.1:3099/sign/ > /dev/null; then break; fi; sleep 1; done
+          node tests/rv214-mobile-browser.mjs
   agreement-db:
     runs-on: ubuntu-latest
     timeout-minutes: 5
