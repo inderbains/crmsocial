@@ -17,7 +17,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/rv193-marketing.test.mjs tests/rv191-self-service.test.mjs tests/rv190-offers.test.mjs tests/rv189-registration.test.mjs tests/rv188-onboarding.test.mjs tests/rv187-agreements.test.mjs tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
+      - run: node --experimental-strip-types --test tests/rv201-admin-recovery.test.mjs tests/rv193-marketing.test.mjs tests/rv191-self-service.test.mjs tests/rv190-offers.test.mjs tests/rv189-registration.test.mjs tests/rv188-onboarding.test.mjs tests/rv187-agreements.test.mjs tests/realvolt-canonical-login.test.mjs tests/rv181-clerk-pilot.test.mjs tests/rv183b-routing.test.mjs tests/session-086.test.mjs tests/source-checks.cjs
       - run: npm run build
   agreement-db:
     runs-on: ubuntu-latest
