@@ -272,3 +272,47 @@
 .compactDevice[data-kind=tablet] .compactHome{bottom:5.2%;height:.6%;left:36%;width:28%}
 .compactDevice[data-kind=phone] .compactHome{bottom:2.9%;height:.6%}
 @media(max-width:460px){.compactDevice,.compactDevice[data-kind=phone]{filter:drop-shadow(0 5px 9px #182a4540)}}
+
+/* RV198: a genuine local silent looping video, composited into the original
+   photographed laptop glass. Preserve the real hardware and exact perspective. */
+.laptopScreenPlane{position:absolute;top:-6.1%;left:-12.5%;width:125%;aspect-ratio:1672/941;clip-path:var(--glass-outline);pointer-events:none;overflow:hidden}
+.laptopGlass{position:absolute;left:var(--glass-left);top:var(--glass-top);width:var(--glass-width);height:var(--glass-height);overflow:hidden;background:#f7faf6 url('/realvolt-crm-poster.webp') center/100% 100% no-repeat}
+.laptopGlass[data-screen=brokerage]{background-image:url('/realvolt-brokerage-poster.webp')}
+.laptopVideo{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.demoControl{position:absolute;left:4%;bottom:0;z-index:4;display:flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid #dce6dd;border-radius:999px;background:#fffffff0;color:#355d44;font:600 10px/1.4 Arial,sans-serif;cursor:pointer;box-shadow:0 2px 12px #264d3010}
+.demoControl:hover{background:#e9f2e8}.demoControl:focus-visible{outline:2px solid #42834e;outline-offset:3px}
+@media(max-width:460px){.demoControl{left:2%;font-size:9px;padding:4px 7px}.scene[data-hero=true] .demoControl{bottom:-1%}}
+@media(prefers-reduced-motion:reduce){.laptopVideo,.demoControl{display:none!important}}
+
+/* Bring the same sage/white RealVolt CRM style to the responsive device UI.
+   The public site's bright outer blue/white palette and navigation are retained. */
+.compactDevice .compactScreen{background:#f4f7f2;color:#1a3c2e}
+.compactHeader{background:#fff;border-color:#dce7db}
+.compactBrand{color:#1b422e}.compactBrand>span{background:#e23d08;color:#fff2ab}
+.compactAvatar{background:#e0eddb;color:#39714a}
+.compactHeading span,.compactCard>span,.compactStats span,.compactChart span,.compactRow,.compactMilestones span{color:#6b8376}
+.compactRow strong,.compactDocument>strong{color:#1b422e}
+.compactStats>div,.compactCard,.compactChart,.compactMilestones,.compactDocument{box-shadow:0 1px 4px #1d472716;border:1px solid #e0e8df}
+.compactButton{background:#265c3b;color:#fff}
+.compactDock{color:#44774e;border-color:#e0e7dd}
+.compactDocTop{color:#417f50}.compactDocLines i{background:#e1e9e0}.compactSignBox{background:#edf5eb;border-color:#a2bca3;color:#48744d}
+.compactPipeline{display:flex;flex-direction:column;gap:2cqw;min-height:0}
+.compactLane{padding:2cqw;background:#eaf1e7;border-radius:2.5cqw;display:grid;gap:1.6cqw}
+.compactLane>strong{font-size:5.2cqw;display:flex;align-items:center;gap:1.2cqw}
+.compactLane>strong i{width:1.5cqw;height:1.5cqw;border-radius:50%;background:#d99965}
+.compactLane:nth-child(2)>strong i{background:#86b0b6}
+.compactLane:nth-child(3)>strong i{background:#73a674}
+.compactLane>div{display:flex;align-items:center;background:white;border-radius:2cqw;padding:1.8cqw;gap:1.7cqw}
+.compactLane>div b{display:grid;place-items:center;flex:none;width:7cqw;height:7cqw;border-radius:50%;background:#dcebd9;color:#46784d;font-size:4.8cqw}
+.compactLane>div:nth-child(3) b,.compactLane:nth-child(2)>div b{background:#f1e1d1;color:#a36b3f}
+.compactLane:nth-child(3)>div b{background:#dcebef;color:#5e8490}
+.compactLane>div span{display:grid;gap:.5cqw;min-width:0}
+.compactLane>div strong{font-size:4.7cqw;white-space:nowrap;line-height:1.15}
+.compactLane>div small{font-size:3.6cqw;white-space:nowrap;color:#7a8d80;line-height:1.15}
+.compactDevice[data-kind=tablet] .compactPipeline{gap:1.5cqw}
+.compactDevice[data-kind=tablet] .compactLane{padding:1.65cqw;gap:1.1cqw}
+.compactDevice[data-kind=tablet] .compactLane>strong{font-size:4.3cqw}
+.compactDevice[data-kind=tablet] .compactLane>div{padding:1.2cqw;gap:1.8cqw}
+.compactDevice[data-kind=tablet] .compactLane>div b{width:5.5cqw;height:5.5cqw;font-size:3.8cqw}
+.compactDevice[data-kind=tablet] .compactLane>div strong{font-size:3.9cqw}
+.compactDevice[data-kind=tablet] .compactLane>div small{font-size:3cqw}

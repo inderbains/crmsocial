@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RealVolt — illustrative CRM motion demo</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#17392d;--muted:#6c8076;--sage:#dceadc;--line:#e3e9e4;--paper:#fff;--soft:#f1f5f0}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fcfdfb;font-family:"Inter","DejaVu Sans",Arial,sans-serif;color:var(--ink)}
+#artboard{position:absolute;width:1200px;height:704px;overflow:hidden;background:white;transform-origin:top left}
+#workspace{height:100%;display:grid;grid-template-rows:65px 1fr;background:#f9fbf8}
+.titlebar{display:flex;align-items:center;justify-content:space-between;padding:0 31px;background:white;border-bottom:2px solid #e5ebe4;color:#375b49;font-weight:700;font-size:19px}
+.titlebar .dots{display:flex;gap:8px;width:150px}.dots i{display:block;width:11px;height:11px;border-radius:99px;background:#c9d5ca}.dots i:first-child{background:#e9a987}
+.titlebar .demo{font-size:15px;color:#7c8c82;font-weight:500;width:150px;text-align:right}
+.layout{display:grid;grid-template-columns:247px 1fr;min-height:0}
+aside{background:#edf3eb;border-right:1px solid #dce6da;padding:29px 19px}
+.brand{display:flex;align-items:center;gap:9px;font-size:31px;font-weight:800;letter-spacing:-2px;margin:3px 0 33px 9px}
+.bolt{display:grid;place-items:center;width:37px;height:37px;border-radius:11px;background:#dc3a08;color:#fff1a3;font-size:32px;line-height:1}
+.nav{display:flex;flex-direction:column;gap:7px}.nav-item{display:flex;align-items:center;gap:13px;padding:11px 15px;border-radius:8px;font-size:19px;color:#5d7669;white-space:nowrap}.nav-item.active{background:#d8ead7;color:#234b36;font-weight:700}.nav-item svg{width:23px;height:23px;flex-shrink:0}.nav-foot{margin:37px 0 0 12px;padding:19px 0;border-top:1px solid #dce5da;font-size:13px;color:#829487}
+main{position:relative;padding:37px 35px;overflow:hidden}
+.eyebrow{color:#778b7e;font-size:16px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600}
+h1{font-size:44px;line-height:1.1;letter-spacing:-2.5px;margin:11px 0 26px;color:#1b3c2e}
+.pill{position:absolute;right:36px;top:39px;border-radius:50px;background:#e0eedb;color:#446e49;padding:9px 17px;font-size:16px;font-weight:700;display:flex;align-items:center;gap:7px}
+.pill .dot{width:8px;height:8px;background:#64a66d;border-radius:50%}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}.metric{border:1.6px solid #e2e9e2;border-radius:13px;background:white;padding:17px 16px;display:grid;gap:8px;box-shadow:0 1px 2px #153b2010}.metric span{font-size:17px;color:#6d8376}.metric strong{font-size:40px;letter-spacing:-1.8px;line-height:1.12}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.column{background:#edf2ec;border:1px solid transparent;border-radius:13px;padding:12px;min-height:238px;transition:none}.column.highlight{border-color:#7dab7b;background:#e2efdf;box-shadow:0 0 0 3px #8cbd8622}.column-title{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:750;margin:1px 1px 12px}.column-title span:first-child{display:flex;align-items:center;gap:7px}.column-title .mark{width:8px;height:8px;border-radius:50%;background:#e2a56b}.column:nth-child(2) .mark{background:#78a5b1}.column:nth-child(3) .mark{background:#75a675}.column-title b{font-size:13px;color:#6e8175;font-weight:600}
+.card{height:73px;background:#fff;border:1px solid #e5eae4;border-radius:9px;display:flex;align-items:center;gap:11px;padding:10px;margin-top:9px;box-shadow:0 1px 2px #18362204}.card .avatar{flex:0 0 41px;width:41px;height:41px;display:grid;place-items:center;border-radius:50%;font-size:21px;font-weight:700;background:#dcebd9;color:#4b7851}.card .avatar.peach{background:#f2e2ce;color:#a77645}.card .avatar.blue{background:#dcebef;color:#5e8590}.card span:last-child{display:grid;gap:4px;min-width:0}.card strong{font-size:17px;letter-spacing:-.25px;white-space:nowrap}.card small{font-size:13px;color:#7a8c81;white-space:nowrap}
+.board-foot{margin-top:21px;display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#718478}.board-foot span:last-child{font-weight:700;color:#497851}
+#floating{position:absolute;z-index:12;pointer-events:none;transform-origin:50% 50%;box-shadow:0 12px 32px #28503835;border:2px solid #6c9c69;opacity:0;margin:0}
+#cursor{position:absolute;z-index:25;pointer-events:none;filter:drop-shadow(0 2px 2px #0005);opacity:0;width:28px;height:35px}
+#toast{position:absolute;z-index:16;right:28px;bottom:29px;background:white;border:1px solid #e3e9e1;border-radius:19px;box-shadow:0 16px 40px #163b2526;display:flex;align-items:center;gap:14px;padding:19px 20px;min-width:430px;opacity:0;transform:translateY(35px)}
+#toast .toasticon{display:grid;place-items:center;width:56px;height:56px;background:#e4f0df;color:#397546;border-radius:14px}#toast .toasticon svg{width:30px;height:30px}#toast strong{font-size:21px;display:block;margin-bottom:5px}#toast small{font-size:16px;color:#758a7d}#toast .check{margin-left:auto;color:#549660;font-size:28px}
+#drawer{position:absolute;z-index:15;right:0;top:65px;bottom:0;width:366px;background:#fff;box-shadow:-15px 0 38px #24472d20;padding:29px;border-left:1px solid #e0e9df;transform:translateX(100%);opacity:0}
+#drawer .profile{display:flex;align-items:center;gap:14px;margin:25px 0 28px}.profile .big-avatar{width:61px;height:61px;border-radius:50%;background:#e2eedf;color:#41784a;display:grid;place-items:center;font-size:29px;font-weight:700}.profile strong{font-size:25px;display:block}.profile small{color:#788b7e;font-size:15px}.drawer-title{font-size:16px;color:#708376;display:flex;align-items:center;justify-content:space-between}
+.drawer-section{border:1px solid #e1e9de;padding:18px;border-radius:11px;display:grid;gap:9px;font-size:16px;margin:17px 0}.drawer-section strong{font-size:18px}.drawer-section span{color:#75897b}.drawer-button{background:#245a3c;color:white;padding:14px;text-align:center;font-size:17px;font-weight:700;border-radius:9px;margin-top:17px}.drawer-button.done{background:#e0eedb;color:#376a42}
+#veil{position:absolute;inset:0;z-index:30;background:#fcfdfb;opacity:0;pointer-events:none}
+#brokerage{display:none}
+.brokerage-table{border:1px solid #e3e9e2;border-radius:12px;background:#fff;padding:20px}
+.brokerage-table h2{margin:0 0 14px;font-size:24px;letter-spacing:-.7px}
+.brokerage-table .row{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:10px;padding:16px 0;border-top:1px solid #e6eee3;font-size:17px}
+.brokerage-table .row:first-of-type{font-weight:600;color:#72857a;font-size:14px}
+.tag{padding:5px 9px;font-size:14px;background:#e3eedf;color:#40724a;border-radius:99px;justify-self:start}
+.tag.review{background:#f4e6d5;color:#8a602f}
+</style>
+</head>
+<body>
+<div id="artboard">
+<div id="workspace">
+ <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div><span id="windowTitle">RealVolt CRM</span><div class="demo">Demo</div></div>
+ <div class="layout">
+  <aside><div class="brand"><span class="bolt">&#9889;</span>realvolt.</div><div id="nav" class="nav"></div><div class="nav-foot">MY WORKSPACE</div></aside>
+  <main id="crm">
+   <div class="eyebrow">Your workspace</div><h1>Lead pipeline</h1><div class="pill"><i class="dot"></i> Live overview</div>
+   <div class="metrics">
+    <div class="metric"><span>New leads</span><strong id="new-count">12</strong></div>
+    <div class="metric"><span>Follow-ups</span><strong id="follow-count">8</strong></div>
+    <div class="metric"><span>Active clients</span><strong>24</strong></div>
+   </div>
+   <div class="board" id="board">
+    <div class="column" id="new-column"><div class="column-title"><span><i class="mark"></i> New</span><b id="new-label">2 leads</b></div><div class="card"><span class="avatar">A</span><span><strong>Amelia K.</strong><small>Buyer inquiry</small></span></div><div id="jordan" class="card"><span class="avatar peach">J</span><span><strong>Jordan P.</strong><small>Follow-up</small></span></div></div>
+    <div class="column" id="contacted"><div class="column-title"><span><i class="mark"></i> Contacted</span><b id="contact-label">2 leads</b></div><div class="card"><span class="avatar peach">M</span><span><strong>Morgan L.</strong><small>Buyer inquiry</small></span></div><div class="card"><span class="avatar blue">T</span><span><strong>Taylor R.</strong><small>Follow-up</small></span></div><div class="card" id="jordan-target" style="display:none"><span class="avatar peach">J</span><span><strong>Jordan P.</strong><small>Follow-up scheduled</small></span></div></div>
+    <div class="column"><div class="column-title"><span><i class="mark"></i> Showing</span><b>2 leads</b></div><div class="card" id="alex"><span class="avatar blue">A</span><span><strong>Alex M.</strong><small>Buyer inquiry</small></span></div><div class="card"><span class="avatar">S</span><span><strong>Sam C.</strong><small>Follow-up</small></span></div></div>
+   </div>
+   <div class="board-foot"><span>Lead pipeline updates as conversations progress.</span><span>All changes saved</span></div>
+  </main>
+  <main id="brokerage">
+   <div class="eyebrow">Brokerage workspace</div><h1>Office overview</h1><div class="pill"><i class="dot"></i> Live overview</div>
+   <div class="metrics"><div class="metric"><span>Active transactions</span><strong>48</strong></div><div class="metric"><span>Active agents</span><strong>36</strong></div><div class="metric"><span>Pending reviews</span><strong>12</strong></div></div>
+   <div class="brokerage-table"><h2>Transaction review</h2><div class="row"><span>Transaction</span><span>Assigned agent</span><span>Status</span></div><div class="row"><span>Rivermere Estate</span><span>Morgan L.</span><span class="tag">Approved</span></div><div class="row"><span>Oakview Residence</span><span>Jordan P.</span><span class="tag review">In review</span></div><div class="row"><span>Westwood Avenue</span><span>Alex M.</span><span class="tag">Complete</span></div></div>
+  </main>
+ </div>
+</div>
+<div id="floating" class="card"><span class="avatar peach">J</span><span><strong>Jordan P.</strong><small>Follow-up</small></span></div>
+<div id="drawer"><div class="drawer-title">Lead details <span>×</span></div><div class="profile"><div class="big-avatar">A</div><div><strong>Alex M.</strong><small>Buyer inquiry</small></div></div><div class="drawer-section"><span>Current stage</span><strong>Showing</strong></div><div class="drawer-section"><span>Upcoming appointment</span><strong>Property showing</strong><span>Tomorrow · 10:30 AM</span></div><div class="drawer-button" id="drawer-button">Schedule follow-up</div></div>
+<div id="toast"><div class="toasticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A18 18 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.7a2 2 0 0 1-.6 2.1l-1.3 1.3a14 14 0 0 0 6.5 6.5l1.3-1.3a2 2 0 0 1 2.1-.6l2.7.5a2 2 0 0 1 1.7 2z"/></svg></div><div><strong id="toast-title">Follow-up reminder</strong><small id="toast-sub">Jordan P. moved to Contacted</small></div><span class="check">✓</span></div>
+<svg id="cursor" viewBox="0 0 28 35"><path d="M3 2L4 29 11 22 16 32 21 29 16 19 25 18Z" fill="#243e32" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>
+<div id="veil"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const navPaths=['<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>','<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 5v2"/>','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'];
+function nav(names,active){$('nav').innerHTML=names.map((n,i)=>'<div class="nav-item '+(i===active?'active':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+navPaths[i]+'</svg>'+n+'</div>').join('')}
+nav(['Overview','Pipeline','Tasks','Contacts'],1);
+function resize(){let s=Math.min(innerWidth/1200,innerHeight/704);$('artboard').style.transform='scale('+s+')';$('artboard').style.left=(innerWidth-1200*s)/2+'px';$('artboard').style.top=(innerHeight-704*s)/2+'px'}
+addEventListener('resize',resize);resize();
+const mode=new URLSearchParams(location.search).get('mode');
+if(mode==='brokerage'){$('crm').style.display='none';$('brokerage').style.display='block';$('windowTitle').textContent='RealVolt Brokerage';nav(['Overview','Transactions','Agents','Compliance'],0)}
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const p=(a,b,t)=>ease((t-a)/(b-a));
+const mix=(a,b,k)=>a+(b-a)*k;
+const position=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px'};
+const rel=el=>{let w=el.getBoundingClientRect(),a=$('artboard').getBoundingClientRect(),s=a.width/1200;return{x:(w.left-a.left)/s,y:(w.top-a.top)/s,w:w.width/s,h:w.height/s}};
+window.renderAt=function(t){
+ if(mode==='brokerage')return;
+ const moved=t>=3.75,dragging=t>=2&&t<3.75;
+ $('jordan').style.visibility=dragging||moved?'hidden':'visible';
+ $('jordan-target').style.display=moved?'flex':'none';
+ $('new-count').textContent=moved?'11':'12';$('new-label').textContent=moved?'1 lead':'2 leads';$('contact-label').textContent=moved?'3 leads':'2 leads';$('follow-count').textContent=t>=8.45?'9':'8';
+ $('contacted').classList.toggle('highlight',t>=2.8&&t<4.3);
+ const a=rel($('jordan')), c=rel($('contacted')), alex=rel($('alex'));
+ const b={x:c.x+13,y:c.y+195}, k=p(2,3.75,t);
+ $('floating').style.opacity=dragging?'1':'0';$('floating').style.width=a.w+'px';$('floating').style.height=a.h+'px';
+ position($('floating'),mix(a.x,b.x,k),mix(a.y,b.y,k)-Math.sin(k*Math.PI)*19);
+ $('floating').style.transform='rotate('+(-2*Math.sin(k*Math.PI))+'deg) scale('+ (1+.035*Math.sin(k*Math.PI))+')';
+ const first=p(.8,2,t), next=p(5,6.25,t), click=p(7.35,8.4,t);
+ let cx=mix(1010,a.x+65,first),cy=mix(650,a.y+30,first);
+ if(t>=2&&t<3.75){cx=mix(a.x+65,b.x+65,k);cy=mix(a.y+30,b.y+30,k)-Math.sin(k*Math.PI)*19}
+ if(t>=3.75){cx=mix(b.x+65,alex.x+70,next);cy=mix(b.y+30,alex.y+30,next)}
+ if(t>=7.35){cx=mix(alex.x+70,1011,click);cy=mix(alex.y+30,451,click)}
+ position($('cursor'),cx,cy);
+ $('cursor').style.opacity=String(p(.5,1.1,t)*(1-p(9,9.6,t)));
+ const drawer=p(6.3,6.9,t)*(1-p(9.4,10.1,t));$('drawer').style.opacity=String(drawer);$('drawer').style.transform='translateX('+((1-drawer)*100)+'%)';
+ $('drawer-button').textContent=t>=8.45?'✓ Follow-up scheduled':'Schedule follow-up';$('drawer-button').classList.toggle('done',t>=8.45);
+ let toast=p(3.8,4.3,t)*(1-p(5.45,5.95,t));
+ if(t>=8.45)toast=p(8.45,8.95,t)*(1-p(10.1,10.6,t));
+ $('toast-title').textContent=t>=8.45?'Follow-up scheduled':'Follow-up reminder';$('toast-sub').textContent=t>=8.45?'Alex M. · Tomorrow at 10:30 AM':'Jordan P. moved to Contacted';
+ $('toast').style.opacity=String(toast);$('toast').style.transform='translateY('+((1-toast)*35)+'px)';
+ $('veil').style.opacity=String(p(10.7,11.2,t)*(1-p(11.75,12,t)));
+ if(t>=11.2){$('jordan').style.visibility='visible';$('jordan-target').style.display='none';$('new-count').textContent='12';$('new-label').textContent='2 leads';$('contact-label').textContent='2 leads';$('follow-count').textContent='8';}
+};
+window.renderAt(0);
+</script>
+</body>
+</html>

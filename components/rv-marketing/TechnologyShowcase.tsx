@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {ArrowLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronRight, FileCheck2, Home, Menu, PenLine, Users, X} from 'lucide-react';
+import {ArrowLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronRight, FileCheck2, Home, Menu, Pause, PenLine, Play, Users, X} from 'lucide-react';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
 import {technologyProducts, type TechnologyProduct, type TechnologySlug} from './technology-content';
 import styles from './TechnologyShowcase.module.css';
@@ -83,8 +83,8 @@ const homepageDevices: Record<TechnologySlug,DeviceKind> = {
   brokerage: 'laptop',
 };
 const visualDescriptions: Record<SceneSlug,string> = {
-  hero: 'Illustrative RealVolt dashboard showing property and transaction activity.',
-  crm: 'Illustrative RealVolt CRM desktop showing contact and lead pipeline columns.',
+  hero: 'Illustrative RealVolt CRM lead pipeline and follow-up demo.',
+  crm: 'Illustrative RealVolt CRM desktop with animated lead pipeline and follow-up reminders.',
   transactions: 'Illustrative RealVolt transaction desktop showing a property, deal milestones and documents.',
   signvolt: 'Illustrative SignVolt desktop showing an agreement and signing progress.',
   marketing: 'Illustrative RealVolt marketing desktop showing a property listing post and content tools.',
@@ -102,16 +102,64 @@ const laptopSilhouettes: Record<SceneSlug, readonly (readonly [number,number])[]
   marketing: [[275,88],[278,67],[292,51],[313,46],[1360,46],[1380,54],[1392,69],[1397,88],[1407,762],[1402,784],[1489,849],[1495,860],[1492,875],[1482,884],[1453,891],[220,891],[191,886],[176,875],[175,859],[182,850],[269,785],[267,760]],
   brokerage: [[246,90],[249,71],[262,56],[282,49],[1387,49],[1404,56],[1418,72],[1423,91],[1430,750],[1427,772],[1512,846],[1521,859],[1520,873],[1509,882],[1478,890],[197,890],[168,884],[154,875],[153,859],[160,848],[242,773],[240,750]],
 };
-function LaptopDevice({slug, priority=false}: {slug: SceneSlug; priority?: boolean}) {
+// Map the replacement content to the actual glass in each photograph. The
+// original keyboard, metal chassis, bezels and photo silhouettes stay intact.
+const laptopGlass = {
+  hero: {bounds:[296,80,1084,628], polygon:[[303,80],[1362,80],[1370,87],[1380,708],[296,708],[302,88]]},
+  crm: {bounds:[284,76,1106,664], polygon:[[290,76],[1379,76],[1384,83],[1390,740],[284,740],[289,82]]},
+  brokerage: {bounds:[260,86,1150,647], polygon:[[266,86],[1400,86],[1406,93],[1410,733],[260,733],[264,94]]},
+} as const;
+
+/** Only play the local demo while it is visible. Respect user pause choices,
+ * reduced-motion settings and background tabs; the still poster is always available. */
+function LaptopMotion({paused}: {paused:boolean}) {
+  const ref=useRef<HTMLVideoElement>(null);
+  useEffect(()=>{
+    const video=ref.current;
+    if(!video)return;
+    const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+    let visible=false;
+    const sync=()=>{
+      if(visible&&!paused&&!preference.matches&&!document.hidden){
+        video.muted=true;
+        void video.play().catch(()=>{/* Poster remains visible when autoplay is unavailable. */});
+      }else video.pause();
+    };
+    const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+      visible=entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>.15);
+      sync();
+    },{threshold:[0,.15,.4]});
+    if(observer)observer.observe(video);else{visible=true;sync();}
+    preference.addEventListener('change',sync);
+    document.addEventListener('visibilitychange',sync);
+    return ()=>{observer?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);video.pause();};
+  },[paused]);
+  return <video ref={ref} className={styles.laptopVideo} src="/realvolt-crm-motion.mp4" poster="/realvolt-crm-poster.webp" muted loop playsInline preload="none" aria-hidden="true"/>;
+}
+function LaptopDevice({slug, priority=false, paused=false}: {slug: SceneSlug; priority?: boolean; paused?:boolean}) {
   const outline = 'polygon('+laptopSilhouettes[slug].map(([x,y])=>
     (x/1672*100).toFixed(3)+'% '+(y/941*100).toFixed(3)+'%'
   ).join(', ')+')';
   const photoStyle = {'--laptop-outline':outline} as CSSProperties;
+  const glass=slug==='hero'||slug==='crm'||slug==='brokerage'?laptopGlass[slug]:null;
+  const movie=slug==='hero'||slug==='crm';
+  const glassStyle=glass?{
+    '--glass-outline':'polygon('+glass.polygon.map(([x,y])=>(x/1672*100).toFixed(3)+'% '+(y/941*100).toFixed(3)+'%').join(', ')+')',
+    '--glass-left':(glass.bounds[0]/1672*100)+'%',
+    '--glass-top':(glass.bounds[1]/941*100)+'%',
+    '--glass-width':(glass.bounds[2]/1672*100)+'%',
+    '--glass-height':(glass.bounds[3]/941*100)+'%',
+  } as CSSProperties:undefined;
   return <div className={styles.deviceIntro} data-device-kind="laptop" style={photoStyle}>
     <div className={styles.device}>
       <div className={styles.photoLaptop}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={styles.laptopPhotograph} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
+        {glass&&<div className={styles.laptopScreenPlane} style={glassStyle} aria-hidden="true">
+          <div className={styles.laptopGlass} data-screen={movie?'crm':'brokerage'}>
+            {movie&&<LaptopMotion paused={paused}/>}
+          </div>
+        </div>}
       </div>
     </div>
   </div>;
@@ -123,21 +171,28 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
   const isSigning = slug==='signvolt';
   const isMarketing = slug==='marketing';
   const isDashboard = slug==='hero';
-  const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'Dashboard' : 'Transactions';
+  const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'Lead pipeline' : 'Transactions';
   return <div className={styles.compactScreen} data-screen-kind={kind} data-dashboard={isDashboard} aria-hidden="true">
     <div className={styles.compactStatus}><span>9:41</span><span>••• ▰</span></div>
     <div className={styles.compactHeader}><span className={styles.compactBrand}><span>ϟ</span> {isSigning?'SignVolt':'RealVolt'}</span><span className={styles.compactAvatar}>R</span></div>
     <div className={styles.compactBody}>
-      <div className={styles.compactHeading}><strong>{title}</strong><span>{isSigning?'Agreement awaiting signature':isMarketing?'Create and share your listings':isDashboard?'Your business at a glance':'Keep every deal moving'}</span></div>
+      <div className={styles.compactHeading}><strong>{title}</strong><span>{isSigning?'Agreement awaiting signature':isMarketing?'Create and share your listings':isDashboard?'Your workspace':'Keep every deal moving'}</span></div>
       {isSigning ? <><div className={styles.compactDocument}>
         <span className={styles.compactDocTop}>REALVOLT &nbsp; / &nbsp; SIGNVOLT</span><strong>Purchase agreement</strong><span>Rivermere Estate</span>
         <div className={styles.compactDocLines}>{[100,90,96,72,86].map((width,i)=><i key={i} style={{width:width+'%'}}/>)}</div>
         <div className={styles.compactSignBox}><em>J. Morgan</em><small>Signature</small></div>
         </div><div className={styles.compactRow}><span>✓ &nbsp; Prepared</span><span>1 of 2 signed</span></div><div className={styles.compactButton}>Review document →</div></>
       : isMarketing ? <><div className={styles.compactCard}><div className={styles.compactRow}><strong>Listing social post</strong><span>•••</span></div><div className={styles.compactPhoto} data-photo="marketing"/><strong>Just listed</strong><span>4 beds · 3.5 baths</span><div className={styles.compactRow}><span>♥ &nbsp; ◇ &nbsp; ↗</span><span>Draft</span></div></div><div className={styles.compactButton}>Create content ＋</div></>
-      : <><div className={styles.compactStats}><div><span>Active listings</span><strong>28</strong></div><div><span>Transactions</span><strong>12</strong></div></div>
-        <div className={styles.compactCard}><div className={styles.compactPhoto} data-photo="hero"/><strong>Rivermere Estate</strong><span>{isDashboard?'Featured property':'Accepted offer'}</span></div>
-        {isDashboard ? <div className={styles.compactChart}><div><span>Portfolio value</span><strong>$24.8M</strong></div><div className={styles.compactBars}>{[23,44,37,61,51,78,65,91].map((height,i)=><i key={i} style={{height:height+'%'}}/>)}</div></div> : <div className={styles.compactMilestones}><strong>Next steps</strong><span>✓ &nbsp; Offer accepted</span><span>◉ &nbsp; Documents requested</span><span>○ &nbsp; Completion</span></div>}
+      : isDashboard ? <>
+        <div className={styles.compactStats}><div><span>New leads</span><strong>12</strong></div><div><span>Follow-ups</span><strong>8</strong></div></div>
+        <div className={styles.compactPipeline}>
+          <div className={styles.compactLane}><strong><i/>New</strong><div><b>A</b><span><strong>Amelia K.</strong><small>Buyer inquiry</small></span></div><div><b>J</b><span><strong>Jordan P.</strong><small>Follow-up</small></span></div></div>
+          <div className={styles.compactLane}><strong><i/>Contacted</strong><div><b>M</b><span><strong>Morgan L.</strong><small>Buyer inquiry</small></span></div></div>
+          <div className={styles.compactLane}><strong><i/>Showing</strong><div><b>A</b><span><strong>Alex M.</strong><small>Buyer inquiry</small></span></div></div>
+        </div>
+      </> : <><div className={styles.compactStats}><div><span>Active listings</span><strong>28</strong></div><div><span>Transactions</span><strong>12</strong></div></div>
+        <div className={styles.compactCard}><div className={styles.compactPhoto} data-photo="hero"/><strong>Rivermere Estate</strong><span>Accepted offer</span></div>
+        <div className={styles.compactMilestones}><strong>Next steps</strong><span>✓ &nbsp; Offer accepted</span><span>◉ &nbsp; Documents requested</span><span>○ &nbsp; Completion</span></div>
       </>}
     </div>
     <div className={styles.compactDock}><span>⌂</span><span>▤</span><span>◈</span><span>○</span></div>
@@ -147,7 +202,7 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
 function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
   const name=kind==='phone'?'Phone':'Tablet';
   return <div className={styles.compactIntro} data-device-kind={kind}>
-    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt dashboard':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
+    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt CRM pipeline':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
       <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/><div className={styles.compactHome}/>
     </div>
   </div>;
@@ -155,13 +210,16 @@ function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
 
 export function ProductScene({slug, priority=false, direction=1, device='laptop'}: {slug: SceneSlug; priority?: boolean; direction?: number; device?: DeviceKind}) {
   const hero=slug==='hero';
+  const [demoPaused,setDemoPaused]=useState(false);
+  const hasMotionDemo=hero||(slug==='crm'&&device==='laptop');
   return <figure className={styles.sceneFrame} data-rv-motion={hero?'hero':'stage'} data-rv-direction={direction}>
     <div className={styles.scene} data-hero={hero} data-device={hero?'ensemble':device}>
       {hero ? <div className={styles.heroCluster}>
         <CompactDevice slug="hero" kind="tablet"/>
-        <LaptopDevice slug="hero" priority={priority}/>
+        <LaptopDevice slug="hero" priority={priority} paused={demoPaused}/>
         <CompactDevice slug="hero" kind="phone"/>
-      </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority}/> : <CompactDevice slug={slug} kind={device}/>}
+      </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority} paused={demoPaused}/> : <CompactDevice slug={slug} kind={device}/>}
+      {hasMotionDemo&&<button type="button" className={styles.demoControl} onClick={()=>setDemoPaused(value=>!value)} aria-label={demoPaused?'Play product demo':'Pause product demo'}>{demoPaused?<Play size={13}/>:<Pause size={13}/>}<span>{demoPaused?'Play demo':'Pause demo'}</span></button>}
       <figcaption>Illustrative product preview</figcaption>
     </div>
   </figure>;
