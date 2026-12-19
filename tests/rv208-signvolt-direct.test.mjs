@@ -22,7 +22,7 @@ function setup(){
  const state={rpc:[],urls:0,allow:true,env:{id:'e',status:'Sent',title:'Test',sender_email:'sender@example.test',expires_at:'2099-01-01',fields:[{id:'mine',recipient_id:'r'},{id:'other',recipient_id:'other'}],prepared_path:'test.pdf'},recipient:{id:'r',envelope_id:'e',name:'Alice',email:'alice@example.test',status:'Invited',token_hash:digest(token),session_hash:null,session_expires_at:null}};
  globalThis.__rv208DB={
   from(table){const filters={};const q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},single:async()=>table==='sign_recipients'?(filters.token_hash===state.recipient.token_hash?{data:state.recipient,error:null}:{data:null,error:true}):{data:state.env,error:null},maybeSingle:async()=>({data:null,error:null}),order:async()=>({data:[state.recipient],error:null})};return q},
-  rpc:async(name,args)=>{state.rpc.push({name,args});if(name==='sign_open_link'&&state.allow&&args.invitation_hash===state.recipient.token_hash){state.recipient.session_hash=args.new_session_hash;state.recipient.session_expires_at='2099-01-01';return {data:true,error:null}}return {data:false,error:null}},
+  rpc:async(name,args)=>{state.rpc.push({name,args});if(name==='sign_open_link'&&state.allow&&args.invitation_hash===state.recipient.token_hash){state.recipient.session_hash=args.new_session_hash;state.recipient.session_expires_at='2099-01-01';return {data:true,error:null}}if(name==='rv209_document_opened'&&args.p_invitation_hash===state.recipient.token_hash&&args.p_session_hash===state.recipient.session_hash)return {data:true,error:null};return {data:false,error:null}},
   storage:{from:()=>({createSignedUrl:async()=>{state.urls++;return {data:{signedUrl:'https://example.test/private.pdf'},error:null}}})}
  };
  return state;
@@ -72,4 +72,15 @@ test('audit distinguishes invitation access from actual OTP verification and sig
  assert.match(portal,/if\(mark&&!values\[f.id\]\)setValues/);
  assert.match(portal,/await call\('submit',\{legal_name:name,values,consent\}\)/);
  assert.match(pad,/Remember this \{kind\} on this device/);
+});
+
+test('document-opened report requires the session and uses only its server-resolved recipient',async()=>{
+ const s=setup();
+ assert.equal((await req('document_opened')).status,403);assert.equal(s.rpc.length,0);
+ const {session}=await (await req('open_link')).json();
+ assert.equal((await req('document_opened',{session:'incorrect'})).status,403);
+ assert.equal(s.rpc.length,1);
+ const response=await req('document_opened',{session,recipient:'not-mine'});
+ assert.equal(response.status,200);assert.equal((await response.json()).recorded,true);
+ assert.deepEqual(s.rpc[1],{name:'rv209_document_opened',args:{p_recipient:'r',p_invitation_hash:digest(token),p_session_hash:digest(session)}});
 });

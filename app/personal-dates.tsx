@@ -11,6 +11,7 @@ type TxDate={id:string;address:string;kind:string;display_status:string;next_dat
 type Notice={id:number;deal_id:string;message:string;created_at:string;read_at:string|null};
 type NoticeDeal={id:string;address:string;kind:string;rv_stage:string|null;review_status:string};
 type Task={id:string;contact_id:string|null;title:string;due_date:string|null;completed:boolean};
+type SignNotice={id:number;envelope_id:string;event_type:'opened'|'signed'|'completed';title:string;signer_name:string|null;created_at:string};
 type MailNotice={id:string;sender:string;subject:string;received_at:string};
 type DashboardPrefs={motivation_quote:string;monthly_sales_goal:number};
 const DEFAULT_QUOTE='Consistency creates results.';
@@ -19,10 +20,11 @@ const validGoal=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10000;
 const dateLabel=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});
 const timeLabel=(stamp:string)=>new Date(stamp).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'America/Vancouver'});
 const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_status==='Accepted offer'?'Subject removal':x.display_status==='Completed'?'Possession':'Completion';
-export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
+export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail,onOpenSignVolt}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;onOpenSignVolt?:(id:string)=>boolean;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
  const db=database??getSupabase()!;
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
+ const [signNotices,setSignNotices]=useState<SignNotice[]>([]),[unreadSignCount,setUnreadSignCount]=useState(0);
  const [mailNotices,setMailNotices]=useState<MailNotice[]>([]),[unreadMailCount,setUnreadMailCount]=useState(0);
  const [noticeDeals,setNoticeDeals]=useState<Record<string,NoticeDeal>>({});
  const [tasks,setTasks]=useState<Task[]>([]);
@@ -149,6 +151,37 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const focus=()=>void refreshMail();window.addEventListener('focus',focus);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus);};
  },[db,userId,mailEnabled]);
+ // All signing requests belong to their individual sender, even on a brokerage home.
+ const signEnabled=!database&&Boolean(onOpenSignVolt);
+ useEffect(()=>{
+  setSignNotices([]);setUnreadSignCount(0);
+  if(!signEnabled)return;
+  let active=true,loading=false;
+  async function refreshSign(){
+   if(!active||loading)return;
+   loading=true;
+   try{
+    const result=await db.from('rv_signvolt_notifications').select('id,envelope_id,event_type,title,signer_name,created_at',{count:'exact'})
+     .eq('user_id',userId).is('read_at',null).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
+    if(active&&!result.error){const rows=(result.data||[]) as SignNotice[];setSignNotices(rows);setUnreadSignCount(Math.max(rows.length,result.count||0))}
+   }catch{/* Signing notifications must not interrupt other dashboard functions. */}
+   finally{loading=false}
+  }
+  void refreshSign();
+  const timer=setInterval(()=>void refreshSign(),15000);
+  const focus=()=>void refreshSign();window.addEventListener('focus',focus);
+  return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus)};
+ },[db,userId,signEnabled]);
+ async function openSignNotice(n:SignNotice){
+  if(!onOpenSignVolt||!signEnabled)return;
+  const found=await db.from('sign_envelopes').select('id').eq('id',n.envelope_id).eq('user_id',userId).maybeSingle();
+  if(found.error||!found.data){notify('This signing request is unavailable.');return}
+  if(!onOpenSignVolt(n.envelope_id))return;
+  const result=await db.from('rv_signvolt_notifications').update({read_at:new Date().toISOString()})
+   .eq('id',n.id).eq('user_id',userId).is('read_at',null);
+  if(result.error){notify('Could not mark signing notification as read.');return}
+  setSignNotices(rows=>rows.filter(x=>x.id!==n.id));setUnreadSignCount(count=>Math.max(0,count-1));
+ }
  const openDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:brokerageHome}}));
  const openClient=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-crm-contact',{detail:{id}}));
  async function openNotice(n:Notice){
@@ -177,11 +210,14 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   if(n.read_at||!noticeDeals[n.deal_id]||seenDeals.has(n.deal_id))continue;
   seenDeals.add(n.deal_id);
   const deal=noticeDeals[n.deal_id];
-  notificationItems.push({id:'notice-'+n.id,title:n.message,detail:`${deal.address||'Transaction'} · ${timeLabel(n.created_at)}`,unread:true,onOpen:()=>void openNotice(n)});
+  notificationItems.push({id:'notice-'+n.id,title:n.message,detail:`${deal.address||'Transaction'} · ${timeLabel(n.created_at)}`,occurredAt:n.created_at,unread:true,onOpen:()=>void openNotice(n)});
  }
- const emailItems:InboxItem[]=independentAgent&&onOpenMail?mailNotices.map(m=>({id:'mail-'+m.id,title:'New email: '+(m.subject||'(No subject)'),detail:(m.sender||'Unknown sender')+' · '+timeLabel(m.received_at),unread:true,onOpen:()=>onOpenMail(m.id)})):[];
+ const emailItems:InboxItem[]=independentAgent&&onOpenMail?mailNotices.map(m=>({id:'mail-'+m.id,title:'New email: '+(m.subject||'(No subject)'),detail:(m.sender||'Unknown sender')+' · '+timeLabel(m.received_at),occurredAt:m.received_at,unread:true,onOpen:()=>onOpenMail(m.id)})):[];
  notificationItems.push(...emailItems);
- const notificationCount=notificationItems.length+(independentAgent?Math.max(0,unreadMailCount-emailItems.length):0);
+ const signingItems:InboxItem[]=signEnabled?signNotices.map(n=>({id:'sign-'+n.id,title:n.event_type==='completed'?'SignVolt · Document completed':n.event_type==='signed'?'SignVolt · '+(n.signer_name||'Signer')+' signed':'SignVolt · '+(n.signer_name||'Signer')+' opened the document',detail:n.title+' · '+timeLabel(n.created_at),occurredAt:n.created_at,unread:true,onOpen:()=>void openSignNotice(n)})):[];
+ notificationItems.push(...signingItems);
+ notificationItems.sort((a,b)=>Date.parse(b.occurredAt||'1970-01-01')-Date.parse(a.occurredAt||'1970-01-01'));
+ const notificationCount=notificationItems.length+(independentAgent?Math.max(0,unreadMailCount-emailItems.length):0)+(signEnabled?Math.max(0,unreadSignCount-signingItems.length):0);
  // Dates in Upcoming are property and transaction deadlines, not reminder tasks.
  const upcomingItems:InboxItem[]=(independentAgent?[]:dates).filter(x=>x.next_date&&x.next_date>=today).map(x=>({
   id:'tx-'+x.id,title:`${nextDateTitle(x)} · ${dateLabel(x.next_date!)}`,

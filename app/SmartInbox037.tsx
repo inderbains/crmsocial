@@ -3,7 +3,7 @@ import {useEffect,useId,useRef,useState} from 'react';
 import styles from './SmartInbox037.module.css';
 
 export type InboxKey='reminders'|'upcoming'|'activity'|'clients'|'new'|'review'|'workflow'|'completed'|'accepted'|'sold';
-export type InboxItem={id:string;title:string;detail:string;onOpen:()=>void;unread?:boolean;progress?:number};
+export type InboxItem={id:string;title:string;detail:string;onOpen:()=>void;unread?:boolean;progress?:number;occurredAt?:string};
 export type InboxTab={key:InboxKey;label:string;count:number;items:InboxItem[];empty:string;unreadCount?:number};
 /** Shared display-only inbox: no open tab on first render, no changes to financial permissions. */
 export default function SmartInbox037({tabs,ariaLabel,autoOpenUnread=false,preferredUnreadTab}: {tabs:InboxTab[];ariaLabel:string;autoOpenUnread?:boolean;preferredUnreadTab?:InboxKey}){
@@ -32,3 +32,4 @@ export default function SmartInbox037({tabs,ariaLabel,autoOpenUnread=false,prefe
   </div>
  </div>;
 }
+
