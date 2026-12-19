@@ -7,16 +7,16 @@ test('both membership cards expose a real no-charge email registration form with
  assert.match(s,/selected\?<form className=\{styles.emailForm\} onSubmit=\{register\}/);
  assert.match(s,/Continue with email/);
  assert.match(s,/fetch\('\/api\/rv-registration\/self-service\/'/);
- assert.match(s,/JSON\.stringify\(\{email,plan:selected.code,interval,acknowledged:ack\}\)/);
+ assert.match(s,/JSON\.stringify\(\{email,plan:selected.code,interval,acknowledged:ack,fullName,phone,/);
  assert.match(s,/No card required, no payment, and no automatic conversion/);
  assert.doesNotMatch(s,/Online paid registration is not available yet/);
 });
 test('automatic invitations are origin-bound, server-reserved and never returned to callers',()=>{
  const s=read('app/api/rv-registration/self-service/route.ts');
  assert.match(s,/origin'\)!=='https:\/\/realvolt.ca'/);
- assert.match(s,/boundedJSON\(req,1024\)/);
+ assert.match(s,/boundedJSON\(req,4096\)/);
  assert.match(s,/body\?\.acknowledged!==true/);
- assert.match(s,/rv202_reserve_registration/);
+ assert.match(s,/rv205_reserve_registration/);
  assert.match(s,/ignoreExisting:false/);
  assert.match(s,/notify:false/);
  assert.match(s,/rv_self_service_202===true/);
@@ -38,3 +38,4 @@ test('database keeps bounded requests, no forged owner approvals and no activati
  assert.match(s,/preferred_interval/);
  assert.doesNotMatch(s,/GRANT.*TO authenticated|DELETE FROM auth\.users|stripe\\.checkout|rv_clerk_enroll_186\(/i);
 });
+

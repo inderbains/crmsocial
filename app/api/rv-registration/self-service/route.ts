@@ -3,6 +3,7 @@ import {clerkMembershipPilotEnabled} from '@/lib/rv-clerk-production-183';
 import {boundedJSON} from '@/lib/rv-mail-files-182n';
 import {db,env,emailOK} from '@/lib/rv-mail-server';
 import {deliverResend,resendSystemIdentity} from '@/lib/rv-resend-server';
+import {trialRegistrationProfile} from '@/lib/rv-trial-registration-205';
 import {renderRegistrationInvite} from '@/lib/rv-registration-mail-189';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -13,19 +14,20 @@ export async function POST(req:Request){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return respond({error:'Invalid registration request.'},415);
  if(!clerkMembershipPilotEnabled())return respond({error:'Registration is temporarily unavailable.'},503);
  try{
-  const body=await boundedJSON(req,1024),email=typeof body?.email==='string'?body.email.trim().toLowerCase():'',plan=body?.plan,interval=body?.interval;
-  if(!emailOK(email)||!['agent','brokerage'].includes(plan)||!['month','year'].includes(interval)||body?.acknowledged!==true)return respond({error:'Choose a membership, billing schedule and valid email, and confirm no-charge registration.'},400);
+  const body=await boundedJSON(req,4096),email=typeof body?.email==='string'?body.email.trim().toLowerCase():'',plan=body?.plan,interval=body?.interval;
+  const profile=trialRegistrationProfile(body,plan);
+  if(!profile||!emailOK(email)||!['agent','brokerage'].includes(plan)||!['month','year'].includes(interval)||body?.acknowledged!==true)return respond({error:'Enter your name, phone, email, membership details and confirm the free-trial terms.'},400);
   const system=resendSystemIdentity(),key=env('CLERK_SECRET_KEY');
   if(system.from!=='notifications@realvolt.ca'||!/^sk_live_[A-Za-z0-9_+/=-]+$/.test(key))return respond({error:'Registration email is temporarily unavailable.'},503);
   const store=db();
-  const reserved=await store.rpc('rv202_reserve_registration',{p_email:email,p_plan:plan,p_interval:interval,p_acknowledged:true});
+  const reserved=await store.rpc('rv205_reserve_registration',{p_email:email,p_plan:plan,p_interval:interval,p_acknowledged:true,p_full_name:profile.fullName,p_phone:profile.phone,p_brokerage_name:profile.brokerageName,p_office_address:profile.officeAddress});
   if(reserved.error||!reserved.data)return respond({error:'Self-service registration is not configured yet. Please try again later.'},503);
   const claim=reserved.data;
-  if(claim.state==='closed'||claim.state==='unavailable')return respond({error:'The limited no-charge registration window is currently closed.'},409);
+  if(claim.state==='closed'||claim.state==='unavailable')return respond({error:'The limited free-trial registration window is currently closed.'},409);
   if(claim.state==='retry_later')return respond({error:'Please wait before requesting another email.'},429);
   // Generic acknowledgement avoids exposing account existence or previously sent invitations.
   if(claim.state==='existing')return respond({status:'accepted'});
-  if(claim.state!=='reserved'||!uuid.test(claim.id)||claim.email!==email||claim.plan!==plan||claim.interval!==interval)return respond({error:'Registration is temporarily unavailable.'},503);
+  if(claim.state!=='reserved'||!uuid.test(claim.id)||claim.email!==email||claim.plan!==plan||claim.interval!==interval||typeof claim.full_name!=='string'||!claim.full_name)return respond({error:'Registration is temporarily unavailable.'},503);
   const id=claim.id as string;
   let status:'sent'|'failed'|'unknown'='failed',provider:string|null=null;
   try{
@@ -39,7 +41,7 @@ export async function POST(req:Request){
    if(!issued.url||issued.emailAddress.toLowerCase()!==email)throw new Error('Invitation unavailable');
    const url=new URL(issued.url);
    if(url.origin!=='https://clerk.realvolt.ca'||url.username||url.password||url.pathname!=='/v1/tickets/accept'||!url.searchParams.get('ticket'))throw new Error('Unexpected invitation destination');
-   const rendered=renderRegistrationInvite(plan,url.href);
+   const rendered=renderRegistrationInvite(plan,url.href,{name:claim.full_name});
    const result=await deliverResend({...system,to:email,...rendered,idempotencyKey:'rv202/registration/'+id},env('RESEND_API_KEY'));
    status=result.status==='accepted'?'sent':result.status;provider=result.providerId||null;
   }catch{/* Never return or log an invitation ticket, provider credentials or email data. */}
@@ -48,3 +50,4 @@ export async function POST(req:Request){
   return respond({status:'accepted'});
  }catch{return respond({error:'Registration is temporarily unavailable.'},503);}
 }
+

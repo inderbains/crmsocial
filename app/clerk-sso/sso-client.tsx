@@ -52,6 +52,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
   const [fullName,setFullName]=useState('');
   const [brokerageName,setBrokerageName]=useState('');
   const [approvedEmail,setApprovedEmail]=useState('');
+  const [trialDetails,setTrialDetails]=useState<{interval:'month'|'year';offer_cents:number}|null>(null);
   const [pilotOffers,setPilotOffers]=useState<SubscriptionOffer[]|null>(null);
   const [billingInterval,setBillingInterval]=useState<BillingInterval>(membershipInterval||'month');
   const [pilotAck,setPilotAck]=useState(false);
@@ -157,6 +158,7 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
               if(admission.data.subject!==storedSubject||!['agent','brokerage'].includes(admission.data.plan)||admission.data.email!==user.email?.toLowerCase())throw new Error('Approved membership identity did not match.');
               // Existing secure invitation approval still takes precedence.
               setPlan(admission.data.plan as Plan);setApprovedEmail(admission.data.email);
+              if(admission.data.trial&&admission.data.profile){setTrialDetails(admission.data.trial);setFullName(admission.data.profile.full_name||'');setBrokerageName(admission.data.profile.brokerage_name||'');}
             }else if(selfServiceTest&&!admission.error&&admission.data?.state==='approval_required'&&admission.data.subject===storedSubject){
               const pilot=await db.rpc('rv191_pilot_status');
               const offers=Array.isArray(pilot.data?.offers)?pilot.data.offers.filter(validOffer) as SubscriptionOffer[]:[];
@@ -245,8 +247,9 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       <label>Licence number<input value={licence} onChange={e=>setLicence(e.target.value)} maxLength={100}/></label>
       {agreement?<><AgreementReader offer={agreement}/><AgreementConsent checked={agree} onChange={setAgree} disabled={busy}/></>:<p role="alert">Agreement unavailable. Ask your brokerage to publish one.</p>}
     </>}
+    {trialDetails&&<p>Your one-calendar-month free trial starts when this workspace is activated. Future billing preference: {money(trialDetails.offer_cents)} CAD per {plan==='brokerage'?'agent / ':''}{trialDetails.interval==='year'?'year':'month'}. No card or recurring payment is authorized. Access pauses when the trial ends unless renewed.</p>}
     <p>{invite?'No payment is collected by this step.':pilotOffers?'Your test workspace is complimentary. No card, recurring billing or automatic conversion to a paid plan is authorized.':'Your approved membership will create a private workspace. No payment is collected and billing remains separate during this pilot.'}</p>{pilotOffers&&<label><input type="checkbox" checked={pilotAck} onChange={e=>setPilotAck(e.target.checked)}/> I understand this is a no-charge registration test, not a paid subscription.</label>}
-    <button disabled={busy||!!invite&&(!agree||!agreement)||!!pilotOffers&&!pilotAck} type="submit">{busy?'Activating…':invite?'Agree and accept invitation':'Create workspace'}</button>
+    <button disabled={busy||!!invite&&(!agree||!agreement)||!!pilotOffers&&!pilotAck} type="submit">{busy?'Activating…':invite?'Agree and accept invitation':trialDetails?'Activate free trial':'Create workspace'}</button>
     {message&&<><p role="alert">{message}</p><a href="/login/">Return to sign-in to review the latest agreement</a></>}
   </form>;
   // Only a quiet, consistent transition is visible during the secure exchange.
@@ -259,3 +262,4 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     {!busy && !complete && <p><a href="/login/?method=email">Account recovery / existing email login</a></p>}
   </main>;
 }
+
