@@ -13,11 +13,29 @@ type Schedule={id:string;recipient:string;subject:string;status:string;due_at:st
 type Data={testOnly?:boolean;senderUnavailable?:boolean;baseSender?:{email:string;display_name:string};sender:{email:string;display_name:string};inbox:Message[];sent:Message[];drafts:Message[];scheduled:Schedule[]};
 async function api(path:string,body?:object){const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');const r=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Mail request failed');return data;}
 const mailbox='/api/rv-mail/mailbox', transport='/api/rv-mail';
-export default function RealVoltMail({contact,notify,requireConsent=false}:{requireConsent?:boolean;contact?:{id:string;email:string;full_name:string};notify:(s:string)=>void}){
+export default function RealVoltMail({contact,notify,requireConsent=false,hideBrokerageSettings=false,initialMessageId}:{hideBrokerageSettings?:boolean;initialMessageId?:string;requireConsent?:boolean;contact?:{id:string;email:string;full_name:string};notify:(s:string)=>void}){
  const [files,setFiles]=useState<ComposeFile[]>([]);
  const [data,setData]=useState<Data|null>(null),[folder,setFolder]=useState(contact?'Compose':'Inbox'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<Message|null>(null),[to,setTo]=useState(contact?.email||''),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[draft,setDraft]=useState<string|null>(null),[search,setSearch]=useState(''),[branded,setBranded]=useState(false),[due,setDue]=useState(''),[marketing,setMarketing]=useState(false),[senderName,setSenderName]=useState(''),[mailingAddress,setMailingAddress]=useState('');
- async function load(){try{await api(mailbox,{action:'provision'});setData(await api(mailbox));setError('');}catch(e){setError((e as Error).message);}}
- useEffect(()=>{void load()},[]);
+ async function load(){try{await api(mailbox,{action:'provision'});setData(await api(mailbox));setError('');return true;}catch(e){setError((e as Error).message);return false;}}
+ useEffect(()=>{
+  let active=true;
+  void (async()=>{
+   const loaded=await load();
+   if(!active||!loaded||!initialMessageId||contact)return;
+   try{
+    const result=await api(mailbox+'?message='+encodeURIComponent(initialMessageId));
+    if(!active)return;
+    const message=result.message as Message;
+    if(!message||message.id!==initialMessageId)throw new Error('Message unavailable');
+    setFolder('Inbox');setSelected(message);
+    if(!message.read_at){
+     await api(mailbox,{action:'read',id:message.id});
+     if(active)setData(d=>d?{...d,inbox:d.inbox.map(m=>m.id===message.id?{...m,read_at:new Date().toISOString()}:m)}:d);
+    }
+   }catch(e){if(active)setError((e as Error).message);}
+  })();
+  return()=>{active=false;};
+ },[]);
  function compose(m?:Message,kind?:string){setFiles([]);setDraft(kind==='draft'?m?.id||null:null);setTo(contact?.email||(kind==='reply'?(m?.sender?.match(/<([^<>]+)>/)?.[1]||m?.sender||''):kind==='draft'?m?.recipient||'':''));setSubject(kind==='reply'?'Re: '+(m?.subject||''):kind==='forward'?'Fwd: '+(m?.subject||''):m?.subject||'');setBody(kind==='reply'||kind==='forward'?'\n\n--- Original message ---\n'+(m?.body||''):m?.body||'');setDue('');setMarketing(false);setBranded(false);setSelected(null);setFolder('Compose');}
  async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await fn();await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function send(e:FormEvent){e.preventDefault();if(!data||data.senderUnavailable||!confirm((due?'Schedule':'Send')+' from '+data.sender.email+'?'))return;await run(async()=>{const r=await api(transport,{action:due?'schedule':'send',dueAt:due?new Date(due).toISOString():undefined,to:contact?.email||to,contactId:contact?.id,requireConsent,subject,body,branded,marketing,senderName,mailingAddress,expectedSender:data.sender.email,attachments:files.map(({filename,content})=>({filename,content}))});if(!['accepted','queued'].includes(r.status))throw new Error('Delivery not confirmed. Check Sent before retrying.');if(draft){try{await api(mailbox,{action:'deleteDraft',id:draft});}catch{notify('Message submitted; saved draft could not be removed.');}}notify(r.status==='queued'?'Email scheduled':'Accepted by Resend. Delivery not yet confirmed.');setFiles([]);setDraft(null);setSubject('');setBody('');setDue('');setFolder(r.status==='queued'?'Scheduled':'Sent');});}
@@ -33,7 +51,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false}:{requ
   {!data?<div className="rvm-empty"><Mail size={32}/><p>{error?'Managed mailbox could not be loaded. Refresh to try again.':'Loading your managed mailbox…'}</p></div>:<div className="rvm-layout">
    <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=folderCount(f);return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(folder===f?' rvm-active':'')} aria-current={folder===f?'page':undefined} onClick={()=>{if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}}}><Icon size={17}/><span>{f==='Settings'?'Email Settings':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
    <div className="rvm-content">
-    {folder==='Settings'&&!contact?<MailSettings182K1 sender={data.baseSender||data.sender} notify={notify} onChange={()=>void load()}/>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
+    {folder==='Settings'&&!contact?<MailSettings182K1 hideBrokerageSettings={hideBrokerageSettings} sender={data.baseSender||data.sender} notify={notify} onChange={()=>void load()}/>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
      <div className="rvm-title"><h3>{draft?'Edit draft':'New message'}</h3><span className="rvm-subtle">{data.sender.email}</span></div>
      <label className="rvm-field rvm-address"><span>To</span><input type="email" required value={contact?.email||to} readOnly={!!contact} placeholder="Recipient email address" onChange={e=>setTo(e.target.value)}/></label>
      <label className="rvm-field rvm-address"><span>Subject</span><input required maxLength={180} value={subject} placeholder="Enter a subject" onChange={e=>setSubject(e.target.value)}/></label>
