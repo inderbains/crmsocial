@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RealVolt Sign-in to Workspace — illustrative demonstration</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#18342e;--forest:#193e32;--green:#235e49;--sage:#e8f0e5;--paper:#f6f7f2;--line:#dfe7dd;--muted:#6e8176}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Inter,"DejaVu Sans",Arial,sans-serif}
+#board{position:absolute;overflow:hidden;transform-origin:top left;background:var(--paper);width:1200px;height:704px}
+.brand{display:flex;align-items:center;gap:9px;letter-spacing:-1.8px;font-size:30px;font-weight:800;color:var(--forest)}
+.bolt{display:grid;place-items:center;width:39px;height:39px;flex:none;background:#e63d09;border-radius:12px}.bolt svg{width:27px;height:27px;fill:#fff19e}
+#login,#workspace{position:absolute;inset:0;transform-origin:50% 50%;overflow:hidden}
+#login{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(125deg,#edf3e8,#fdfefb);align-items:center;z-index:6}
+.login-left{padding:52px 51px 52px 62px}.login-left .brand{font-size:39px;margin-bottom:35px}.login-left .brand .bolt{width:48px;height:48px}.login-left h1{font-size:45px;line-height:1.12;letter-spacing:-2.8px;margin:0 0 17px;max-width:460px}.login-left p{font-size:20px;line-height:1.6;color:#738578;max-width:415px}.login-left .login-sub{display:flex;align-items:center;gap:8px;margin-top:35px;color:#54755e;font-size:17px;font-weight:650}
+.login-wrap{display:grid;justify-items:center;align-items:center;padding:21px}
+.login-card{width:440px;padding:36px 34px;background:white;border:1px solid #dce7d9;border-radius:24px;box-shadow:0 14px 45px #193e3218}
+.login-card h2{margin:0 0 7px;font-size:30px;letter-spacing:-1.1px}.login-card .hint{font-size:17px;color:var(--muted);margin:0 0 25px;line-height:1.4}
+.field{margin:20px 0 0;display:grid;gap:8px;font-size:16px;font-weight:650}
+.input{background:#fafbf9;border:1.7px solid #dce5da;border-radius:9px;padding:13px 15px;font-size:19px;min-height:52px;font-weight:500;color:#315442}.input.password{letter-spacing:4px;color:#4e7257}
+.btn{border:0;text-align:center;border-radius:9px;color:white;background:var(--forest);padding:14px 16px;font-size:18px;font-weight:750;margin-top:23px;position:relative}
+.login-card .demo-note{margin-top:17px;color:#7d8f83;font-size:13px;text-align:center}.security{display:flex;align-items:center;justify-content:center;gap:9px;color:#7b8e80;margin-top:17px;font-size:14px}.security svg{width:17px;height:17px}
+#workspace{display:grid;grid-template-columns:223px 1fr;background:var(--paper);z-index:1}
+aside{background:#fff;border-right:1px solid #e1e7de;padding:25px 15px;display:flex;flex-direction:column}
+aside .brand{font-size:25px;margin:2px 7px 26px}
+aside .brand .bolt{width:32px;height:32px;border-radius:8px}aside .brand svg{width:23px;height:23px}
+.workspace-tag{background:#f4f7f0;border-radius:9px;padding:11px 12px;font-size:16px;font-weight:700;margin-bottom:19px}
+.workspace-tag small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:500}
+.nav-label{margin:10px 9px;font-size:10px;letter-spacing:1.2px;font-weight:750;color:#819486}
+.nav{display:grid;gap:4px}.nav-row{display:flex;align-items:center;gap:10px;font-size:15px;color:#6d8177;padding:11px 10px;border-radius:8px;white-space:nowrap}.nav-row svg{width:20px;height:20px;flex:none;stroke:currentColor}.nav-row.active{font-weight:750;background:#e8f0e5;color:#245c48}
+.aside-profile{margin-top:auto;display:flex;align-items:center;gap:9px;border-top:1px solid #e4e8e0;padding:17px 7px 0;color:#395844}.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;background:#dce9d6;color:#42694a;font-weight:800;font-size:17px}
+.aside-profile strong{font-size:15px}.aside-profile small{display:block;color:#839287;font-size:12px;margin-top:3px}
+.workspace-main{min-width:0;overflow:hidden;display:flex;flex-direction:column}.top{height:61px;padding:0 27px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e1e7df;background:#fdfefa}.crumb{font-size:16px;color:#839386}.crumb b{color:#254936;font-weight:750}.top-right{display:flex;align-items:center;gap:14px;font-size:14px;color:#61806a}.top-right svg{width:20px;height:20px}
+.main{padding:23px 27px 18px;min-height:0;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center;margin:0 0 19px}.eyebrow{letter-spacing:1.5px;font-size:12px;font-weight:750;color:#6d855f}.head h1{letter-spacing:-1.6px;font-size:38px;margin:6px 0 4px;line-height:1.04}.head p{font-size:15px;color:#718478;margin:0}
+.settings{padding:9px 12px;border:1px solid #dfe7db;border-radius:8px;background:#fff;color:#426449;font-size:13px;font-weight:700;white-space:nowrap}
+.personal{display:grid;grid-template-columns:.9fr 1.1fr;gap:19px;padding:18px;background:#fff;border:1px solid #dfe6da;border-radius:13px;margin-bottom:18px}
+.goal{display:grid;align-content:start;gap:10px}.goal-label{font-size:17px;font-weight:750;letter-spacing:-.4px}.goal-numbers{display:flex;align-items:baseline;gap:7px;font-size:15px;color:#7b8e80}.goal-numbers strong{font-size:35px;letter-spacing:-1px;color:#214d35;line-height:1.1}.goal-bar{height:9px;background:#e8eee3;border-radius:10px;overflow:hidden}.goal-fill{height:100%;background:linear-gradient(90deg,#3b7758,#78a26f);border-radius:10px;width:0%}.goal-note{font-size:13px;color:#7d8c7f}
+.inbox{border-left:1px solid #e4ebe1;padding-left:18px;display:grid;align-content:start;gap:9px}.inbox-tabs{display:flex;gap:6px}.tab{font-size:12px;font-weight:700;color:#647c69;padding:7px 10px;background:#f0f3ee;border-radius:99px;white-space:nowrap}.tab.active{background:#deedd8;color:#356445}.inbox-row{display:flex;gap:9px;align-items:center;border-bottom:1px solid #e8eee6;padding:5px 0 8px}.inbox-row:last-child{border:0;padding-bottom:0}.inbox-dot{width:9px;height:9px;border-radius:50%;background:#75a779;flex:none}.inbox-row strong{font-size:14px;display:block}.inbox-row small{font-size:12px;color:#7c8e82;display:block;margin-top:3px}
+.apps-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:11px}.apps-heading h2{font-size:22px;letter-spacing:-.65px;margin:0}.badge{font-size:11px;font-weight:700;padding:6px 9px;border-radius:6px;background:#eaf1e5;color:#5f815d}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.app{padding:12px 13px;background:#fff;border:1px solid #dfe6dc;border-radius:11px;display:grid;gap:5px;min-height:109px;transform:translateY(0);position:relative;overflow:hidden}
+.app-head{display:flex;align-items:center;justify-content:space-between}.app-icon{width:33px;height:33px;border-radius:9px;background:#e6f0e2;color:#2e6846;display:grid;place-items:center}.app-icon svg{width:21px;height:21px}.app-arrow{font-size:17px;color:#7e9e83}.app strong{font-size:16px;letter-spacing:-.4px;line-height:1.06}.app small{font-size:11.5px;color:#7a8c80;line-height:1.23;display:block}.app.highlight{border-color:#88b081;box-shadow:0 3px 14px #2e704a16;background:#fafff9}
+#toast{position:absolute;right:26px;bottom:20px;z-index:8;background:#fff;box-shadow:0 12px 35px #183e2b28;border:1px solid #dfe9db;border-radius:15px;display:flex;align-items:center;gap:12px;padding:14px 20px;opacity:0;transform:translateY(30px);font-weight:750;font-size:18px}.toasticon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#e1efd9;color:#4b8752;font-size:25px}
+#cursor{position:absolute;z-index:9;pointer-events:none;width:28px;height:34px;opacity:0;filter:drop-shadow(0 2px 2px #0003)}
+#veil{position:absolute;inset:0;z-index:10;background:#f7faf5;pointer-events:none;opacity:0}
+.phone#board{width:600px;height:1200px}.phone #login{grid-template-columns:1fr;align-content:center;gap:12px}.phone .login-left{padding:0 36px;text-align:center}.phone .login-left .brand{justify-content:center;margin-bottom:24px;font-size:40px}.phone .login-left h1{font-size:36px;letter-spacing:-1.4px;max-width:100%;margin-bottom:7px}.phone .login-left p{font-size:19px;max-width:none}.phone .login-sub{display:none}.phone .login-wrap{padding:25px 35px}.phone .login-card{width:100%;padding:32px 29px}.phone .login-card h2{font-size:29px}
+.phone #workspace{display:flex;flex-direction:column}.phone aside{display:none}.phone .top{height:96px;padding:34px 24px 10px}.phone .top .crumb{display:none}.phone .top .mobile-brand{display:flex!important}.phone .top .brand{font-size:29px}.phone .top .brand .bolt{width:32px;height:32px}.phone .top-right{gap:10px}.phone .main{padding:22px 24px}.phone .head{margin:0 0 17px}.phone .head h1{font-size:43px}.phone .head p{font-size:17px}.phone .head .eyebrow{font-size:14px}.phone .settings{display:none}.phone .personal{display:block;margin-bottom:21px;padding:18px}.phone .goal-label{font-size:19px}.phone .goal-numbers strong{font-size:43px}.phone .goal-note{font-size:16px}.phone .inbox{border-left:0;border-top:1px solid #e4ebe1;margin-top:16px;padding:12px 0 0;gap:6px}.phone .tab{font-size:14px}.phone .inbox-row strong{font-size:16px}.phone .inbox-row small{font-size:14px}.phone .apps-heading h2{font-size:27px}.phone .apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.phone .app{min-height:116px;padding:12px}.phone .app strong{font-size:21px}.phone .app small{font-size:14px}.phone .app-icon{width:39px;height:39px}.phone .app-icon svg{width:24px;height:24px}.phone .badge{font-size:12px}.phone #toast{left:24px;right:24px;bottom:29px}
+</style></head><body>
+<div id="board"><div id="workspace">
+<aside><div class="brand logo"></div><div class="workspace-tag">My workspace<small>Independent agent</small></div><div class="nav-label">WORKSPACE</div><div class="nav" id="nav"></div><div class="aside-profile"><div class="avatar">D</div><div><strong>Demo agent</strong><small>My profile &amp; billing</small></div></div></aside>
+<div class="workspace-main"><div class="top"><div class="crumb">RealVolt / <b>My workspace</b></div><div class="brand logo mobile-brand" style="display:none"></div><div class="top-right"><span>Notifications</span><div class="avatar">D</div></div></div>
+<div class="main"><div class="head"><div><div class="eyebrow">YOUR REAL ESTATE WORKSPACE</div><h1>My workspace</h1><p>Independent agent · RealVolt</p></div><div class="settings">⚙ Workspace settings</div></div>
+<div class="personal"><div class="goal"><div class="goal-label">Monthly sales goal</div><div class="goal-numbers"><strong>3</strong><span>of 5 firm sales</span></div><div class="goal-bar"><div class="goal-fill" id="goal-fill"></div></div><div class="goal-note">2 sales left this month</div></div>
+<div class="inbox"><div class="inbox-tabs"><span class="tab active">Notifications</span><span class="tab">Upcoming dates</span><span class="tab">Reminders</span></div><div class="inbox-row"><i class="inbox-dot"></i><div><strong>Follow up with buyer</strong><small>CRM follow-up · Today</small></div></div><div class="inbox-row"><i class="inbox-dot"></i><div><strong>Review purchase agreement</strong><small>Transaction reminder · Tomorrow</small></div></div></div></div>
+<div class="apps-heading"><h2>Your applications</h2><span class="badge">AGENT WORKSPACE</span></div><div class="apps" id="apps"></div></div></div></div>
+<div id="login"><div class="login-left"><div class="brand logo"></div><h1>Real estate.<br>Connected.</h1><p>One secure workspace for your relationships, transactions and marketing.</p><div class="login-sub">✓ Your personal workspace</div></div>
+<div class="login-wrap"><div class="login-card"><h2>Sign in to RealVolt</h2><p class="hint">Welcome back. Open your workspace.</p><div class="field">Email address<div class="input">demo@example.com</div></div><div class="field">Password<div class="input password">••••••••</div></div><div class="btn" id="sign-in">Sign in</div><div class="demo-note">Illustrative sign-in · No live account</div></div><div class="security"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Secure workspace access</div></div></div>
+<div id="toast"><span class="toasticon">✓</span> Welcome to RealVolt</div>
+<svg id="cursor" viewBox="0 0 28 35"><path d="M3 2L4 29 11 22 16 32 21 29 16 19 25 18Z" fill="#243e32" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg><div id="veil"></div></div>
+<script>
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),phone=q.get('layout')==='phone',width=phone?600:1200,height=phone?1200:704;
+const board=$('board');if(phone)board.classList.add('phone');
+const bolt='<span class="bolt"><svg viewBox="0 0 24 24"><path d="M13.6 2.6 5.8 13.1h6l-1.5 8.3 8.1-11.2h-6.1l1.3-7.6Z"/></svg></span>realvolt.';
+document.querySelectorAll('.logo').forEach(n=>n.innerHTML=bolt);
+const paths=[
+'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+'<path d="M3 10 12 3l9 7v10H3zM9 20v-6h6v6"/>',
+'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M17 4a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 5v2"/>',
+'<path d="M3 7h7l2 2h9v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="m9 14 2 2 4-4"/>',
+'<path d="m4 20 4-1L21 6l-3-3L5 16zM14 7l3 3M3 21h18"/>',
+'<path d="M3 11 20 4v16L3 14zM7 15l2 6h4l-3-5"/>',
+'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a17 17 0 0 1 0 18M12 3a17 17 0 0 0 0 18"/>',
+'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M16 4v5"/>',
+'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'];
+const icon=i=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[i]+'</svg>';
+$('nav').innerHTML=['My workspace','Applications','CRM','Transactions','SignVolt','Social Studio','Email Centre'].map((v,i)=>'<div class="nav-row '+(i===0?'active':'')+'">'+icon([0,1,2,3,4,5,8][i])+v+'</div>').join('');
+const apps=[['My DDF & Listings','Manage your authorized listings.',1],['Open Houses','Register visitors and capture leads.',7],['Agent Website','Manage your professional website.',6],['Social Studio','Create and manage marketing.',5],['CRM','Contacts and follow-ups.',2],['Transactions','Manage deals and documents.',3],['SignVolt','Prepare and request signatures.',4],['Leaderboard','Track sales performance.',0]];
+$('apps').innerHTML=apps.map(([n,d,i],j)=>'<div class="app" id="app'+j+'"><div class="app-head"><span class="app-icon">'+icon(i)+'</span><span class="app-arrow">↗</span></div><strong>'+n+'</strong><small>'+d+'</small></div>').join('');
+function resize(){const s=Math.min(innerWidth/width,innerHeight/height);board.style.width=width+'px';board.style.height=height+'px';board.style.transform='scale('+s+')';board.style.left=(innerWidth-width*s)/2+'px';board.style.top=(innerHeight-height*s)/2+'px'}addEventListener('resize',resize);resize();
+const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)},p=(a,b,t)=>ease((t-a)/(b-a)),mix=(a,b,k)=>a+(b-a)*k;
+function box(n){const b=n.getBoundingClientRect(),r=board.getBoundingClientRect(),s=r.width/width;return{x:(b.left-r.left)/s,y:(b.top-r.top)/s,w:b.width/s,h:b.height/s}}
+window.renderAt=t=>{
+ const open=p(2.55,3.35,t);$('login').style.opacity=String(1-open);$('login').style.transform='scale('+(1+open*.035)+')';$('workspace').style.opacity=String(.4+.6*open);$('workspace').style.transform='scale('+(.975+.025*open)+')';$('sign-in').textContent=t>=2.25?'Opening workspace…':'Sign in';
+ const target=box($('sign-in')),k=p(.85,2.2,t);$('cursor').style.left=mix(width*.88,target.x+target.w*.5,k)+'px';$('cursor').style.top=mix(height*.83,target.y+target.h*.55,k)+'px';$('cursor').style.opacity=String(p(.6,1,t)*(1-p(2.35,2.65,t)));
+ $('goal-fill').style.width=(60*p(3.25,4.1,t))+'%';
+ document.querySelectorAll('.app').forEach((el,i)=>{const a=p(3.05+i*.10,3.65+i*.10,t);el.style.opacity=String(a);el.style.transform='translateY('+((1-a)*11)+'px)'});
+ const toast=p(3.6,4.05,t)*(1-p(5.8,6.35,t));$('toast').style.opacity=String(toast);$('toast').style.transform='translateY('+((1-toast)*30)+'px)';
+ $('veil').style.opacity=String(p(9.2,9.55,t)*(1-p(9.78,10,t)));
+ if(t>=9.55){window.renderAt(0);$('veil').style.opacity=String(1-p(9.78,10,t))}
+};window.renderAt(0);
+</script></body></html>
