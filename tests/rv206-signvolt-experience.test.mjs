@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {renderSignVoltMail} from '../lib/rv-signvolt-mail-206.ts';
-import {normalizeSigner} from '../lib/rv-signvolt-contacts-206.ts';
+import {findSavedSigners,normalizeSigner} from '../lib/rv-signvolt-contacts-206.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const token='a'.repeat(64),key='signvolt-invite/123/'+createHash('sha256').update(token).digest('hex');
 const url='https://realvolt.ca/sign/#token='+token;
@@ -41,4 +41,24 @@ test('public portal automatically requests code only after valid info; PDF still
  assert.match(portal,/await call\('verify_code',\{code\}\);setSession\(r.session\);await load\(r.session\)/);
  assert.match(edge,/if\(!session\|\|r.session_hash!==await hash\(session\)\|\|Date.parse\(r.session_expires_at\)<=Date.now\(\)\)/);
  assert.match(portal,/resendAt/);
+});
+
+test('saved signers stay hidden until a name is typed, and results match by name only',()=>{
+ const contacts=[{name:'Marie Alice',email:'marie@example.test'},{name:'Alice Bains',email:'alice@example.test'},{name:'José Bains',email:'jose@example.test'},{name:'Ravi Singh',email:'ravi@example.test'}];
+ assert.deepEqual(findSavedSigners(contacts,'   '),[]);
+ assert.deepEqual(findSavedSigners(contacts,'ALI').map(c=>c.name),['Alice Bains','Marie Alice']);
+ assert.deepEqual(findSavedSigners(contacts,'bains jose').map(c=>c.email),['jose@example.test']);
+ assert.deepEqual(findSavedSigners(contacts,'example.test'),[]);
+ assert.deepEqual(findSavedSigners(contacts,'alice',['ALICE@example.test']).map(c=>c.email),['marie@example.test']);
+ assert.equal(findSavedSigners(Array.from({length:12},(_,i)=>({name:'Alice '+i,email:i+'@example.test'})),'Alice').length,6);
+});
+test('minimal popup offers an on-demand accessible autocomplete rather than a permanent contact list',()=>{
+ const dialog=read('app/signvolt-signer-dialog.tsx');
+ assert.doesNotMatch(dialog,/My saved signers|Search my saved signers|sv206-privacy|Add & save signer/);
+ assert.match(dialog,/role="combobox"/);
+ assert.match(dialog,/showMatches&&<div id="sv206-name-options"/);
+ assert.match(dialog,/setName\(contact.name\);setEmail\(contact.email\);setSuggesting\(false\)/);
+ assert.match(dialog,/e.key==='ArrowDown'/);
+ assert.match(dialog,/e.key==='Enter'&&showMatches&&activeIndex>=0/);
+ assert.match(dialog,/setName\(e.target.value\);setSuggesting\(true\)/);
 });
