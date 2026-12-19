@@ -14,7 +14,7 @@ test('only the hero displays three device frames; every product section chooses 
   assert.equal((ensemble.match(/<LaptopDevice /g)||[]).length,1);
   assert.match(ensemble,/slug="hero" kind="tablet"/);
   assert.match(ensemble,/slug="hero" kind="phone"/);
-  assert.match(scene,/: device==='laptop' \? <LaptopDevice slug=\{slug\} priority=\{priority\} paused=\{demoPaused\}\/> : <CompactDevice slug=\{slug\} kind=\{device\}\/>/);
+  assert.match(scene,/: device==='laptop' \? <LaptopDevice slug=\{slug\} priority=\{priority\} paused=\{demoPaused\}\/> : <CompactDevice slug=\{slug\} kind=\{device\} paused=\{demoPaused\}\/>/);
   for(const pair of ["crm: 'laptop'","transactions: 'phone'","signvolt: 'tablet'","marketing: 'phone'","brokerage: 'laptop'"]) assert.ok(src.includes(pair),pair);
   assert.match(src,/<ProductScene slug=\{product.slug\} device=\{homepageDevices\[product.slug\]\}/);
   assert.match(src,/<ProductScene slug=\{product.slug\} priority\/>/);

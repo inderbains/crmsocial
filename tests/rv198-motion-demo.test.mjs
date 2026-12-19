@@ -15,9 +15,9 @@ test('a genuine, efficient local MP4 plays in the original laptop frame with sti
     assert.equal(poster.toString('ascii',8,12),'WEBP');
     assert.ok(poster.length<100_000);
   }
-  assert.match(src,/<video[^>]*src="\/realvolt-crm-motion\.mp4"[^>]*muted loop playsInline preload="none"/);
-  assert.match(src,/poster="\/realvolt-crm-poster\.webp"/);
-  assert.match(src,/const movie=slug==='hero'\|\|slug==='crm'/);
+  assert.match(src,/<video[^>]*src=\{'\/realvolt-'\+slug\+'-motion\.mp4'\}[^>]*muted loop playsInline preload="none"/);
+  assert.match(src,/poster=\{'\/realvolt-'\+slug\+'-poster\.webp'\}/);
+  assert.match(src,/const movie=slug==='hero'\?'crm':slug==='crm'\|\|slug==='brokerage'\?slug:null/);
   assert.match(css,/\.laptopScreenPlane\{[^}]*clip-path:var\(--glass-outline\)/);
   assert.match(css,/\.laptopGlass\[data-screen=brokerage\]/);
 });

@@ -34,6 +34,13 @@ export function ScrollMotion() {
         const eased = focus * focus * (3 - 2 * focus);
         const shift = Math.max(-28, Math.min(28, (viewport * .52 - centre) * .052));
         element.dataset.rvActive = String(bounds.bottom > 0 && bounds.top < viewport);
+        // Start each chapter's entrance only when enough of its stage is in view.
+        // Reset after it leaves so scrolling back replays the same cinematic entrance.
+        if (element.dataset.rvMotion === 'stage') {
+          const visibleHeight = Math.max(0,Math.min(bounds.bottom,viewport)-Math.max(bounds.top,0));
+          if (visibleHeight >= Math.min(bounds.height*.28,viewport*.25)) element.dataset.rvEntered = 'true';
+          else if (bounds.bottom <= 0 || bounds.top >= viewport || !element.hasAttribute('data-rv-entered')) element.dataset.rvEntered = 'false';
+        }
         element.style.setProperty('--rv-scale', preference.matches ? '1' : (0.84 + eased * .19).toFixed(3));
         element.style.setProperty('--rv-shift', preference.matches ? '0px' : shift.toFixed(1) + 'px');
         element.style.setProperty('--rv-focus', preference.matches ? '1' : eased.toFixed(3));
@@ -112,7 +119,7 @@ const laptopGlass = {
 
 /** Only play the local demo while it is visible. Respect user pause choices,
  * reduced-motion settings and background tabs; the still poster is always available. */
-function LaptopMotion({paused}: {paused:boolean}) {
+function ProductMotion({slug,paused}: {slug:TechnologySlug;paused:boolean}) {
   const ref=useRef<HTMLVideoElement>(null);
   useEffect(()=>{
     const video=ref.current;
@@ -133,8 +140,8 @@ function LaptopMotion({paused}: {paused:boolean}) {
     preference.addEventListener('change',sync);
     document.addEventListener('visibilitychange',sync);
     return ()=>{observer?.disconnect();preference.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);video.pause();};
-  },[paused]);
-  return <video ref={ref} className={styles.laptopVideo} src="/realvolt-crm-motion.mp4" poster="/realvolt-crm-poster.webp" muted loop playsInline preload="none" aria-hidden="true"/>;
+  },[slug,paused]);
+  return <video ref={ref} className={styles.laptopVideo} data-demo-module={slug} src={'/realvolt-'+slug+'-motion.mp4'} poster={'/realvolt-'+slug+'-poster.webp'} muted loop playsInline preload="none" aria-hidden="true"/>;
 }
 function LaptopDevice({slug, priority=false, paused=false}: {slug: SceneSlug; priority?: boolean; paused?:boolean}) {
   const outline = 'polygon('+laptopSilhouettes[slug].map(([x,y])=>
@@ -142,7 +149,7 @@ function LaptopDevice({slug, priority=false, paused=false}: {slug: SceneSlug; pr
   ).join(', ')+')';
   const photoStyle = {'--laptop-outline':outline} as CSSProperties;
   const glass=slug==='hero'||slug==='crm'||slug==='brokerage'?laptopGlass[slug]:null;
-  const movie=slug==='hero'||slug==='crm';
+  const movie=slug==='hero'?'crm':slug==='crm'||slug==='brokerage'?slug:null;
   const glassStyle=glass?{
     '--glass-outline':'polygon('+glass.polygon.map(([x,y])=>(x/1672*100).toFixed(3)+'% '+(y/941*100).toFixed(3)+'%').join(', ')+')',
     '--glass-left':(glass.bounds[0]/1672*100)+'%',
@@ -156,8 +163,8 @@ function LaptopDevice({slug, priority=false, paused=false}: {slug: SceneSlug; pr
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className={styles.laptopPhotograph} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
         {glass&&<div className={styles.laptopScreenPlane} style={glassStyle} aria-hidden="true">
-          <div className={styles.laptopGlass} data-screen={movie?'crm':'brokerage'}>
-            {movie&&<LaptopMotion paused={paused}/>}
+          <div className={styles.laptopGlass} data-screen={movie||'crm'}>
+            {movie&&<ProductMotion slug={movie} paused={paused}/>}
           </div>
         </div>}
       </div>
@@ -199,11 +206,12 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
   </div>;
 }
 
-function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
+function CompactDevice({slug, kind, paused=false}: {slug: SceneSlug; kind: 'phone'|'tablet';paused?:boolean}) {
   const name=kind==='phone'?'Phone':'Tablet';
+  const movie=slug==='transactions'||slug==='signvolt'||slug==='marketing'?slug:null;
   return <div className={styles.compactIntro} data-device-kind={kind}>
     <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt CRM pipeline':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
-      <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/><div className={styles.compactHome}/>
+      <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/>{movie&&<div className={styles.compactVideoPlane}><ProductMotion slug={movie} paused={paused}/></div>}<div className={styles.compactHome}/>
     </div>
   </div>;
 }
@@ -211,14 +219,14 @@ function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
 export function ProductScene({slug, priority=false, direction=1, device='laptop'}: {slug: SceneSlug; priority?: boolean; direction?: number; device?: DeviceKind}) {
   const hero=slug==='hero';
   const [demoPaused,setDemoPaused]=useState(false);
-  const hasMotionDemo=hero||(slug==='crm'&&device==='laptop');
+  const hasMotionDemo=hero||slug==='crm'||slug==='brokerage'||device!=='laptop';
   return <figure className={styles.sceneFrame} data-rv-motion={hero?'hero':'stage'} data-rv-direction={direction}>
     <div className={styles.scene} data-hero={hero} data-device={hero?'ensemble':device}>
       {hero ? <div className={styles.heroCluster}>
         <CompactDevice slug="hero" kind="tablet"/>
         <LaptopDevice slug="hero" priority={priority} paused={demoPaused}/>
         <CompactDevice slug="hero" kind="phone"/>
-      </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority} paused={demoPaused}/> : <CompactDevice slug={slug} kind={device}/>}
+      </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority} paused={demoPaused}/> : <CompactDevice slug={slug} kind={device} paused={demoPaused}/>}
       {hasMotionDemo&&<button type="button" className={styles.demoControl} onClick={()=>setDemoPaused(value=>!value)} aria-label={demoPaused?'Play product demo':'Pause product demo'}>{demoPaused?<Play size={13}/>:<Pause size={13}/>}<span>{demoPaused?'Play demo':'Pause demo'}</span></button>}
       <figcaption>Illustrative product preview</figcaption>
     </div>
