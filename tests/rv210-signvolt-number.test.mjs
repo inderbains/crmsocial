@@ -55,3 +55,26 @@ test('finalization reserves once, stamps the PDF before hashing, and writes the 
  assert.match(edge,/Document number: \$\{documentNumber\}/);
  assert.match(edge,/document_number:documentNumber/);
 });
+
+test('default square initials and full signature receive the same complete ID without enlarging the page',async()=>{
+ const base=await blank();
+ const initial={...field('initial',.72,.6,.045,.045/(792/612)),kind:'initials'};
+ const fields=[field('one',.13,.6),initial];
+ const output=await paintPDF(base,fields,signed({one:'Alex Client',initial:'AC'}),'signatures',time,number);
+ const {page,raw}=await contents(output);
+ assert.deepEqual(page.getSize(),{width:612,height:792});
+ assert.equal(raw.split(hex).length-1,2);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,6);
+ assert.equal((raw.match(/3\.5 Tf/g)||[]).length,1);
+ assert.match(raw,/0\.[0-9]+ 0 0 1 [\d.]+ [\d.]+ cm/);
+});
+test('default square initials also receive the frame when drawn as a PNG',async()=>{
+ const initial={...field('initial',.72,.6,.045,.045/(792/612)),kind:'initials'};
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9N0AAAAASUVORK5CYII=';
+ const output=await paintPDF(await blank(),[initial],signed({initial:png}),'signatures',time,number);
+ const {page,raw}=await contents(output);
+ assert.deepEqual(page.getSize(),{width:612,height:792});
+ assert.equal(raw.split(hex).length-1,1);
+ assert.equal((raw.match(/0\.6 w/g)||[]).length,3);
+ assert.match(raw,/\/Image-[\d]+ Do/);
+});
