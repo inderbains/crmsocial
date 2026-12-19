@@ -232,7 +232,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
  {page==='Back Office'&&isBrokerageAdmin&&sectionView!=='Dashboard'&&<div className="actions no-print" style={{margin:'12px 0 16px'}}><button className="btn smallbtn" type="button" onClick={()=>navigateSection('Dashboard')}>← Back to Back Office dashboard</button></div>}
   {page==='My workspace'&&<WorkspaceHome userId={user.id} onSocial={()=>navigate('Overview')} onDdf={()=>navigate('My DDF & Listings')} onOpenHouses={()=>navigate('Open Houses')} onModule={navigate} isBrokerageAdmin={isBrokerageAdmin} independentAgent={independentAgent} onOpenMail={openNotificationMail} notify={notify}/>}
  {page==='Leaderboard'&&hasBrokerage&&<AgentLeaderboard userId={user.id} onBack={()=>navigate('My workspace')}/>}
- {page==='SignVolt'&&<SignVolt userId={user.id} view={sectionView} notify={notify}/>}
+ {page==='SignVolt'&&<SignVolt key={user.id} userId={user.id} view={sectionView} notify={notify}/>}
  {page==='CRM'&&sectionView==='Meta Leads'&&<MetaLeadImport userId={user.id} notify={notify}/>}
  {page==='CRM'&&sectionView==='Showing requests'&&<ShowingInbox userId={user.id} notify={notify}/>}
  {page==='CRM'&&sectionView==='Buyer Matching'&&<BuyerMatching userId={user.id} notify={notify}/>}

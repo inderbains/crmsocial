@@ -1,3 +1,4 @@
+import {renderSignVoltMail} from './rv-signvolt-mail-206';
 import {archiveSentFiles} from './rv-mail-archive-182n';
 import {db,emailOK} from './rv-mail-server';
 import {deliverResend,resendSystemIdentity,type ResendAttachment} from './rv-resend-server';
@@ -35,10 +36,11 @@ export async function managedSignVolt(b:Record<string,unknown>,owner:string):Pro
  const id=String(reserved.data);
  await archiveSentFiles('personal',id,attachments);let providerId:string|undefined;
  let status:'accepted'|'failed'|'unknown'='unknown';
- try{const result=await deliverResend({...sender,to:dest,subject,text,attachments,idempotencyKey:key},process.env.RESEND_API_KEY!);status=result.status;providerId=result.providerId;}catch{status='failed';}
+ try{const result=await deliverResend({...sender,to:dest,subject,text,html:renderSignVoltMail(key,subject,text),attachments,idempotencyKey:key},process.env.RESEND_API_KEY!);status=result.status;providerId=result.providerId;}catch{status='failed';}
  const saved=await store.from('rv_mail_outbox').update({status,provider_id:providerId??null}).eq('id',id).eq('user_id',owner).select('id').maybeSingle();
  if(saved.error||!saved.data)throw new Error('Mail audit update failed; check Resend');
  const logged=await store.from('rv_mail_bridge_attempts').update({status,outbox_id:id}).eq('request_key',key).eq('user_id',owner).select('request_key').maybeSingle();
  if(logged.error||!logged.data||status!=='accepted')throw new Error('Sending not confirmed; check Resend before retrying');
  return Response.json({status,id});
 }
+
