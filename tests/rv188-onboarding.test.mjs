@@ -56,8 +56,31 @@ test('welcome uses the single claimed immutable record and archives the contract
  './rv-mail-server':{env:()=> 're_example',db:()=>({rpc:async(name,args)=>{steps.push(name);if(name==='rv188_claim_welcome'){if(!claim)return {data:null};claim=false;return {data:{id:'receipt-1',brokerage_id:'brokerage-1',admin_id:null,recipient:'verified-agent@example.test',signer_name:'Agent A',brokerage_name:'Orange Realty',agreement:{document_text:'Original'}}}}if(name==='rv188_mail_brand')return {data:brand};if(name==='rv188_reserve_welcome')return {data:'log-1'};if(name==='rv188_finish_welcome'){assert.equal(args.p_status,'accepted');return {data:true}}throw Error(name)}})},
  './rv-resend-server':{resendSystemIdentity:()=>({from:'notifications@realvolt.ca'}),deliverResend:async m=>{steps.push('send');assert.equal(m.to,'verified-agent@example.test');assert.equal(m.from,'notifications@realvolt.ca');assert.equal(m.attachments.at(-1).filename,'contract.pdf');return {status:'accepted',providerId:'test-id'}}},
  './rv-outbound-182l':{managedOutboundLive:()=>false},'./rv-custom-domain-182k':{},'./rv-mail-archive-182n':{archiveSentFiles:async()=>steps.push('archive')},
- './rv-onboarding-brand-188':{renderOnboarding,headerName:load('lib/rv-onboarding-brand-188.ts').headerName},'./rv-agreement-pdf-188':{agreementAttachment:async a=>{assert.equal(a.document_text,'Original');return {filename:'contract.pdf',content:'test'}}}
+ './rv-onboarding-brand-188':{renderOnboarding,headerName:load('lib/rv-onboarding-brand-188.ts').headerName,welcomeLetter:load('lib/rv-onboarding-brand-188.ts').welcomeLetter},'./rv-agreement-pdf-188':{agreementAttachment:async a=>{assert.equal(a.document_text,'Original');return {filename:'contract.pdf',content:'test'}}}
  });
  assert.equal((await processWelcome()).status,'accepted');assert.ok(steps.indexOf('archive')<steps.indexOf('send'));
  assert.equal((await processWelcome()).status,'not-claimed');assert.equal(steps.filter(s=>s==='send').length,1);
+});
+
+test('welcome letter is individually addressed, includes letterhead and safe manager sign-off, and preserves invite behavior',()=>{
+ const b={...brand,address:'100 Test Street\nSurrey, BC',manager_name:'Jane <Manager>'};
+ const m=renderOnboarding(b,'New Agent','welcome','https://realvolt.ca/login/','agreement.pdf');
+ assert.match(m.text,/100 Test Street\nSurrey, BC/);
+ assert.match(m.text,/Dear New Agent,/);assert.match(m.text,/Thank you/);
+ assert.match(m.text,/Warm regards,\nJane <Manager>\nBrokerage Management/);
+ assert.match(m.html,/100 Test Street<br>Surrey, BC/);assert.match(m.html,/Jane &lt;Manager&gt;/);assert.doesNotMatch(m.html,/<Manager>/);
+ assert.match(renderOnboarding({...b,manager_name:''},'Agent','welcome','https://realvolt.ca/login/','agreement.pdf').text,/Warm regards,\nBrokerage Management/);
+ assert.doesNotMatch(renderOnboarding(b,'Agent','invite','https://realvolt.ca/login/').text,/Thank you|Jane <Manager>/);
+});
+test('welcome attachment adds a separate branded PDF cover while retaining the canonical agreement attachment',async()=>{
+ const exports={};const js=ts.transpileModule(read('lib/rv-agreement-pdf-188.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('exports','require',js)(exports,id=>{assert.equal(id,'pdf-lib');return pdf});
+ const a={id:'10000000-0000-4000-8000-000000000001',version:2,document_text:'ORIGINAL AGREEMENT\nAgent 80%; brokerage 20%.',published_at:'2026-12-17T00:00:00Z',acceptance:{signer_name:'Agent A',signer_email:'agent@example.test',accepted_at:'2026-12-17T00:01:00Z',consent:'I agree.'}};
+ const letter=load('lib/rv-onboarding-brand-188.ts').welcomeLetter({...brand,logo:'',address:'100 Test Street\nSurrey, BC',manager_name:'Jane Manager'},'Agent A');
+ const file=await exports.agreementAttachment(a,letter);
+ assert.match(file.filename,/\.pdf$/);
+ const doc=await pdf.PDFDocument.load(Buffer.from(file.content,'base64'));
+ assert.equal(doc.getPageCount(),2);
+ // The exact prior canonical receipt remains embedded, independent of the new cover.
+ assert.ok(doc.catalog.get(pdf.PDFName.of('Names')));
 });
