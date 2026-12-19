@@ -34,15 +34,13 @@ test('signer popup is wired to an authenticated owner-scoped address book',()=>{
  assert.match(builder,/<SignerDialog key=\{userId/);assert.match(builder,/setSignerDialog\(\{\}\)/);
  assert.match(sql,/PRIMARY KEY \(user_id, email\)/);assert.match(sql,/FORCE ROW LEVEL SECURITY/);assert.match(sql,/AS RESTRICTIVE/);assert.match(sql,/WITH CHECK \(user_id = \(SELECT auth.uid\(\)\)\)/);
 });
-test('public portal automatically requests code only after valid info; PDF still requires verified session',()=>{
+test('public portal opens a private invitation directly and PDF still requires its scoped session',()=>{
  const portal=read('app/sign-portal.tsx'),edge=read('supabase/functions/signvolt/index.ts');
  assert.match(portal,/if\(started.current\)return/);
- assert.match(portal,/await call\('info',\{\},raw,''\)[\s\S]+await sendCode\(raw,receipt\)/);
- assert.match(portal,/await call\('verify_code',\{code\}\);setSession\(r.session\);await load\(r.session\)/);
+ assert.match(portal,/await call\('open_link',\{\},link,''\);setSession\(r.session\);const d=await load\(r.session,link\)/);
+ assert.doesNotMatch(portal,/request_code|verify_code|sign-code/);
  assert.match(edge,/if\(!session\|\|r.session_hash!==await hash\(session\)\|\|Date.parse\(r.session_expires_at\)<=Date.now\(\)\)/);
- assert.match(portal,/resendAt/);
 });
-
 test('saved signers stay hidden until a name is typed, and results match by name only',()=>{
  const contacts=[{name:'Marie Alice',email:'marie@example.test'},{name:'Alice Bains',email:'alice@example.test'},{name:'José Bains',email:'jose@example.test'},{name:'Ravi Singh',email:'ravi@example.test'}];
  assert.deepEqual(findSavedSigners(contacts,'   '),[]);
