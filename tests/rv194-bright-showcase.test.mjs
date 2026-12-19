@@ -17,8 +17,8 @@ test('the bright product tour preserves optimized local illustrations and one de
   const laptop=showcase.split('function LaptopDevice')[1].split('function CompactScreen')[0];
   assert.equal((laptop.match(/<img\b/g)||[]).length,1);
   assert.match(laptop,/realvolt-showcase-/);
-  assert.match(laptop,/deviceLid/);
-  assert.match(laptop,/deviceDeck/);
+  assert.match(laptop,/photoLaptop/);
+  assert.match(laptop,/laptopPhotograph/);
   assert.match(showcase,/device=\{homepageDevices\[product.slug\]\}/);
   assert.doesNotMatch(showcase,/floatCard|phoneMock|sceneObjects/);
   assert.match(showcase,/Illustrative product preview/);
@@ -48,4 +48,3 @@ test('the brighter theme is isolated from the sign-in and authenticated workspac
   assert.ok(rules.length>40);
   assert.ok(rules.every(s=>s.split(',').every(part=>part.trim().startsWith('.publicSite'))));
 });
-

@@ -18,6 +18,7 @@ test('only the hero displays three device frames; every product section chooses 
   for(const pair of ["crm: 'laptop'","transactions: 'phone'","signvolt: 'tablet'","marketing: 'phone'","brokerage: 'laptop'"]) assert.ok(src.includes(pair),pair);
   assert.match(src,/<ProductScene slug=\{product.slug\} device=\{homepageDevices\[product.slug\]\}/);
   assert.match(src,/<ProductScene slug=\{product.slug\} priority\/>/);
+  assert.match(src,/const isDashboard = slug==='hero'/);
 });
 
 test('hero devices enter independently from outside the visible stage and remain still with reduced motion',()=>{
@@ -39,4 +40,15 @@ test('transparent sticky top navigation is scoped only to the public marketing s
   assert.match(src,/root.toggleAttribute\('data-rv-scrolled', window.scrollY > 12\)/);
   const landing=read('components/rv-marketing/MarketingLanding.tsx');
   assert.match(landing,/if \(loginOnly\) return <div className=\{styles.site\}>\{authDialog\}<\/div>/);
+});
+
+test('the hero uses real device photographs and overlays responsive screens on a compact WebP frame',()=>{
+  const frame=readFileSync('public/realvolt-device-frames.webp');
+  assert.equal(frame.toString('ascii',0,4),'RIFF');
+  assert.equal(frame.toString('ascii',8,12),'WEBP');
+  assert.ok(frame.length<100_000);
+  assert.match(css,/\.laptopPhotograph\{[^}]*clip-path:var\(--laptop-outline\)/);
+  assert.match(css,/background: url\('\/realvolt-device-frames\.webp'\) no-repeat/);
+  assert.match(css,/\.compactDevice\[data-kind=tablet\]\{background-size:/);
+  assert.match(css,/\.compactDevice\[data-kind=phone\] \.compactScreen\{inset:/);
 });

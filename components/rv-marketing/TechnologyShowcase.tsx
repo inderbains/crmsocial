@@ -90,49 +90,28 @@ const visualDescriptions: Record<SceneSlug,string> = {
   marketing: 'Illustrative RealVolt marketing desktop showing a property listing post and content tools.',
   brokerage: 'Illustrative RealVolt brokerage desktop showing transaction activity and office operations.',
 };
-// The original single-laptop artwork provides the display texture. Each region
-// isolates the actual UI from the photographic background; the frame and keyboard
-// are separate CSS perspective planes, not a flat rotated picture.
-const screenCrops: Record<SceneSlug, readonly [number,number,number,number]> = {
-  hero: [303, 80, 1065, 625],
-  crm: [291, 77, 1091, 660],
-  transactions: [273, 59, 1121, 672],
-  signvolt: [304, 75, 1068, 654],
-  marketing: [294, 82, 1088, 665],
-  brokerage: [264, 86, 1141, 644],
-};
-const keyboardCrops: Record<SceneSlug, readonly [number,number,number,number]> = {
-  hero: [325,744,1020,45],
-  crm: [306,780,1060,44],
-  transactions: [298,783,1072,47],
-  signvolt: [300,771,1070,43],
-  marketing: [320,793,1035,31],
-  brokerage: [300,783,1070,39],
+// Keep the complete photographed laptop intact, including its keyboard,
+// trackpad, natural bezel, and metal reflections. Each polygon follows the
+// original local artwork's outer silhouette (1672 × 941 source pixels).
+// This isolates the hardware without recreating it from geometric CSS parts.
+const laptopSilhouettes: Record<SceneSlug, readonly (readonly [number,number])[]> = {
+  hero: [[290,100],[291,77],[307,61],[329,55],[1344,55],[1366,63],[1380,79],[1385,104],[1395,721],[1391,736],[1496,829],[1499,840],[1496,850],[1484,858],[1450,863],[220,863],[190,859],[178,852],[177,838],[181,828],[282,737],[282,719]],
+  crm: [[273,83],[276,65],[290,49],[311,44],[1361,44],[1382,51],[1395,65],[1400,85],[1412,753],[1407,774],[1511,861],[1517,873],[1516,883],[1503,893],[1468,899],[205,899],[170,893],[157,884],[157,869],[165,858],[266,775],[264,755]],
+  transactions: [[252,76],[254,54],[266,39],[289,30],[1384,30],[1401,37],[1412,52],[1418,72],[1426,747],[1421,770],[1516,863],[1524,876],[1521,887],[1509,896],[1478,901],[202,901],[170,897],[154,888],[153,874],[160,862],[252,772],[248,750]],
+  signvolt: [[283,76],[287,57],[300,44],[321,39],[1360,39],[1377,45],[1389,58],[1395,78],[1407,742],[1401,762],[1504,859],[1512,872],[1509,882],[1496,890],[1465,897],[211,897],[180,893],[164,884],[164,868],[171,857],[276,764],[272,744]],
+  marketing: [[275,88],[278,67],[292,51],[313,46],[1360,46],[1380,54],[1392,69],[1397,88],[1407,762],[1402,784],[1489,849],[1495,860],[1492,875],[1482,884],[1453,891],[220,891],[191,886],[176,875],[175,859],[182,850],[269,785],[267,760]],
+  brokerage: [[246,90],[249,71],[262,56],[282,49],[1387,49],[1404,56],[1418,72],[1423,91],[1430,750],[1427,772],[1512,846],[1521,859],[1520,873],[1509,882],[1478,890],[197,890],[168,884],[154,875],[153,859],[160,848],[242,773],[240,750]],
 };
 function LaptopDevice({slug, priority=false}: {slug: SceneSlug; priority?: boolean}) {
-  const [left,top,width,height] = screenCrops[slug];
-  const [keyLeft,keyTop,keyWidth,keyHeight] = keyboardCrops[slug];
-  const texture = {
-    '--keyboard-image': 'url(/realvolt-showcase-'+slug+'.webp)',
-    '--keyboard-width': (1672/keyWidth*100)+'%',
-    '--keyboard-height': (941/keyHeight*100)+'%',
-    '--keyboard-x': (keyLeft/(1672-keyWidth)*100)+'%',
-    '--keyboard-y': (keyTop/(941-keyHeight)*100)+'%',
-    '--texture-width': (1672/width*100)+'%',
-    '--texture-height': (941/height*100)+'%',
-    '--texture-left': (-left/width*100)+'%',
-    '--texture-top': (-top/height*100)+'%',
-  } as CSSProperties;
-  return <div className={styles.deviceIntro} data-device-kind="laptop" style={texture}>
+  const outline = 'polygon('+laptopSilhouettes[slug].map(([x,y])=>
+    (x/1672*100).toFixed(3)+'% '+(y/941*100).toFixed(3)+'%'
+  ).join(', ')+')';
+  const photoStyle = {'--laptop-outline':outline} as CSSProperties;
+  return <div className={styles.deviceIntro} data-device-kind="laptop" style={photoStyle}>
     <div className={styles.device}>
-      <div className={styles.deviceLid}>
-        <div className={styles.deviceDisplay}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.productImage} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
-        </div>
-      </div>
-      <div className={styles.deviceDeck} aria-hidden="true">
-        <div className={styles.keyboard}/><div className={styles.trackpad}/><div className={styles.deckLip}/>
+      <div className={styles.photoLaptop}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.laptopPhotograph} src={'/realvolt-showcase-'+slug+'.webp'} width={1672} height={941} alt={visualDescriptions[slug]} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':undefined} decoding="async"/>
       </div>
     </div>
   </div>;
@@ -141,12 +120,11 @@ function LaptopDevice({slug, priority=false}: {slug: SceneSlug; priority?: boole
 // Purpose-built compact layouts, not squeezed desktop screenshots. Sample data
 // matches the illustrative marketing artwork and is not a live account.
 function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
-  const isTablet = kind==='tablet';
   const isSigning = slug==='signvolt';
   const isMarketing = slug==='marketing';
-  const isDashboard = slug==='hero' && isTablet;
+  const isDashboard = slug==='hero';
   const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'Dashboard' : 'Transactions';
-  return <div className={styles.compactScreen} aria-hidden="true">
+  return <div className={styles.compactScreen} data-screen-kind={kind} data-dashboard={isDashboard} aria-hidden="true">
     <div className={styles.compactStatus}><span>9:41</span><span>••• ▰</span></div>
     <div className={styles.compactHeader}><span className={styles.compactBrand}><span>ϟ</span> {isSigning?'SignVolt':'RealVolt'}</span><span className={styles.compactAvatar}>R</span></div>
     <div className={styles.compactBody}>
@@ -169,7 +147,7 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
 function CompactDevice({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) {
   const name=kind==='phone'?'Phone':'Tablet';
   return <div className={styles.compactIntro} data-device-kind={kind}>
-    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?(kind==='tablet'?'RealVolt dashboard':'RealVolt transactions'):slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
+    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt dashboard':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
       <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/><div className={styles.compactHome}/>
     </div>
   </div>;
@@ -237,4 +215,3 @@ export function TechnologyDetail({product}: {product: TechnologyProduct}) {
     <footer className={styles.detailFooter}><a href="/"><RealVoltLogo onDark size="small"/></a><a href="/#pricing">View plans</a><a href="/login/">Log in</a></footer>
   </div>;
 }
-
