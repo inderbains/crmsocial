@@ -54,7 +54,7 @@ test('finalization reserves once, stamps the PDF before hashing, and writes the 
  assert.match(edge,/if\(e.status==='Completed'\)\{await deliverCompleted\(e\);return e;\}/);
  assert.match(edge,/db.rpc\('rv210_reserve_document_number',\{p_envelope:e.id\}\)/);
  assert.match(edge,/const documentNumber=reserved.data;const output=await paintPDF\(source,e.fields,recipients,'signatures',e.completed_at,documentNumber\),digest=await sha256\(output\)/);
- assert.match(edge,/Document number: \$\{documentNumber\}/);
+ assert.match(edge,/activityCertificatePDF\(\{envelope:e,recipients,documentNumber,finalDigest:digest,openedEvents:opened.data\|\|\[\]\}\)/);
  assert.match(edge,/document_number:documentNumber/);
 });
 

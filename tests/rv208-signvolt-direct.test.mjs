@@ -15,7 +15,8 @@ let edge=read('supabase/functions/signvolt/index.ts')
  .replace("import {createClient} from '@supabase/supabase-js';","const createClient=()=>globalThis.__rv208DB;")
  .replace("import {PDFDocument} from 'pdf-lib';","const PDFDocument={};")
  .replace("import {sha256,validateFields,validateValues,paintPDF,consentText} from '../_shared/signvolt/pdf.mjs';","const sha256=async(v)=>globalThis.__rv208hash(v),validateFields=()=>{},validateValues=()=>{},paintPDF=async()=>new Uint8Array(),consentText='Consent required';")
- .replace("import {textPDF} from '../_shared/pdf.mjs';","const textPDF=async()=>new Uint8Array();");
+ .replace("import {textPDF} from '../_shared/pdf.mjs';","const textPDF=async()=>new Uint8Array();")
+ .replace("import {activityCertificatePDF} from '../_shared/signvolt/certificate.mjs';","const activityCertificatePDF=async()=>new Uint8Array();");
 globalThis.__rv208hash=v=>createHash('sha256').update(v).digest('hex');
 await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(edge,{mode:'transform'})).toString('base64'));
 function setup(){
@@ -68,7 +69,7 @@ test('audit distinguishes invitation access from actual OTP verification and sig
  assert.match(sql,/r.token_hash IS DISTINCT FROM invitation_hash/);assert.match(sql,/FOR UPDATE/);
  assert.doesNotMatch(sql,/verified_at\s*=/);
  assert.match(sql,/otp_verified',false/);
- assert.match(edgeSource,/Email code verified: \$\{r.verified_at\|\|'Not performed'\}/);
+ assert.match(read('supabase/functions/_shared/signvolt/certificate.mjs'),/\['Email code verified',r.verified_at\?timestamp\(r.verified_at\):'Not performed'\]/);
  assert.match(portal,/if\(mark&&!values\[f.id\]\)setValues/);
  assert.match(portal,/await call\('submit',\{legal_name:name,values,consent\}\)/);
  assert.match(pad,/Remember this \{kind\} on this device/);
