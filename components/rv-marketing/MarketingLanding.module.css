@@ -220,73 +220,73 @@
 
 /* RV194: luminous editorial layout. One visual in each product chapter; no floating collage. */
 /* The public-only wrapper deliberately excludes the shared login/recovery dialog. */
-.publicSite{color:var(--ink);--forest:#26345a;--deep:#17233e;--lime:#e9edff;--orange:#5262e9;--cream:#f5f8fd;--ink:#142037;--muted:#58677c;--line:#dce4f0}
-.publicSite .topbar{border-color:#e4eaf3}
-.publicSite .desktopNav a,.publicSite .signinBtn{color:#34445c}
-.publicSite .desktopNav a:hover{color:#5262e9}
-.publicSite .primaryBtn{border-radius:999px;background:#26345a;border-color:#26345a;color:#fff}
-.publicSite .primaryBtn:hover{background:#4557d9;border-color:#4557d9}
-.publicSite .scrollProgress{background:#6877f2}
-.publicSite .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(20px,3vh,38px);min-height:calc(100vh - 82px);min-height:calc(100svh - 82px);padding:42px 0 30px;background:linear-gradient(180deg,#fff 0%,#f8faff 45%,#edf3ff 100%);color:var(--ink)}
+.publicSite{color:var(--ink);--forest:#193e32;--deep:#162f27;--lime:#e8f0e5;--orange:#235e49;--cream:#f4f7f1;--ink:#18342e;--muted:#62756b;--line:#dae5da}
+.publicSite .topbar{border-color:#e5ece3}
+.publicSite .desktopNav a,.publicSite .signinBtn{color:#39574a}
+.publicSite .desktopNav a:hover{color:#235e49}
+.publicSite .primaryBtn{border-radius:999px;background:#193e32;border-color:#193e32;color:#fff}
+.publicSite .primaryBtn:hover{background:#347457;border-color:#347457}
+.publicSite .scrollProgress{background:#479565}
+.publicSite .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(20px,3vh,38px);min-height:calc(100vh - 82px);min-height:calc(100svh - 82px);padding:42px 0 30px;background:linear-gradient(180deg,#fff 0%,#f8fbf6 45%,#e9f2e6 100%);color:var(--ink)}
 .publicSite .hero .maxWidth{margin:0 auto;width:min(100% - 48px,1200px)}
 .publicSite .heroGrid{display:block;width:100%}
 .publicSite .heroContent{width:100%;max-width:100%;text-align:center;padding:0}
-.publicSite .eyebrow{margin-bottom:16px;color:#546381;letter-spacing:1.35px}
+.publicSite .eyebrow{margin-bottom:16px;color:#54705d;letter-spacing:1.35px}
 .publicSite .eyebrowDot{display:none}
-.publicSite .heroContent h1{font-size:clamp(47px,6.2vw,91px);letter-spacing:-.066em;line-height:1.02;color:#142037;margin-bottom:18px}
-.publicSite .heroContent h1 em{color:#5262e9;font-style:normal}
-.publicSite .heroContent>p{margin:0 auto;font-size:clamp(15px,1.5vw,18px);max-width:690px;color:#58677c;line-height:1.55}
+.publicSite .heroContent h1{font-size:clamp(47px,6.2vw,91px);letter-spacing:-.066em;line-height:1.02;color:#18342e;margin-bottom:18px}
+.publicSite .heroContent h1 em{color:#235e49;font-style:normal}
+.publicSite .heroContent>p{margin:0 auto;font-size:clamp(15px,1.5vw,18px);max-width:690px;color:#62756b;line-height:1.55}
 .publicSite .heroButtons{justify-content:center;gap:12px;margin-top:22px}
-.publicSite .heroButtons .primaryBtn{background:#26345a;border:1px solid #26345a;color:#fff!important;padding:14px 21px}
-.publicSite .heroButtons .primaryBtn:hover{background:#4557d9;border-color:#4557d9}
-.publicSite .hero .secondaryBtn{background:#fff;border:1px solid #dce4f0;color:#26345a;padding:14px 20px}
-.publicSite .hero .secondaryBtn:hover{background:#e9edff;color:#26345a}
+.publicSite .heroButtons .primaryBtn{background:#193e32;border:1px solid #193e32;color:#fff!important;padding:14px 21px}
+.publicSite .heroButtons .primaryBtn:hover{background:#347457;border-color:#347457}
+.publicSite .hero .secondaryBtn{background:#fff;border:1px solid #dae5da;color:#193e32;padding:14px 20px}
+.publicSite .hero .secondaryBtn:hover{background:#e8f0e5;color:#193e32}
 .publicSite .heroVisual{position:relative;inset:auto;pointer-events:auto;display:block;flex:0 1 auto;width:min(1120px,calc(100% - 64px),calc((100svh - 385px) * 1.777));min-width:min(100% - 64px,520px);max-width:none;min-height:0;margin:0 auto;aspect-ratio:1672/941;overflow:visible;border-radius:24px;--rv-scale:1;--rv-shift:0px;--rv-focus:1}
 .publicSite .heroVisual::after{content:none}
-.publicSite .heroImage{display:block;object-fit:contain;object-position:center;width:100%;height:auto;aspect-ratio:1672/941;border-radius:24px;box-shadow:0 20px 65px #273e761a;scale:var(--rv-scale);translate:0 var(--rv-shift);transform-origin:center;transition:scale .1s linear,translate .1s linear;will-change:scale}
-.publicSite .previewLabel{bottom:12px;right:15px;background:#ffffffdb;color:#3d4a61;backdrop-filter:blur(8px);font-size:10px}
-.publicSite .sectionKicker,.publicSite .planHeader,.publicSite .calcEyebrow{color:#5262e9}
-.publicSite .sectionHeading h2,.publicSite .solutionsIntro h2,.publicSite .pricingHeading h2,.publicSite .finalCta h2{color:#142037}
-.publicSite .solutionsSection{background:#f5f8fd}
-.publicSite .solutionCard,.publicSite .solutionDark{background:#fff;border:1px solid #dde5f1;box-shadow:0 15px 40px #203a6a08}
-.publicSite .solutionDark{background:#eef2ff}
-.publicSite .solutionTop,.publicSite .solutionDark .solutionTop{color:#536580}
-.publicSite .solutionTop>span:first-child,.publicSite .solutionDark .solutionTop>span:first-child,.publicSite .planIcon,.publicSite .featuredPrice .planIcon{background:#e8edff;color:#5262e9}
-.publicSite .solutionCard h3,.publicSite .solutionDark h3{color:#142037}
-.publicSite .solutionCard p,.publicSite .solutionDark p{color:#58677c}
-.publicSite .solutionCard a,.publicSite .solutionDark a{color:#3746c4;background:#f1f4ff}
-.publicSite .pricingHeading p{color:#58677c}
-.publicSite .priceCard,.publicSite .featuredPrice{color:#142037;border-color:#dce4f0;box-shadow:0 10px 38px #223c7410}
-.publicSite .featuredPrice{background:#f1f4ff;border-color:#b6c4f2}
-.publicSite .priceCard h3,.publicSite .featuredPrice h3,.publicSite .featuredPrice .price strong{color:#142037}
-.publicSite .priceCard>p,.publicSite .featuredPrice>p,.publicSite .price>span,.publicSite .featuredPrice .price>span{color:#58677c}
-.publicSite .featuredPrice .planHeader{color:#5262e9}
-.publicSite .priceRule,.publicSite .featuredPrice .priceRule{background:#dce4f0}
-.publicSite .priceFeatures>div,.publicSite .featuredPrice .priceFeatures>div{color:#34445c}
-.publicSite .priceFeatures svg,.publicSite .featuredPrice .priceFeatures svg{color:#5262e9}
-.publicSite .priceAction,.publicSite .featuredPrice .priceAction{background:#26345a;color:#fff;border-color:#26345a}
-.publicSite .priceAction:hover,.publicSite .featuredPrice .priceAction:hover{background:#4557d9;color:#fff}
-.publicSite .mostPopular{background:#e2e8ff;color:#3746c4}
-.publicSite .seatCalculator{background:#f8faff;border-color:#dce4f0}
-.publicSite .seatCalculator strong,.publicSite .calcTotal strong,.publicSite .calcInputs input{color:#26345a}
-.publicSite .seatCalculator p,.publicSite .calcInputs label,.publicSite .calcTotal span,.publicSite .priceNote{color:#58677c!important}
-.publicSite .calcInputs input{border-color:#c7d2e4}
-.publicSite .finalCta{background:#eef3ff}
-.publicSite .finalCta p{color:#58677c}
-.publicSite .finalButton{background:#26345a}
-.publicSite .finalButton:hover{background:#4557d9}
-.publicSite .footer{background:#17233e;color:#e1e8f6}
-.publicSite .footer .maxWidth>span,.publicSite .footer a{color:#e1e8f6}
-.publicSite .mobileToggle{background:#f3f6fc;color:#26345a;border-color:#dce4f0}
-.publicSite .mobileNav a,.publicSite .mobileNav button{color:#26345a;border-color:#e4eaf3}
+.publicSite .heroImage{display:block;object-fit:contain;object-position:center;width:100%;height:auto;aspect-ratio:1672/941;border-radius:24px;box-shadow:0 20px 65px #21452e1a;scale:var(--rv-scale);translate:0 var(--rv-shift);transform-origin:center;transition:scale .1s linear,translate .1s linear;will-change:scale}
+.publicSite .previewLabel{bottom:12px;right:15px;background:#ffffffdb;color:#476251;backdrop-filter:blur(8px);font-size:10px}
+.publicSite .sectionKicker,.publicSite .planHeader,.publicSite .calcEyebrow{color:#235e49}
+.publicSite .sectionHeading h2,.publicSite .solutionsIntro h2,.publicSite .pricingHeading h2,.publicSite .finalCta h2{color:#18342e}
+.publicSite .solutionsSection{background:#f4f7f1}
+.publicSite .solutionCard,.publicSite .solutionDark{background:#fff;border:1px solid #e0e9de;box-shadow:0 15px 40px #264b3208}
+.publicSite .solutionDark{background:#eef5eb}
+.publicSite .solutionTop,.publicSite .solutionDark .solutionTop{color:#5d7765}
+.publicSite .solutionTop>span:first-child,.publicSite .solutionDark .solutionTop>span:first-child,.publicSite .planIcon,.publicSite .featuredPrice .planIcon{background:#e5efe2;color:#235e49}
+.publicSite .solutionCard h3,.publicSite .solutionDark h3{color:#18342e}
+.publicSite .solutionCard p,.publicSite .solutionDark p{color:#62756b}
+.publicSite .solutionCard a,.publicSite .solutionDark a{color:#285f45;background:#eff5ed}
+.publicSite .pricingHeading p{color:#62756b}
+.publicSite .priceCard,.publicSite .featuredPrice{color:#18342e;border-color:#dae5da;box-shadow:0 10px 38px #254e3410}
+.publicSite .featuredPrice{background:#eff5ed;border-color:#b7d1b6}
+.publicSite .priceCard h3,.publicSite .featuredPrice h3,.publicSite .featuredPrice .price strong{color:#18342e}
+.publicSite .priceCard>p,.publicSite .featuredPrice>p,.publicSite .price>span,.publicSite .featuredPrice .price>span{color:#62756b}
+.publicSite .featuredPrice .planHeader{color:#235e49}
+.publicSite .priceRule,.publicSite .featuredPrice .priceRule{background:#dae5da}
+.publicSite .priceFeatures>div,.publicSite .featuredPrice .priceFeatures>div{color:#39574a}
+.publicSite .priceFeatures svg,.publicSite .featuredPrice .priceFeatures svg{color:#235e49}
+.publicSite .priceAction,.publicSite .featuredPrice .priceAction{background:#193e32;color:#fff;border-color:#193e32}
+.publicSite .priceAction:hover,.publicSite .featuredPrice .priceAction:hover{background:#347457;color:#fff}
+.publicSite .mostPopular{background:#dcebd9;color:#285f45}
+.publicSite .seatCalculator{background:#f8fbf6;border-color:#dae5da}
+.publicSite .seatCalculator strong,.publicSite .calcTotal strong,.publicSite .calcInputs input{color:#193e32}
+.publicSite .seatCalculator p,.publicSite .calcInputs label,.publicSite .calcTotal span,.publicSite .priceNote{color:#62756b!important}
+.publicSite .calcInputs input{border-color:#c9d9c8}
+.publicSite .finalCta{background:#edf4ea}
+.publicSite .finalCta p{color:#62756b}
+.publicSite .finalButton{background:#193e32}
+.publicSite .finalButton:hover{background:#347457}
+.publicSite .footer{background:#162f27;color:#e1ede3}
+.publicSite .footer .maxWidth>span,.publicSite .footer a{color:#e1ede3}
+.publicSite .mobileToggle{background:#f3f7f0;color:#193e32;border-color:#dae5da}
+.publicSite .mobileNav a,.publicSite .mobileNav button{color:#193e32;border-color:#e5ece3}
 @media(max-width:850px){.publicSite .hero{min-height:calc(100vh - 72px);min-height:calc(100svh - 72px);padding:38px 0 30px;gap:28px}.publicSite .hero .maxWidth{width:min(100% - 36px,680px)}.publicSite .heroContent h1{font-size:clamp(43px,8vw,65px)}.publicSite .heroVisual{width:min(100% - 36px,680px);min-width:0;aspect-ratio:1672/941;margin:0 auto}.publicSite .heroImage{border-radius:18px}.publicSite .heroVisual::after{content:none}}
 @media(max-width:580px){.publicSite .hero{gap:23px;padding:35px 0 25px}.publicSite .heroContent h1{font-size:clamp(42px,10.6vw,57px);letter-spacing:-.06em}.publicSite .heroContent>p{font-size:15px}.publicSite .heroButtons{align-items:center;flex-direction:row;flex-wrap:wrap;gap:8px;margin-top:19px}.publicSite .heroButtons .primaryBtn,.publicSite .hero .secondaryBtn{width:auto;justify-content:center;padding:12px 16px;font-size:12px}.publicSite .heroVisual{width:calc(100% - 30px);aspect-ratio:1672/941}.publicSite .previewLabel{font-size:8px;bottom:7px;right:8px}}
 @media(prefers-reduced-motion:reduce){.publicSite .heroImage{scale:1!important;translate:none!important;transition:none!important}}
 
 /* RV195: public-only immersive arrival. The login/recovery UI is outside this wrapper. */
-.publicSite .hero{gap:clamp(10px,1.8vh,24px);padding:clamp(24px,4vh,46px) 0 16px;min-height:calc(100svh - 82px);background:radial-gradient(ellipse at 52% 78%,#dce7ff 0%,#f7faff 49%,#fff 86%)}
+.publicSite .hero{gap:clamp(10px,1.8vh,24px);padding:clamp(24px,4vh,46px) 0 16px;min-height:calc(100svh - 82px);background:radial-gradient(ellipse at 52% 78%,#dae9d9 0%,#f5faf3 49%,#fff 86%)}
 .publicSite .heroContent h1{font-size:clamp(48px,6.8vw,102px);letter-spacing:-.072em;margin:0 0 14px}
-.publicSite .heroContent h1 em{color:#5262e9}
+.publicSite .heroContent h1 em{color:#235e49}
 .publicSite .eyebrow{font-size:10px;letter-spacing:.10em;margin-bottom:13px}
 .publicSite .heroButtons{margin-top:18px}
 .publicSite .heroVisual{width:min(1100px,calc(100% - 42px),calc((100svh - 398px)*2.12));min-width:min(100% - 42px,480px);max-width:none;aspect-ratio:auto;overflow:visible;position:relative}
@@ -305,7 +305,7 @@
 
 /* RV196: transparent sticky navigation and an uncluttered multi-device hero. */
 .publicSite .topbar{background:transparent;border-bottom-color:transparent;backdrop-filter:blur(20px) saturate(125%);-webkit-backdrop-filter:blur(20px) saturate(125%)}
-.publicSite .mobileToggle{background:#ffffff50;border-color:#dce4f0}
+.publicSite .mobileToggle{background:#ffffff50;border-color:#dae5da}
 .publicSite .heroVisual{width:min(1220px,calc(100% - 36px),calc((100svh - 355px)*2.05));min-width:min(100% - 36px,520px)}
 @media(max-width:850px){.publicSite .heroVisual{width:min(100% - 30px,740px);min-width:0}}
 @media(max-width:460px){.publicSite .heroVisual{width:calc(100% - 20px);min-width:0}}

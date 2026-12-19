@@ -12,7 +12,7 @@ test('each module uses a distinct efficient, playable local H.264 MP4 with a sta
     const b=assets[i];assert.equal(b.toString('ascii',4,8),'ftyp',slug);assert.ok(b.includes(Buffer.from('avc1')),slug);assert.ok(b.indexOf('moov')<b.indexOf('mdat'),slug);
     const poster=readFileSync('public/realvolt-'+slug+'-poster.webp');assert.equal(poster.toString('ascii',8,12),'WEBP',slug);
   });
-  assert.match(source,/const movie=slug==='transactions'\|\|slug==='signvolt'\|\|slug==='marketing'\?slug:null/);
+  assert.match(source,/const movie=slug==='hero'\?'workspace-mobile':slug==='transactions'\|\|slug==='signvolt'\|\|slug==='marketing'\?slug:null/);
   assert.match(source,/compactVideoPlane[^>]*><ProductMotion slug=\{movie\}/);
   assert.match(source,/laptopGlass[^>]*>[\s\S]*?<ProductMotion slug=\{movie\}/);
   assert.match(source,/data-demo-module=\{slug\}/);

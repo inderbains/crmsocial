@@ -76,9 +76,10 @@ export function ScrollMotion() {
   return null;
 }
 
-// Product illustrations are local. The hero alone combines three independent device frames.
+// Product illustrations are local. The hero combines two independently animated device frames.
 type SceneSlug = TechnologySlug | 'hero';
 type DeviceKind = 'laptop' | 'phone' | 'tablet';
+type DemoSlug = TechnologySlug | 'workspace' | 'workspace-mobile';
 
 // Match each workflow to a device on the public homepage. The technology detail
 // pages retain their existing laptop previews.
@@ -90,7 +91,7 @@ const homepageDevices: Record<TechnologySlug,DeviceKind> = {
   brokerage: 'laptop',
 };
 const visualDescriptions: Record<SceneSlug,string> = {
-  hero: 'Illustrative RealVolt CRM lead pipeline and follow-up demo.',
+  hero: 'Illustrative RealVolt sign-in and My workspace demonstration.',
   crm: 'Illustrative RealVolt CRM desktop with animated lead pipeline and follow-up reminders.',
   transactions: 'Illustrative RealVolt transaction desktop showing a property, deal milestones and documents.',
   signvolt: 'Illustrative SignVolt desktop showing an agreement and signing progress.',
@@ -119,7 +120,7 @@ const laptopGlass = {
 
 /** Only play the local demo while it is visible. Respect user pause choices,
  * reduced-motion settings and background tabs; the still poster is always available. */
-function ProductMotion({slug,paused}: {slug:TechnologySlug;paused:boolean}) {
+function ProductMotion({slug,paused}: {slug:DemoSlug;paused:boolean}) {
   const ref=useRef<HTMLVideoElement>(null);
   useEffect(()=>{
     const video=ref.current;
@@ -135,7 +136,7 @@ function ProductMotion({slug,paused}: {slug:TechnologySlug;paused:boolean}) {
     const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
       visible=entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>.15);
       sync();
-    },{threshold:[0,.15,.4]});
+    },{threshold:[0,.15,.4],rootMargin:'-130px 0px 0px 0px'});
     if(observer)observer.observe(video);else{visible=true;sync();}
     preference.addEventListener('change',sync);
     document.addEventListener('visibilitychange',sync);
@@ -149,7 +150,7 @@ function LaptopDevice({slug, priority=false, paused=false}: {slug: SceneSlug; pr
   ).join(', ')+')';
   const photoStyle = {'--laptop-outline':outline} as CSSProperties;
   const glass=slug==='hero'||slug==='crm'||slug==='brokerage'?laptopGlass[slug]:null;
-  const movie=slug==='hero'?'crm':slug==='crm'||slug==='brokerage'?slug:null;
+  const movie=slug==='hero'?'workspace':slug==='crm'||slug==='brokerage'?slug:null;
   const glassStyle=glass?{
     '--glass-outline':'polygon('+glass.polygon.map(([x,y])=>(x/1672*100).toFixed(3)+'% '+(y/941*100).toFixed(3)+'%').join(', ')+')',
     '--glass-left':(glass.bounds[0]/1672*100)+'%',
@@ -178,12 +179,12 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
   const isSigning = slug==='signvolt';
   const isMarketing = slug==='marketing';
   const isDashboard = slug==='hero';
-  const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'Lead pipeline' : 'Transactions';
+  const title = isSigning ? 'Review & sign' : isMarketing ? 'Social Studio' : isDashboard ? 'My workspace' : 'Transactions';
   return <div className={styles.compactScreen} data-screen-kind={kind} data-dashboard={isDashboard} aria-hidden="true">
     <div className={styles.compactStatus}><span>9:41</span><span>••• ▰</span></div>
     <div className={styles.compactHeader}><span className={styles.compactBrand}><span>ϟ</span> {isSigning?'SignVolt':'RealVolt'}</span><span className={styles.compactAvatar}>R</span></div>
     <div className={styles.compactBody}>
-      <div className={styles.compactHeading}><strong>{title}</strong><span>{isSigning?'Agreement awaiting signature':isMarketing?'Create and share your listings':isDashboard?'Your workspace':'Keep every deal moving'}</span></div>
+      <div className={styles.compactHeading}><strong>{title}</strong><span>{isSigning?'Agreement awaiting signature':isMarketing?'Create and share your listings':isDashboard?'Independent agent':'Keep every deal moving'}</span></div>
       {isSigning ? <><div className={styles.compactDocument}>
         <span className={styles.compactDocTop}>REALVOLT &nbsp; / &nbsp; SIGNVOLT</span><strong>Purchase agreement</strong><span>Rivermere Estate</span>
         <div className={styles.compactDocLines}>{[100,90,96,72,86].map((width,i)=><i key={i} style={{width:width+'%'}}/>)}</div>
@@ -191,11 +192,10 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
         </div><div className={styles.compactRow}><span>✓ &nbsp; Prepared</span><span>1 of 2 signed</span></div><div className={styles.compactButton}>Review document →</div></>
       : isMarketing ? <><div className={styles.compactCard}><div className={styles.compactRow}><strong>Listing social post</strong><span>•••</span></div><div className={styles.compactPhoto} data-photo="marketing"/><strong>Just listed</strong><span>4 beds · 3.5 baths</span><div className={styles.compactRow}><span>♥ &nbsp; ◇ &nbsp; ↗</span><span>Draft</span></div></div><div className={styles.compactButton}>Create content ＋</div></>
       : isDashboard ? <>
-        <div className={styles.compactStats}><div><span>New leads</span><strong>12</strong></div><div><span>Follow-ups</span><strong>8</strong></div></div>
-        <div className={styles.compactPipeline}>
-          <div className={styles.compactLane}><strong><i/>New</strong><div><b>A</b><span><strong>Amelia K.</strong><small>Buyer inquiry</small></span></div><div><b>J</b><span><strong>Jordan P.</strong><small>Follow-up</small></span></div></div>
-          <div className={styles.compactLane}><strong><i/>Contacted</strong><div><b>M</b><span><strong>Morgan L.</strong><small>Buyer inquiry</small></span></div></div>
-          <div className={styles.compactLane}><strong><i/>Showing</strong><div><b>A</b><span><strong>Alex M.</strong><small>Buyer inquiry</small></span></div></div>
+        <div className={styles.compactGoal}><small>Monthly sales goal</small><strong>3 of 5</strong><div className={styles.compactGoalTrack}><span/></div><small>2 sales left this month</small></div>
+        <div className={styles.compactHeading}><span>Your applications</span></div>
+        <div className={styles.compactWorkspaceApps}>
+          {['CRM','Transactions','SignVolt','Social Studio','Open Houses','Agent Website'].map((name,i)=><div className={styles.compactWorkspaceApp} key={name}><i>{['♙','▤','✎','◈','⌂','◉'][i]}</i><strong>{name}</strong></div>)}
         </div>
       </> : <><div className={styles.compactStats}><div><span>Active listings</span><strong>28</strong></div><div><span>Transactions</span><strong>12</strong></div></div>
         <div className={styles.compactCard}><div className={styles.compactPhoto} data-photo="hero"/><strong>Rivermere Estate</strong><span>Accepted offer</span></div>
@@ -208,9 +208,9 @@ function CompactScreen({slug, kind}: {slug: SceneSlug; kind: 'phone'|'tablet'}) 
 
 function CompactDevice({slug, kind, paused=false}: {slug: SceneSlug; kind: 'phone'|'tablet';paused?:boolean}) {
   const name=kind==='phone'?'Phone':'Tablet';
-  const movie=slug==='transactions'||slug==='signvolt'||slug==='marketing'?slug:null;
+  const movie=slug==='hero'?'workspace-mobile':slug==='transactions'||slug==='signvolt'||slug==='marketing'?slug:null;
   return <div className={styles.compactIntro} data-device-kind={kind}>
-    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt CRM pipeline':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
+    <div className={styles.compactDevice} data-kind={kind} role="img" aria-label={name+' illustrative '+(slug==='hero'?'RealVolt sign-in and My workspace':slug==='signvolt'?'SignVolt signing':slug==='marketing'?'Social Studio':'transaction')+' preview'}>
       <div className={styles.compactCamera}/><CompactScreen slug={slug} kind={kind}/>{movie&&<div className={styles.compactVideoPlane}><ProductMotion slug={movie} paused={paused}/></div>}<div className={styles.compactHome}/>
     </div>
   </div>;
@@ -223,9 +223,8 @@ export function ProductScene({slug, priority=false, direction=1, device='laptop'
   return <figure className={styles.sceneFrame} data-rv-motion={hero?'hero':'stage'} data-rv-direction={direction}>
     <div className={styles.scene} data-hero={hero} data-device={hero?'ensemble':device}>
       {hero ? <div className={styles.heroCluster}>
-        <CompactDevice slug="hero" kind="tablet"/>
         <LaptopDevice slug="hero" priority={priority} paused={demoPaused}/>
-        <CompactDevice slug="hero" kind="phone"/>
+        <CompactDevice slug="hero" kind="phone" paused={demoPaused}/>
       </div> : device==='laptop' ? <LaptopDevice slug={slug} priority={priority} paused={demoPaused}/> : <CompactDevice slug={slug} kind={device} paused={demoPaused}/>}
       {hasMotionDemo&&<button type="button" className={styles.demoControl} onClick={()=>setDemoPaused(value=>!value)} aria-label={demoPaused?'Play product demo':'Pause product demo'}>{demoPaused?<Play size={13}/>:<Pause size={13}/>}<span>{demoPaused?'Play demo':'Pause demo'}</span></button>}
       <figcaption>Illustrative product preview</figcaption>

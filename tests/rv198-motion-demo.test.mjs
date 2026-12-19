@@ -17,7 +17,7 @@ test('a genuine, efficient local MP4 plays in the original laptop frame with sti
   }
   assert.match(src,/<video[^>]*src=\{'\/realvolt-'\+slug\+'-motion\.mp4'\}[^>]*muted loop playsInline preload="none"/);
   assert.match(src,/poster=\{'\/realvolt-'\+slug\+'-poster\.webp'\}/);
-  assert.match(src,/const movie=slug==='hero'\?'crm':slug==='crm'\|\|slug==='brokerage'\?slug:null/);
+  assert.match(src,/const movie=slug==='hero'\?'workspace':slug==='crm'\|\|slug==='brokerage'\?slug:null/);
   assert.match(css,/\.laptopScreenPlane\{[^}]*clip-path:var\(--glass-outline\)/);
   assert.match(css,/\.laptopGlass\[data-screen=brokerage\]/);
 });
@@ -27,8 +27,8 @@ test('the CRM demonstration is accessible and resource-aware',()=>{
   assert.match(src,/video.pause\(\)/);
   assert.match(src,/aria-label=\{demoPaused\?'Play product demo':'Pause product demo'\}/);
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.laptopVideo,\.demoControl\{display:none!important/);
-  assert.match(src,/Lead pipeline/);
-  assert.match(src,/compactPipeline/);
+  assert.match(src,/lead pipeline/i);
+  assert.match(src,/compactWorkspaceApps/);
   assert.match(css,/\.compactDevice \.compactScreen\{background:#f4f7f2;color:#1a3c2e/);
   const authoring=read('scripts/marketing/realvolt-crm-demo.html');
   assert.match(authoring,/window.renderAt=function/);
