@@ -1,0 +1,7 @@
+# RV205 — One-calendar-month early-access registration
+
+1. Apply supabase/205_membership_trial.sql after RV202 and RV204. Existing users, old pilot enrollments, and brokerage invitations retain their original terms. No Stripe keys or card details are collected.
+2. Deploy main. The existing RV202 limited registration window, capacity and hourly limits remain unchanged. This migration does not silently reopen the window or grant unlimited trials.
+3. Test a new agent and brokerage using a unique email: choose a billing preference, enter contact details, confirm the trial, receive the Clerk/Resend link, set up the verified login, and activate. Verify the dates in My profile & billing and the brokerage's saved office address.
+4. The new trial record starts on actual enrollment and expires one calendar month later in UTC, not when an email is requested. Workspace admission and existing open workspace checks pause access at expiry unless a current complimentary extension exists. Data is retained. Existing table RLS and external provider integrations are not modified.
+5. Before the public paid launch: add Stripe-hosted checkout, secure card setup, signed payment webhooks, customer/subscription mapping, payment-required admission on every protected API/feature, cancellation, and renewal handling. Future checkout must precede invitation delivery and use verified server events, never browser-provided payment status.

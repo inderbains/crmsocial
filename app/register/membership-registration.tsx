@@ -28,9 +28,10 @@ export default function MembershipRegistration({plan,membershipPilot=false,invit
    {invitation?<p>Set up your secure RealVolt login. Your brokerage and terms will be verified before you join.</p>:<>
    <p>{registrationInvite?'Complete the invited registration. Your approved membership type will be verified after sign-in.':'Choose your membership type.'}</p>
    {!registrationInvite&&(['agent','brokerage'] as const).map(option=><a key={option} href={'/register/?plan='+option} aria-current={plan===option?'page':undefined} style={{display:'block',padding:12,marginTop:8,border:'1px solid #b7cbb4',borderRadius:8,color:'#193e32',background:plan===option?'#e7eddf':'white',textDecoration:'none',fontWeight:600}}>{option==='agent'?'Independent agent':'Brokerage — create an office'}</a>)}
-   <p style={{fontSize:13}}>Registration is by approval during the current test. Ask the RealVolt platform administrator to approve your email and send a registration invitation. Selecting a plan does not activate a subscription.</p></>}
+   <p style={{fontSize:13}}>Use the secure registration link sent to your verified email. Selecting a plan does not activate a paid subscription.</p></>}
   </div>
   {plan&&(invitation||registrationInvite||hasTicket)&&<SignUp routing="hash" signInUrl="/login/" forceRedirectUrl={invitation?'/register/?plan=agent&invited=1&profile='+encodeURIComponent(invitationProfile!):'/register/?plan='+plan+'&registration=1'} appearance={{variables:{colorPrimary:'#193e32'},elements:{rootBox:{width:'100%'},cardBox:{width:'100%'},formButtonPrimary:{backgroundColor:'#193e32'}}}}/>}
   <a href="/login/">Already have an account? Log in</a>
  </section>;
 }
+
