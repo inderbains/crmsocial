@@ -87,3 +87,6 @@ jobs:
         run: |
           docker exec ${{ job.services.postgres.id }} createdb -U postgres rv229
           cat tests/sql/rv228-reviewer-fixture.sql supabase/228_repair_transaction_reviewers.sql tests/sql/rv229-review-fixture.sql supabase/229_sole_admin_review_notifications.sql supabase/229_sole_admin_review_notifications.sql tests/sql/rv229-review.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv229 -v ON_ERROR_STOP=1
+      - name: Verify shared closing authorization, accepted PDF filing and payment boundaries
+        run: |
+          cat tests/sql/rv230-closing-fixture.sql supabase/219_closing_document_versions.sql supabase/230_closing_admin_authorization.sql supabase/230_closing_admin_authorization.sql tests/sql/rv230-closing.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv229 -v ON_ERROR_STOP=1
