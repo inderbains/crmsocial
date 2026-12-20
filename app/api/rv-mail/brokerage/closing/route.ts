@@ -1,6 +1,7 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {actor,db,env,emailOK} from '@/lib/rv-mail-server';
 import {brokerageSender,brokerageRecipient,sendBrokerage} from '@/lib/rv-brokerage-resend-182g';
+import type {ResendAttachment} from '@/lib/rv-resend-server';
 import {readReviewedClosingPacket} from '@/supabase/functions/_shared/closing-packet-217.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -22,13 +23,23 @@ export async function POST(req:Request){try{
  if(log.error||!log.data)throw new Error('Manually reviewed closing request required');
  const p=await readReviewedClosingPacket(s,log.data,id,d.data.id);const to=log.data.recipient_email,subject=p?.subject,body=p?.text;const attachments:Attachment[]=p?.attachments;
  if(p?.from!==mailbox.email||p?.reply_to!==mailbox.email||!Array.isArray(p?.to)||p.to.length!==1||p.to[0]!==to||!emailOK(to)||typeof subject!=='string'||!subject||subject.length>250||/[\r\n]/.test(subject)||typeof body!=='string'||!body||body.length>20000||!Array.isArray(attachments)||attachments.length>24||attachments.some(a=>typeof a.filename!=='string'||a.filename.length>200||typeof a.content!=='string'||! /^[A-Za-z0-9+/]+={0,2}$/.test(a.content)||Buffer.from(a.content,'base64').subarray(0,5).toString()!=='%PDF-'))throw new Error('Closing message invalid or mailbox changed; preview again');
- if(attachments.reduce((n,a)=>n+Buffer.from(a.content,'base64').length,0)>10*1024*1024)throw new Error('PDF attachments exceed mailbox limit');
+ const html=p?.html;let inlineLogo:ResendAttachment|undefined;
+ if(html!==undefined&&(typeof html!=='string'||html.length>100000||!html))throw new Error('Invalid reviewed email branding; preview again');
+ if(p?.inline_logo!=null){
+  const a=p.inline_logo;
+  if(!html||a.content_id!=='rv-closing-logo'||!['brokerage-logo.png','brokerage-logo.jpg'].includes(a.filename)||typeof a.content!=='string'||a.content.length>699052||! /^[A-Za-z0-9+/]+={0,2}$/.test(a.content))throw new Error('Invalid reviewed brokerage logo');
+  const bytes=Buffer.from(a.content,'base64'),png=a.filename.endsWith('.png')&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpg=a.filename.endsWith('.jpg')&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  if(!bytes.length||bytes.length>512*1024||(!png&&!jpg)||bytes.toString('base64')!==a.content)throw new Error('Invalid reviewed brokerage logo');
+  inlineLogo={filename:a.filename,content:a.content,content_id:a.content_id};
+ }
+ if(attachments.length+(inlineLogo?1:0)>24||attachments.reduce((n,a)=>n+Buffer.from(a.content,'base64').length,0)+(inlineLogo?Buffer.from(inlineLogo.content,'base64').length:0)>10*1024*1024)throw new Error('PDF attachments and logo exceed mailbox limit');
  // Stable request UUID: the existing brokerage reservation enforces uniqueness and rate limits.
  const h=digest(key);const requestId=h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32);
  const prior=await s.from('rv_brokerage_mail_log').select('id,status').eq('brokerage_id',id).eq('request_id',requestId).maybeSingle();if(prior.error)throw new Error('Mail history unavailable');if(prior.data){if(prior.data.status==='accepted')return reply({status:'accepted',id:prior.data.id});throw new Error('Previous attempt requires reconciliation; check Sent mail');}
  const legacy=await s.from('rv_mail_bridge_attempts').select('request_key').eq('request_key',key).maybeSingle();if(legacy.error||legacy.data)throw new Error('Prior personal mailbox attempt requires reconciliation');
  if(log.data.status!=='pending')throw new Error('Closing request is not pending');
  await brokerageRecipient(u.id,to);
- return reply(await sendBrokerage(u.id,id,mailbox.email,to,subject,body,requestId,attachments));
+ return reply(await sendBrokerage(u.id,id,mailbox.email,to,subject,body,requestId,attachments,html?{html,inlineLogo}:undefined));
  }catch(e){return reply({error:e instanceof Error?e.message:'Closing email unavailable'},400);}}
+
 
