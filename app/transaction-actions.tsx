@@ -170,6 +170,10 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
    let selectedDocument=document;
    let buyerLawyerId:string|null=null,sellerLawyerId:string|null=null;
    if(action==='firm'){
+    // Restore the brokerage's valid review assignment before uploading or posting funds.
+    const reviewer=await db.rpc('rv228_ensure_file_reviewer',{p_deal:deal.id});
+    if(reviewer.error)throw new Error('Cannot check the Back Office reviewer: '+reviewer.error.message);
+    if(reviewer.data!==true)throw new Error('No eligible Back Office reviewer. Ask your brokerage to assign an active administrator other than yourself.');
     // Accepted-offer documents stay attached without admin approval, but must exist
     // before the firm-sale handoff. Check before registering any new firm documents.
     const offer = await db.from('deal_requirements')
