@@ -1,40 +1,104 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {getSupabase} from '../lib/supabase';
-import {saveClosingPDF} from '../lib/transaction-document-save';
-type Doc={id:string;name:string};
-type Preview={email_brand?:{name:string;address:string[];color:string;logo:string;mime:string};subject?:string;sender?:string;reply_to?:string;text?:string;attachment_names?:string[];recipient:{name:string;email:string;side:string};attachments:{filename:string;content:string}[];cir:string;letter:string;preview_hash:string;additional_files:number};
+import styles from './ClosingReview.module.css';
+
+type Side='buyer'|'seller';
+type Doc={id:string;name:string;path:string};
+type Attachment={filename:string;content:string};
+type AttachmentInfo={filename:string;bytes:number;document_id?:string};
+type Preview={email_brand?:{name:string;address:string[];color:string;logo:string;mime:string};subject?:string;sender?:string;reply_to?:string;text?:string;attachment_info?:AttachmentInfo[];total_attachment_bytes?:number;attachment_limit_bytes?:number;opposing_lawyer_missing?:string[];recipient:{name:string;email:string;side:Side};attachments:Attachment[];cir:string;letter:string;preview_hash:string;additional_files:number};
+type Reviewed={side:Side;data:Preview;ids:string[];status:'ready'|'accepted'|'unconfirmed';message?:string};
 const safeLabel=(label:string)=>/^(Signed purchase and sale contract|Commission disclosure|Disclosure of services \/ representation|Signed subject removal \/ unconditional contract|Title search|Property Disclosure Statement \(PDS\)|Contract addendum \(if applicable\)|Subject extension or other addendum \(if applicable\)|Closing addendum \(if applicable\))(?:$| — additional )/i.test(label);
 const internalFile=/(?:commission[ _.-]*statement|commission[ _.-]*payable|internal|agent[ _.-]*(?:commission|payout|expense|gst)|office[ _.-]*fee|identity|fintrac|(?:^|[ _.-])(?:id|ids)(?:[ _.-]|$))/i;
-export default function ClosingPanel({dealId,agentName,docs,notify,onSaved,onDeliveryAccepted,onDeliveryAttempted}:{dealId:string;agentName?:string;docs:Doc[];notify:(s:string)=>void;onSaved?:()=>Promise<void>;onDeliveryAccepted?:()=>void;onDeliveryAttempted?:()=>void}){
- const [side,setSide]=useState('seller'),[instructions,setInstructions]=useState(''),[ids,setIds]=useState<string[]>([]),[preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[sent,setSent]=useState(false),[verifiedIds,setVerifiedIds]=useState<string[]>([]),[verificationError,setVerificationError]=useState('');const db=getSupabase()!;
- useEffect(()=>{
-  let active=true;
-  setVerifiedIds([]);setIds([]);setVerificationError('');
-  void db.from('deal_requirements').select('document_id,verified,label')
-   .eq('deal_id',dealId).not('document_id','is',null)
-   .then(({data,error})=>{
-    if(!active)return;
-    if(error){setVerificationError('Unable to verify approved documents: '+error.message);return}
-    const rows=data||[];setVerifiedIds([...new Set(rows.filter(r=>r.verified&&safeLabel(r.label)&&!rows.some(other=>other.document_id===r.document_id&&!safeLabel(other.label))).map(r=>String(r.document_id)))])
-   });
-  return()=>{active=false};
- },[db,dealId]);
- useEffect(()=>{setIds(previous=>{const next=previous.filter(id=>verifiedIds.includes(id)&&docs.some(d=>d.id===id&&!internalFile.test(d.name)));return next.length===previous.length?previous:next})},[docs,verifiedIds]);
- useEffect(()=>{setPreview(null);setSent(false)},[side,instructions,ids]);
- async function invoke(action:string){if(verificationError){notify(verificationError);return}setBusy(true);try{const {data,error}=await db.functions.invoke('closing-packet',{body:{action,deal_id:dealId,side,instructions,document_ids:ids,preview_hash:preview?.preview_hash}});if(error){let message=error.message;try{const detail=await error.context?.json();if(detail?.error)message=detail.error}catch{}const status=(error.context as Response|undefined)?.status;
- if(status===404)message='The closing-packet Edge Function was not found in this Supabase project (404). Deploy it to the project used by this site.';
- else if(message.includes('Failed to send a request')||message.includes('Failed to fetch'))message='Cannot reach closing-packet. Check Edge Function deployment, browser network errors and Supabase function logs.';
- throw new Error(message)}if(data.error)throw new Error(data.error);if(action==='preview')setPreview(data);else{setSent(true);notify(data.duplicate?'This packet was already accepted by the email provider':'Email accepted by provider');onDeliveryAccepted?.()}}catch(e){notify((e as Error).message)}finally{setBusy(false);if(action==='send')onDeliveryAttempted?.()}}
- async function saveCir(){if(!preview)return;setBusy(true);try{
-  if(docs.some(d=>d.name==='Commission_Instruction_Report.pdf'))throw new Error('CIR already stored in the file; review the existing PDF');
-  const cir=preview.attachments.find(x=>x.filename==='Commission_Instruction_Report.pdf');
-  if(!cir)throw new Error('Preview the CIR first');
-  const bytes=Uint8Array.from(atob(cir.content),ch=>ch.charCodeAt(0));
-  await saveClosingPDF(dealId,'Commission_Instruction_Report.pdf',bytes,'Commission Instruction Report — CIR (PDF)');
-  await onSaved?.();notify('CIR PDF saved in the transaction folder. Back Office must verify it before closing.');
- }catch(e){notify((e as Error).message)}finally{setBusy(false)}}
- function download(file:{filename:string;content:string}){const bytes=Uint8Array.from(atob(file.content),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.download=file.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
- return <section className="panel" style={{marginTop:25}}><h2>CIR and letter to complete</h2><p className="hint"><b>Assigned Realtor:</b> {agentName||'Agent profile name unavailable'}</p><p>Prepare documents from the agent’s saved commission, GST and deposit details. Choose the receiving lawyer and supporting files.</p><div className="field"><label htmlFor="closing-side">Receiving lawyer</label><select id="closing-side" disabled={busy} value={side} onChange={e=>setSide(e.target.value)}><option value="seller">Seller’s lawyer</option><option value="buyer">Buyer’s lawyer</option></select></div><div className="field"><label htmlFor="closing-instructions">Additional completion instructions</label><textarea id="closing-instructions" disabled={busy} maxLength={8000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></div><fieldset style={{border:'1px solid #ddd',padding:16,marginBottom:16}}><legend>Include approved conveyancing documents only</legend><p className="hint">Only verified supporting documents can be selected. If our brokerage holds the deposit, RealVolt automatically includes a Trust Deposit Receipt PDF from the posted ledger. Private cheque images, identity documents and internal financial records are not included automatically.</p>{verificationError&&<p role="alert" className="notice">{verificationError}</p>}{!verificationError&&docs.filter(d=>verifiedIds.includes(d.id)&&!internalFile.test(d.name)).length===0&&<p className="hint">No approved supporting documents are available. You can still preview the CIR and completion letter.</p>}{docs.filter(d=>verifiedIds.includes(d.id)&&!internalFile.test(d.name)).map(d=><label key={d.id} style={{display:'block',marginBottom:10}}><input style={{width:'auto',marginRight:8}} disabled={busy} type="checkbox" checked={ids.includes(d.id)} onChange={e=>setIds(e.target.checked?[...ids,d.id]:ids.filter(id=>id!==d.id))}/>{d.name}</label>)}</fieldset><div className="actions"><button type="button" className="btn" disabled={busy||Boolean(verificationError)} onClick={()=>void invoke('preview')}>Generate and preview PDFs</button><button type="button" className="btn primary" disabled={busy||sent||Boolean(verificationError)} onClick={()=>{if(!preview){void invoke('preview');return}if(confirm('Send the reviewed CIR, letter and selected documents to '+preview.recipient.email+'?'))void invoke('send')}}>{busy?'Please wait…':sent?'Accepted by email provider':preview?'Send email to lawyer':'Send email to lawyer — review first'}</button></div><p className="hint">Review the preview before confirming Send email to lawyer. No email is sent by preview alone.</p>{preview&&<><div className="notice"><b>To: {preview.recipient.name} — {preview.recipient.email}</b><p>{preview.recipient.side} lawyer · CIR + letter{preview.attachment_names?.includes('Trust_Deposit_Receipt.pdf')?' + Trust Deposit Receipt':''} + {preview.additional_files} supporting document(s)</p><p><b>From:</b> {preview.sender||'Sender not configured'} · <b>Reply-to:</b> {preview.reply_to||'Not configured'}</p><p><b>Subject:</b> {preview.subject||'CIR and completion instructions'}</p>{preview.email_brand?<div style={{background:'#fff',border:'1px solid #dce4d8',borderRadius:10,overflow:'hidden',margin:'14px 0',color:'#193e32'}}><div style={{padding:'20px 24px',borderBottom:'4px solid '+preview.email_brand.color}}>{preview.email_brand.logo&&['image/png','image/jpeg'].includes(preview.email_brand.mime)&&<img src={'data:'+preview.email_brand.mime+';base64,'+preview.email_brand.logo} alt="Brokerage logo" style={{maxWidth:132,maxHeight:80,objectFit:'contain',display:'block',marginBottom:10}}/>}<strong style={{fontSize:19}}>{preview.email_brand.name}</strong>{preview.email_brand.address.map((line,i)=><div key={i} style={{fontSize:13}}>{line}</div>)}</div><div style={{padding:'20px 24px'}}><h3>CIR and completion instructions</h3><p style={{whiteSpace:'pre-wrap'}}>{preview.text}</p></div></div>:<p style={{whiteSpace:'pre-wrap'}}>{preview.text}</p>}<p><b>Attachments:</b> {(preview.attachment_names||[]).join(', ')}</p></div><div className="actions">{preview.attachments.map(f=><button className="btn" key={f.filename} onClick={()=>download(f)}>Download {f.filename}</button>)}</div><details style={{marginTop:15}}><summary>Review commission instructions</summary><pre style={{whiteSpace:'pre-wrap',fontFamily:'inherit'}}>{preview.cir}</pre></details><details><summary>Review completion letter</summary><pre style={{whiteSpace:'pre-wrap',fontFamily:'inherit'}}>{preview.letter}</pre></details><button type="button" style={{marginTop:16,marginRight:10}} className="btn" disabled={busy||docs.some(d=>d.name==='Commission_Instruction_Report.pdf')} onClick={()=>void saveCir()}>Save CIR PDF to transaction file</button></>}</section>;
-}
+const sideLabel=(s:Side)=>s==='buyer'?'Buyer’s lawyer':'Seller’s lawyer';
+const formatBytes=(n:number)=>n>=1048576?(n/1048576).toFixed(2)+' MB':Math.max(1,Math.ceil(n/1024))+' KB';
 
+export default function ClosingPanel({dealId,agentName,docs,notify,onSaved,onDeliveryAccepted,onDeliveryAttempted}:{dealId:string;agentName?:string;docs:Doc[];notify:(s:string)=>void;onSaved?:()=>Promise<void>;onDeliveryAccepted?:()=>void;onDeliveryAttempted?:()=>void}){
+ const [side,setSide]=useState<Side|'both'>('seller'),[instructions,setInstructions]=useState(''),[selections,setSelections]=useState<Record<Side,string[]>>({buyer:[],seller:[]});
+ const [packets,setPackets]=useState<Reviewed[]>([]),[active,setActive]=useState<Side>('seller'),[busy,setBusy]=useState(false),[verifiedIds,setVerifiedIds]=useState<string[]>([]),[verificationError,setVerificationError]=useState(''),[checking,setChecking]=useState(true),[error,setError]=useState('');
+ const dialog=useRef<HTMLDialogElement>(null),reviewButton=useRef<HTMLButtonElement>(null),inFlight=useRef(false);
+ const db=getSupabase()!;
+ const chosen:Side[]=side==='both'?['seller','buyer']:[side];
+ useEffect(()=>{
+  let live=true;setChecking(true);setVerifiedIds([]);setSelections({buyer:[],seller:[]});setVerificationError('');
+  void db.from('deal_requirements').select('document_id,verified,label').eq('deal_id',dealId).not('document_id','is',null).then(({data,error})=>{
+   if(!live)return;setChecking(false);
+   if(error){setVerificationError('Unable to verify approved documents: '+error.message);return}
+   const rows=data||[];setVerifiedIds([...new Set(rows.filter(r=>r.verified&&safeLabel(r.label)&&!rows.some(other=>other.document_id===r.document_id&&!safeLabel(other.label))).map(r=>String(r.document_id)))]);
+  });return()=>{live=false};
+ },[db,dealId]);
+ const allowed=docs.filter(d=>verifiedIds.includes(d.id)&&!internalFile.test(d.name)&&/\.pdf$/i.test(d.name));
+ async function invoke(action:'preview'|'send',recipient:Side,ids:string[],hash?:string){
+  const {data,error}=await db.functions.invoke('closing-packet',{body:{action,deal_id:dealId,side:recipient,instructions,document_ids:ids,preview_hash:hash}});
+  if(error){let message=error.message;try{const detail=await error.context?.json();if(detail?.error)message=detail.error}catch{}const status=(error.context as Response|undefined)?.status;
+   if(status===404)message='Deploy the closing-packet Edge Function to this Supabase project.';
+   throw new Error(message)}
+  if(!data||data.error)throw new Error(data?.error||'No response from closing-packet');
+  return data;
+ }
+ async function review(){
+  if(inFlight.current)return;
+  inFlight.current=true;setBusy(true);setError('');
+  try{
+   const reviewed:Reviewed[]=[];
+   for(const recipient of chosen){const ids=selections[recipient].filter(id=>allowed.some(d=>d.id===id));const data=await invoke('preview',recipient,ids) as Preview;reviewed.push({side:recipient,data,ids,status:'ready'})}
+   setPackets(reviewed);setActive(reviewed[0].side);dialog.current?.showModal();
+  }catch(e){setError((e as Error).message)}finally{setBusy(false);inFlight.current=false}
+ }
+ function close(){if(inFlight.current)return;dialog.current?.close();setPackets([]);reviewButton.current?.focus()}
+ async function send(){
+  if(inFlight.current||packets.some(p=>p.status!=='ready'))return;
+  inFlight.current=true;setBusy(true);setError('');const results:Reviewed[]=[];
+  try{
+   for(const packet of packets){
+    try{const response=await invoke('send',packet.side,packet.ids,packet.data.preview_hash);if(response.status!=='accepted')throw new Error('Email acceptance not confirmed');
+     results.push({...packet,status:'accepted',message:response.archive_warning|| (response.duplicate?'Already accepted; no duplicate email sent.':'Accepted by email provider.')});
+    }catch(e){results.push({...packet,status:'unconfirmed',message:(e as Error).message+' Check transaction and Sent history before retrying.'})}
+    setPackets([...results,...packets.slice(results.length)]);
+   }
+   const accepted=results.filter(p=>p.status==='accepted').length;
+   if(accepted)onDeliveryAccepted?.();
+   notify(accepted===packets.length?'All reviewed emails accepted by provider.':accepted+' of '+packets.length+' emails accepted. Review the separate outcomes.');
+  }finally{
+   setBusy(false);inFlight.current=false;onDeliveryAttempted?.();
+  }
+ }
+ async function openAttachment(info:AttachmentInfo,packet:Reviewed){
+  try{
+   if(info.document_id){const doc=docs.find(d=>d.id===info.document_id);if(!doc)throw Error('Supporting document no longer available.');const r=await db.storage.from('transaction-files').createSignedUrl(doc.path,120);if(r.error)throw r.error;const a=document.createElement('a');a.href=r.data.signedUrl;a.target='_blank';a.rel='noopener noreferrer';a.click();return}
+   const generated=packet.data.attachments.find(a=>a.filename===info.filename);if(!generated)throw Error('Attachment unavailable');
+   const bytes=Uint8Array.from(atob(generated.content),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(e){setError((e as Error).message)}
+ }
+ const shown=packets.find(p=>p.side===active);
+ const finished=packets.length>0&&packets.every(p=>p.status!=='ready');
+ async function finish(){close();if(packets.some(p=>p.status==='accepted'))try{await onSaved?.()}catch(e){notify('Email results are recorded; refresh documents: '+(e as Error).message)}}
+ return <section className="panel" style={{marginTop:25}}>
+  <div className="sectionhead"><div><h2>CIR &amp; completion letter</h2><p className="hint">Assigned Realtor: {agentName||'Agent profile name unavailable'}</p></div></div>
+  <div className="crm-form-grid"><label className="field">Receiving lawyer<select value={side} disabled={busy} onChange={e=>setSide(e.target.value as Side|'both')}><option value="seller">Seller’s lawyer</option><option value="buyer">Buyer’s lawyer</option><option value="both">Both lawyers — separate emails</option></select></label><label className="field">Additional completion instructions<textarea disabled={busy} maxLength={8000} value={instructions} onChange={e=>setInstructions(e.target.value)}/></label></div>
+  {verificationError&&<p role="alert" className="notice">{verificationError}</p>}
+  {chosen.map(recipient=><fieldset className={styles.files} key={recipient}><legend>{sideLabel(recipient)} — approved supporting PDFs</legend>
+   {checking?<p>Checking document approvals…</p>:allowed.length===0?<p className="hint">No approved supporting PDFs available.</p>:allowed.map(d=><label key={d.id}><input type="checkbox" disabled={busy} checked={selections[recipient].includes(d.id)} onChange={e=>setSelections(previous=>({...previous,[recipient]:e.target.checked?[...previous[recipient],d.id]:previous[recipient].filter(id=>id!==d.id)}))}/>{d.name}</label>)}
+  </fieldset>)}
+  <p className="hint">CIR, completion letter and an applicable Trust deposit receipt are added automatically. Private identity and internal financial records are excluded. The reviewed file sizes must fit the mailbox’s 10 MB limit.</p>
+  {error&&!dialog.current?.open&&<p role="alert" className="notice">{error}</p>}
+  <button ref={reviewButton} className="btn primary" type="button" disabled={busy||checking||!!verificationError} onClick={()=>void review()}>{busy?'Preparing…':side==='both'?'Review both lawyer emails':'Review email to lawyer'}</button>
+  <dialog ref={dialog} className={styles.dialog} onCancel={e=>{e.preventDefault();if(!busy)void finish()}} aria-labelledby="rv-closing-review-title">
+   <div className={styles.header}><div><h2 id="rv-closing-review-title">Review {packets.length===2?'both lawyer emails':'lawyer email'}</h2><p className="hint">Review the recipients, email body and each PDF before sending.</p></div><button className="btn" type="button" disabled={busy} aria-label="Close review" onClick={()=>void finish()}>Close</button></div>
+   <div className={styles.tabs}>{packets.map(p=><button type="button" className={'btn '+(p.side===active?'primary':'')} key={p.side} onClick={()=>setActive(p.side)}>{sideLabel(p.side)}{p.status==='accepted'?' ✓':p.status==='unconfirmed'?' — check history':''}</button>)}</div>
+   {shown&&<div className={styles.body}>
+    <dl className={styles.envelope}><dt>From</dt><dd>{shown.data.email_brand?.name} &lt;{shown.data.sender||'Not configured'}&gt;</dd><dt>Reply-to</dt><dd>{shown.data.reply_to||'Not configured'}</dd><dt>To</dt><dd>{shown.data.recipient.name} &lt;{shown.data.recipient.email}&gt;</dd><dt>Subject</dt><dd>{shown.data.subject||'CIR and completion instructions'}</dd></dl>
+    {shown.data.sender?.startsWith('office-')&&<p className="hint">The shared mailbox still uses its original address. A short address or verified custom sender can be configured in Brokerage Mail.</p>}
+    {!!shown.data.opposing_lawyer_missing?.length&&<p className="notice">Opposing lawyer contact details missing: {shown.data.opposing_lawyer_missing.join(', ')}. Missing fields are marked on the letter.</p>}
+    <div className={styles.email}><header style={{borderBottomColor:shown.data.email_brand?.color||'#245343'}}>{shown.data.email_brand?.logo&&['image/png','image/jpeg'].includes(shown.data.email_brand.mime)&&<img src={'data:'+shown.data.email_brand.mime+';base64,'+shown.data.email_brand.logo} alt="Brokerage logo"/>}<strong>{shown.data.email_brand?.name}</strong>{shown.data.email_brand?.address.map((line,i)=><div key={i}>{line}</div>)}</header><div className={styles.message}>{shown.data.text}</div></div>
+    <div className="sectionhead"><h3>Attachments ({shown.data.attachment_info?.length??shown.data.attachments.length})</h3>{shown.data.total_attachment_bytes!==undefined&&<span>{formatBytes(shown.data.total_attachment_bytes)} / {formatBytes(shown.data.attachment_limit_bytes||10485760)} including logo</span>}</div>
+    {(shown.data.attachment_info||shown.data.attachments.map(f=>({filename:f.filename,bytes:Math.floor(f.content.length*3/4)}))).map((info,i)=><div className={styles.attachment} key={i}><div><strong>{info.filename}</strong><p className="hint">{formatBytes(info.bytes)}</p></div><button type="button" className="btn smallbtn" disabled={busy} onClick={()=>void openAttachment(info,shown)}>Open PDF</button></div>)}
+    {shown.message&&<div role="status" className="notice">{shown.message}</div>}
+    {error&&<p role="alert" className="notice">{error}</p>}
+    {finished&&<div className="notice" role="status">{packets.map(p=><p key={p.side}>{sideLabel(p.side)}: {p.status==='accepted'?'Accepted by provider':'Not confirmed — check history'}</p>)}</div>}
+   </div>}
+   <div className={styles.footer}><button type="button" className="btn" disabled={busy} onClick={()=>void finish()}>{finished?'Done':'Cancel'}</button>{!finished&&<button type="button" className="btn primary" disabled={busy||packets.some(p=>p.status!=='ready')} onClick={()=>void send()}>{busy?'Sending…':packets.length===2?'Send both emails':'Send email'}</button>}</div>
+  </dialog>
+ </section>;
+}

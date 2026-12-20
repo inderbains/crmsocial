@@ -1,3 +1,4 @@
+import {brokerageAddressCandidates} from './brokerage-address.mjs';
 import {archiveSentFiles} from './rv-mail-archive-182n';
 import {provisionManaged} from './rv-managed-mail-182f';
 import {managedOutboundLive} from './rv-outbound-182l';
@@ -7,10 +8,21 @@ import {deliverResend,type ResendAttachment} from './rv-resend-server';
 export const brokeragePilot=(id:string)=>!!process.env.RV_RESEND_BROKERAGE_PILOT_ID?.trim()&&id===process.env.RV_RESEND_BROKERAGE_PILOT_ID.trim();
 export async function brokerageSender(user:string,id:string){
  if(managedOutboundLive())await provisionManaged(user,id);
- const r=await db().rpc('rv182g_brokerage_sender',{p_user:user,p_brokerage:id});
- const rows=r.data as {id:string;email:string;display_name:string}[]|null;
- if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email))throw new Error('Assign one approved managed brokerage sender');
- return rows[0];
+ const store=db();
+ const lookup=async()=>{const r=await store.rpc('rv182g_brokerage_sender',{p_user:user,p_brokerage:id});const rows=r.data as {id:string;email:string;display_name:string}[]|null;if(r.error||!rows||rows.length!==1||!emailOK(rows[0].email))throw new Error('Assign one approved managed brokerage sender');return rows[0]};
+ let sender=await lookup();
+ // Shorten original system addresses only; retain existing chosen aliases and
+ // verified custom domains. The authorized RPC preserves the old inbound alias.
+ if(sender.email==='office-'+id.replaceAll('-','')+'@realvolt.ca'){
+  const b=await store.from('brokerages').select('name').eq('id',id).single();
+  if(!b.error&&b.data?.name){
+   for(const local of brokerageAddressCandidates(b.data.name,id)){
+    const claimed=await store.rpc('rv218_brokerage_profile',{p_user:user,p_brokerage:id,p_local:local});
+    if(!claimed.error){sender=await lookup();break}
+   }
+  }
+ }
+ return sender;
 }
 export async function brokerageRecipient(user:string,to:string){
  const r=await db().auth.admin.getUserById(user);const verified=r.data?.user?.email;

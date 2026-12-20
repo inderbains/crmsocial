@@ -26,14 +26,14 @@ Deno.serve(async(req:Request)=>{
  const token=req.headers.get('Authorization')?.replace(/^Bearer /i,'');if(!token)return reply({error:'Sign in required'},401);
  const url=Deno.env.get('SUPABASE_URL')!,key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
- const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)return reply({error:'Invalid session'},401);
+ const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)return reply({error:'Invalid session'},401);const actorId=auth.data.user.id;
  const body=await req.json();if(!['preview','send','commission_statement'].includes(body.action)||(body.action!=='commission_statement'&&!['buyer','seller'].includes(body.side)))return reply({error:'Invalid action or lawyer side'},400);
  const deal=await db.from('deal_files').select('*').eq('id',body.deal_id).single();if(deal.error)return reply({error:'Transaction unavailable'},404);const d=deal.data;
  const member=await db.from('brokerage_members').select('*').eq('user_id',auth.data.user.id).single();
  const owner=await db.from('brokerage_members').select('*').eq('user_id',d.user_id).single();
  const assignment=await db.from('transaction_reviewers').select('admin_id').eq('agent_id',d.user_id).single();
  if(member.error||owner.error||assignment.error||member.data.role!=='admin'||member.data.brokerage_id!==d.brokerage_id||owner.data.brokerage_id!==d.brokerage_id||assignment.data.admin_id!==auth.data.user.id)return reply({error:'Only the assigned admin in this brokerage can prepare or send closing documents'},403);
- if(d.kind!=='Sale'||!['Sold','Completed'].includes(d.rv_stage)||d.review_status!=='Approved')return reply({error:'Approve the firm sale before preparing closing documents'},409);
+ if(d.rv_deleted_at||d.kind!=='Sale'||!['Sold','Completed'].includes(d.rv_stage)||d.review_status!=='Approved')return reply({error:'Approve the firm sale before preparing closing documents'},409);
  if(body.action==='commission_statement'){
   if(d.rv_stage!=='Completed'||!d.rv_funds_verified||!d.rv_completion_letter||!d.rv_completed_date||d.rv_deleted_at)return reply({error:'Confirm legal completion and actual commission receipt first'},409);
   const result=await db.from('agent_payouts').select('id,deal_id,brokerage_id,profile_id,gross,gst,deductions,net,status,paid_date,payment_reference,ledger_id').eq('deal_id',d.id).eq('brokerage_id',d.brokerage_id).maybeSingle();
@@ -79,27 +79,46 @@ Deno.serve(async(req:Request)=>{
   attachments.push({filename:'Trust_Deposit_Receipt.pdf',content:base64(await textPDF(receiptText,`${lr.data.entry_date}T00:00:00Z`))});trustReceiptIncluded=true;
  }
  const generatedCount=attachments.length;
+ const additionalInfo:{filename:string;bytes:number;document_id:string}[]=[];
  const ids=Array.isArray(body.document_ids)?[...new Set(body.document_ids.map(String))].sort():[];if(ids.length>20)return reply({error:'Select up to 20 additional files'},400);
  const inlineLogo=closingInlineLogo(brand);
  let total=attachments.reduce((n,a)=>n+base64Bytes(a.content),0)+(inlineLogo?base64Bytes(inlineLogo.content):0);if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);
- for(const id of ids){const doc=await db.from('deal_documents').select('*').eq('id',id).eq('deal_id',d.id).single();if(doc.error)return reply({error:'An attachment is not part of this transaction'},400);const verified=await db.from('deal_requirements').select('label,verified').eq('deal_id',d.id).eq('document_id',id);if(verified.error||!verified.data?.some(r=>r.verified&&safeLabel(r.label))||verified.data.some(r=>!safeLabel(r.label)))return reply({error:'Select only verified conveyancing categories; private IDs and internal records cannot be emailed'},400);if(forbiddenFile.test(doc.data.name))return reply({error:'Internal or identity documents cannot be attached to conveyancing emails'},400);const file=await db.storage.from('transaction-files').download(doc.data.path);if(file.error)return reply({error:'Unable to retrieve a selected attachment; email was not sent'},400);total+=file.data.size;if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);attachments.push({filename:doc.data.name,content:base64(new Uint8Array(await file.data.arrayBuffer()))})}
+ for(const id of ids){const doc=await db.from('deal_documents').select('*').eq('id',id).eq('deal_id',d.id).single();if(doc.error)return reply({error:'An attachment is not part of this transaction'},400);const verified=await db.from('deal_requirements').select('label,verified').eq('deal_id',d.id).eq('document_id',id);if(verified.error||!verified.data?.some(r=>r.verified&&safeLabel(r.label))||verified.data.some(r=>!safeLabel(r.label)))return reply({error:'Select only verified conveyancing categories; private IDs and internal records cannot be emailed'},400);if(forbiddenFile.test(doc.data.name))return reply({error:'Internal or identity documents cannot be attached to conveyancing emails'},400);const file=await db.storage.from('transaction-files').download(doc.data.path);if(file.error)return reply({error:'Unable to retrieve a selected attachment; email was not sent'},400);total+=file.data.size;if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Attachment '+doc.data.name+' brings the email to '+(total/1048576).toFixed(2)+' MB. The combined limit is 10 MB, including the generated PDFs and logo. Select fewer files or upload a smaller, readable PDF.'},400);
+ const bytes=new Uint8Array(await file.data.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')return reply({error:'Attachment '+doc.data.name+' is not a valid PDF. Upload a verified PDF copy before emailing.'},400);
+ additionalInfo.push({filename:doc.data.name,bytes:bytes.byteLength,document_id:id});attachments.push({filename:doc.data.name,content:base64(bytes)})}
  const mailbox=(v:unknown)=>typeof v==='string'&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v);
  if(!mailbox(recipient.email))return reply({error:'The saved lawyer email must contain one valid email address'},400);
  const rendered=renderClosingEmail(brand,recipient.name,d.address,trustReceiptIncluded,attachments.map(a=>a.filename));
  const payload={from:connected.email,reply_to:connected.email,to:[recipient.email],subject:`${d.address} — CIR and completion instructions`,text:rendered.text,html:rendered.html,inline_logo:rendered.inlineLogo,attachments};
  const canonical=new TextEncoder().encode(JSON.stringify(payload)),hash=await sha256Hex(canonical);
- if(body.action==='preview')return reply({recipient:{name:recipient.name,email:recipient.email,side:body.side},attachments:attachments.slice(0,generatedCount),cir:texts.cir,letter:texts.letter,preview_hash:hash,additional_files:ids.length,subject:payload.subject,sender:payload.from,reply_to:payload.reply_to||'',text:payload.text,email_brand:{name:brand.name,address:brand.address,color:brand.color,logo:brand.logo,mime:brand.mime},attachment_names:attachments.map(a=>a.filename)});
+ if(body.action==='preview')return reply({recipient:{name:recipient.name,email:recipient.email,side:body.side},attachments:attachments.slice(0,generatedCount),cir:texts.cir,letter:texts.letter,preview_hash:hash,additional_files:ids.length,subject:payload.subject,sender:payload.from,reply_to:payload.reply_to||'',text:payload.text,email_brand:{name:brand.name,address:brand.address,color:brand.color,logo:brand.logo,mime:brand.mime},attachment_names:attachments.map(a=>a.filename),attachment_info:[...attachments.slice(0,generatedCount).map(a=>({filename:a.filename,bytes:base64Bytes(a.content)})),...additionalInfo],total_attachment_bytes:total,attachment_limit_bytes:MAX_ATTACHMENTS_BYTES,opposing_lawyer_missing:['name','firm','address','email','phone'].filter(k=>!String(d[(body.side==='buyer'?'seller':'buyer')+'_lawyer']?.[k]||'').trim())});
  if(body.preview_hash!==hash)return reply({error:'The file or recipients changed. Preview the documents again before sending.'},409);
  const requestKey=`closing/${d.id}/${body.side}/${hash}`;
  const existing=await db.from('closing_deliveries').select('status,provider_id').eq('request_key',requestKey).maybeSingle();if(existing.error)deliveryDbError('lookup',existing.error);
- if(existing.data?.status==='accepted')return reply({status:'accepted',id:existing.data.provider_id,duplicate:true});
+ // Archive only the exact generated PDFs accepted by the provider. A repeated
+ // request repairs a failed archive without re-sending the email.
+ async function archiveAccepted(){
+  try{
+   for(const [index,kind] of ['cir','letter'].entries()){
+    const a=attachments[index];if(!a)throw Error('Generated PDF unavailable');
+    const bytes=Uint8Array.from(atob(a.content),c=>c.charCodeAt(0));const digest=await sha256Hex(bytes);
+    const path=`rv-system/${d.id}/closing/${body.side}/${kind}/${digest}.pdf`;
+    const stored=await db.storage.from('transaction-files').upload(path,bytes,{contentType:'application/pdf',upsert:false});
+    if(stored.error){const prior=await db.storage.from('transaction-files').download(path);if(prior.error||await sha256Hex(await prior.data.arrayBuffer())!==digest)throw Error('Generated PDF could not be saved')}
+    const registered=await db.rpc('rv219_register_closing_pdf',{p_deal:d.id,p_actor:actorId,p_request:requestKey,p_kind:kind,p_digest:digest});
+    if(registered.error)throw registered.error;
+   }
+   return null;
+  }catch(e){console.error('Accepted closing PDF archival failed',e);return 'Email accepted, but automatic PDF filing needs attention. Check history and retry the identical reviewed packet to repair filing without another email.'}
+ }
+ if(existing.data?.status==='accepted')return reply({status:'accepted',id:existing.data.provider_id,duplicate:true,archive_warning:await archiveAccepted()});
  if(!existing.data){
   const path=closingPacketPath(d.brokerage_id,d.id,body.side,hash);
   await storeClosingPacket(db,path,hash,canonical);
   const log=await db.from('closing_deliveries').insert({deal_id:d.id,brokerage_id:d.brokerage_id,side:body.side,recipient_email:recipient.email,recipient_name:recipient.name,request_key:requestKey,payload_hash:hash,payload:closingPacketMetadata(payload,path),status:'pending',created_by:auth.data.user.id});
   if(log.error&&log.error.code!=='23505')deliveryDbError('record',log.error);
  }
- try{const result=await brokerageClosingMail(token,{action:'send',deal_id:d.id,key:requestKey});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed; check Sent before retrying');return reply({status:'accepted',id:result.id});}catch(e){await db.from('closing_deliveries').update({error:'Email outcome unconfirmed. Check RealVolt Mail and Sent folder before retrying.'}).eq('request_key',requestKey).neq('status','accepted');return reply({error:e instanceof Error?e.message:'Mail outcome unconfirmed'},502);}
+ try{const result=await brokerageClosingMail(token,{action:'send',deal_id:d.id,key:requestKey});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed; check Sent before retrying');return reply({status:'accepted',id:result.id,archive_warning:await archiveAccepted()});}catch(e){await db.from('closing_deliveries').update({error:'Email outcome unconfirmed. Check RealVolt Mail and Sent folder before retrying.'}).eq('request_key',requestKey).neq('status','accepted');return reply({error:e instanceof Error?e.message:'Mail outcome unconfirmed'},502);}
  }catch(e){const code=(e as {code?:unknown})?.code;const safeCode=typeof code==='string'&&/^[A-Z0-9]{5,12}$/.test(code)?code:null;console.error('Closing packet failed',e instanceof Error?e.message:safeCode||'Unknown failure');return reply({error:e instanceof Error?e.message:safeCode?`Unable to prepare closing packet (${safeCode})`:'Unable to prepare closing packet'},400)}
 });
 
