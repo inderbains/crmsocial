@@ -81,7 +81,7 @@ BEGIN
  SELECT * INTO p FROM public.agent_payouts WHERE id=p_payout FOR UPDATE;
  IF NOT FOUND OR auth.uid() IS NULL OR p.brokerage_id IS DISTINCT FROM public.current_brokerage()
  OR NOT public.is_brokerage_admin(p.brokerage_id) OR p.status<>'Authorized' OR p.ledger_id IS NOT NULL OR p.paid_date IS NOT NULL
- OR d.brokerage_id<>p.brokerage_id OR d.rv_stage<>'Completed' OR d.review_status<>'Approved' OR NOT d.rv_funds_verified
+ OR d.brokerage_id<>p.brokerage_id OR d.rv_stage<>'Completed' OR d.review_status<>'Approved' OR d.rv_funds_verified IS NOT TRUE
  OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 4 AND 500 THEN RAISE EXCEPTION 'Unpaid authorization, completed file and documented reason required'; END IF;
  IF EXISTS(SELECT 1 FROM public.office_cheques WHERE payout_id=p.id AND status<>'Voided')
  OR EXISTS(SELECT 1 FROM public.office_eft_instructions WHERE payout_id=p.id AND status<>'Cancelled') THEN RAISE EXCEPTION 'Void any prepared cheque and cancel any unsubmitted EFT instruction before recalculating. Issued payments cannot be changed.'; END IF;
@@ -98,7 +98,7 @@ BEGIN
  net=a.commission_before_gst+a.commission_gst-ded,authorized_by=auth.uid(),
  snapshot=jsonb_build_object('allocation',to_jsonb(a),'plan',to_jsonb(plan),
  'charges',(SELECT coalesce(jsonb_agg(c),'[]'::jsonb) FROM public.agent_deal_charges c WHERE c.deal_id=d.id),
- 'monthly_bills','[]'::jsonb,'reserved_monthly_bills',coalesce(p.snapshot->'monthly_bills','[]'::jsonb),'reauthorization_reason',btrim(p_reason))
+ 'monthly_bills','[]'::jsonb,'reserved_monthly_bills',coalesce(p.snapshot->'reserved_monthly_bills',p.snapshot->'monthly_bills','[]'::jsonb),'reauthorization_reason',btrim(p_reason))
  WHERE id=p.id;
 END $$;
 REVOKE ALL ON FUNCTION public.rv220_reauthorize_unpaid(uuid,text) FROM PUBLIC,anon;

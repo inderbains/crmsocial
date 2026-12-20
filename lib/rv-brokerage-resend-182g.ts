@@ -20,6 +20,8 @@ export async function brokerageSender(user:string,id:string){
     const claimed=await store.rpc('rv218_brokerage_profile',{p_user:user,p_brokerage:id,p_local:local});
     if(!claimed.error){sender=await lookup();break}
    }
+   // In a concurrent claim, return the committed shared address.
+   sender=await lookup();
   }
  }
  return sender;
