@@ -36,7 +36,7 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
 }){
  const db=getSupabase()!;
  const [action,setAction]=useState<ActionName|''>('');
- const [saleOutcome,setSaleOutcome]=useState<'subject_removed'|'direct_sold'>('subject_removed');
+ const saleOutcome=initialDirectSold?'direct_sold':'subject_removed';
  const [firmStep,setFirmStep]=useState<1|2|3>(1);
  const [lawyers,setLawyers]=useState<Lawyer[]>([]);
  const [buyerLawyer,setBuyerLawyer]=useState<LawyerEntry>(emptyLawyer());
@@ -68,16 +68,29 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  const readyLawyers=hasLawyer(buyerLawyer)&&hasLawyer(sellerLawyer);
  const setAmount=(k:'listing_commission'|'selling_commission'|'gst_rate'|'deposit_amount',value:string)=>{setFinancial(v=>({...v,[k]:Number(value)}));if(k==='deposit_amount'&&Number(value)<=0){setDepositReceived(false);setReceivedOn('')}};
  function resetAction(){
-  setAction('');setFirmStep(1);setSaleOutcome('subject_removed');setDate(brokerageDay());setDocument('');setNewDocs([]);setNote('');
+  setAction('');setFirmStep(1);setDate(brokerageDay());setDocument('');setNewDocs([]);setNote('');
   setFirmFiles({...EMPTY_FIRM});setFirmSaved({});setAddendums([]);setAddendumsSaved({});
   setExtensionFile(null);setExtensionSaved('');setDepositReceived(false);setReceivedOn('');
  }
  useEffect(()=>{
-  setAction(initialDirectSold?'firm':'');setFirmStep(initialDirectSold&&initialFirmSaved?2:1);setSaleOutcome(initialDirectSold?'direct_sold':'subject_removed');setDocument('');setNewDocs([]);setNote('');setDate(initialDirectSold&&deal.contract_date?deal.contract_date:brokerageDay());
+  setAction(initialDirectSold?'firm':'');setFirmStep(initialDirectSold&&initialFirmSaved?2:1);setDocument('');setNewDocs([]);setNote('');setDate(initialDirectSold&&deal.contract_date?deal.contract_date:brokerageDay());
   setFinancial({listing_commission:Number(deal.listing_commission||0),selling_commission:Number(deal.selling_commission||0),gst_rate:Number(deal.gst_rate??5),deposit_amount:Number(deal.deposit_amount||0),deposit_holder:deal.deposit_holder||'',deposit_brokerage:deal.deposit_brokerage||''});setBuyerLawyer(emptyLawyer());setSellerLawyer(emptyLawyer());
   setFirmFiles({...EMPTY_FIRM});setFirmSaved(initialDirectSold&&initialFirmSaved?{...initialFirmSaved}:{});setAddendums([]);setAddendumsSaved({});
   setExtensionFile(null);setExtensionSaved('');setDepositReceived(false);setReceivedOn('');
  },[deal.id,initialDirectSold,initialFirmSaved]);
+ useEffect(()=>{
+  if(!initialDirectSold||initialFirmSaved)return;
+  let live=true;
+  void db.from('deal_requirements').select('label,document_id').eq('deal_id',deal.id).eq('rv_phase','firm').then(r=>{
+   if(!live||r.error)return;
+   const fields=firmDocumentFields.filter(f=>!f.representation||f.representation===deal.representation);
+   const saved:Partial<Record<FirmKey,string>>={};
+   for(const field of fields){const id=r.data?.find(x=>x.label===field.template)?.document_id;if(id)saved[field.key]=id;}
+   setFirmSaved(saved);
+   if(fields.every(f=>saved[f.key]))setFirmStep(2);
+  });
+  return ()=>{live=false};
+ },[db,deal.id,deal.representation,initialDirectSold,initialFirmSaved]);
  useEffect(()=>{if(office&&deal.review_status==='Submitted')void db.rpc('rv_tx_action',{p_deal:deal.id,p_action:'seen'})},[office,deal.id,deal.review_status,deal.updated_at,db]);
  const approved=deal.review_status==='Approved';
  const sale=deal.kind==='Sale';
@@ -87,8 +100,8 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  if(!office&&approved&&!sale&&!linked)options.push({id:'terminate',label:'Terminate listing'},{id:'extend_listing',label:'Extend listing'});
  if(!office&&conditional&&['Draft','Changes requested','Approved'].includes(deal.review_status)){
   // These are the three possible outcomes of an accepted offer, independent of Back Office approval.
-  options.push({id:'firm',label:'Remove subjects / direct sold'});
-  options.push(
+  options.push({id:'firm',label:initialDirectSold?'Complete Direct Sold':'Remove subjects'});
+  if(!initialDirectSold)options.push(
    {id:'extend_subject',label:'Extend subjects'},
    {id:'collapse',label:'Offer collapsed'}
   );
@@ -101,11 +114,12 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  // the select's onChange: it also clears the controlled value and can be
  // confusing when a transaction view refreshes during a document upload.
  function chooseAction(next:ActionName|''){
-  setDate(brokerageDay());setSaleOutcome('subject_removed');setFirmStep(1);setDocument('');setNewDocs([]);setNote('');
+  const directSaved:Partial<Record<FirmKey,string>>=initialDirectSold?(initialFirmSaved||firmSaved):{};
+  setDate(brokerageDay());setFirmStep(1);setDocument('');setNewDocs([]);setNote('');
   setFirmFiles({...EMPTY_FIRM});setFirmSaved({});setAddendums([]);setAddendumsSaved({});
   setExtensionFile(null);setExtensionSaved('');setDepositReceived(false);setReceivedOn('');
   setAction(next);
-  if(next==='firm'&&initialDirectSold&&initialFirmSaved){setSaleOutcome('direct_sold');setFirmSaved({...initialFirmSaved});setFirmStep(2);setDate(deal.contract_date||brokerageDay());}
+  if(next==='firm'&&initialDirectSold){setFirmSaved({...directSaved});if(firmDocumentFields.filter(f=>!f.representation||f.representation===deal.representation).every(f=>directSaved[f.key]))setFirmStep(2);setDate(deal.contract_date||brokerageDay());}
  }
  const firmFields=firmDocumentFields.filter(field=>!field.representation||field.representation===deal.representation);
  const needsPDF=['terminate','extend_listing','extend_completion','complete'].includes(action);
@@ -215,7 +229,7 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  }
  return <section aria-label="Transaction actions" style={{margin:'20px 0'}}>
   <h3 style={{fontSize:17,margin:'0 0 10px'}}>Transaction actions</h3><p className="hint">Realtor: {agentName||'Agent profile name unavailable'}</p>
-  {conditional&&!office&&<p className="hint">First upload the required Accepted Offer documents in Documents & uploads. No admin approval is needed now. At Subject Removal / Direct Sold, submit the offer and firm-sale documents together for Back Office compliance review, along with commission, deposit and lawyer details.</p>}
+  {conditional&&!office&&<p className="hint">{initialDirectSold?'Complete the Direct Sold package with commission, deposit and lawyer details. Submit to Back Office for approval.':'First upload the required Accepted Offer documents in Documents & uploads. No admin approval is needed now. At Subject Removal, submit the offer and firm-sale documents together for Back Office compliance review, along with commission, deposit and lawyer details.'}</p>}
   {deal.rv_stage==='Collapsed'&&<div className="notice">This offer is collapsed and closed. Its record remains for audit, but no additional transaction or commission actions are permitted.</div>}
   <div className="actions">
    {!office&&approved&&!sale&&!linked&&<button type="button" className="btn primary" disabled={busy} onClick={onConvert}>Accepted offer / create sale</button>}
@@ -230,11 +244,11 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
   {action&&<form className="panel" style={{marginTop:12}} onSubmit={e=>{e.preventDefault();void submit()}}>
    <h3>{options.find(o=>o.id===action)?.label}</h3>
    {needsDate&&<div className="field"><label htmlFor="rv-action-date">{action==='firm'?(saleOutcome==='direct_sold'?'Date the unconditional offer became firm':'Actual date subjects were removed'):action==='extend_subject'?'New subject removal / extension date':action==='complete'?'Actual legal completion date':'Effective / revised date'}</label><input id="rv-action-date" type="date" required value={date} onChange={e=>setDate(e.target.value)} disabled={busy}/></div>}
-   {action==='firm'&&firmStep===1&&<div style={{display:'grid',gap:13}}><fieldset style={{border:'1px solid #cbd9cc',padding:12,borderRadius:8}}><legend>How did this offer become firm?</legend><label style={{display:'block',marginBottom:8}}><input style={{width:'auto',marginRight:8}} type="radio" name="sale-outcome" checked={saleOutcome==='subject_removed'} onChange={()=>setSaleOutcome('subject_removed')} disabled={busy||Boolean(initialDirectSold&&initialFirmSaved)}/>Subjects removed</label><label style={{display:'block'}}><input style={{width:'auto',marginRight:8}} type="radio" name="sale-outcome" checked={saleOutcome==='direct_sold'} onChange={()=>setSaleOutcome('direct_sold')} disabled={busy}/>Direct sold — unconditional offer, no subjects</label><p className="hint">{initialDirectSold&&initialFirmSaved?'The signed unconditional contract and all other required documents were saved on the first screen. No second upload is needed.':'For a direct sale, attach the signed unconditional Contract of Purchase and Sale in the first document slot instead of a subject-removal notice.'}</p></fieldset>
+   {action==='firm'&&firmStep===1&&<div style={{display:'grid',gap:13}}>
     <p className="hint">Step 1 of 3 — Attach all required documents. These are uploaded with the final submission, not sent to Back Office until you confirm Step 3. Attach these documents when marking the sale firm. They will appear in the compliance file after submission. Each file may be up to 20 MB.</p>
     <p className="hint"><strong>{deal.representation==='listing'?'Our listing — seller-side sale':'Buyer-side sale'}</strong> · All fields below are required for this transaction side.</p>
     {firmFields.map(field=><div className="field" key={field.key}>
-     <label htmlFor={'rv-firm-'+field.key}>{field.key==='signed'&&saleOutcome==='direct_sold'?'Signed unconditional purchase and sale contract (PDF)':field.label} <strong style={{color:'#a34422'}}>(Required)</strong></label>
+     <label htmlFor={'rv-firm-'+field.key}>{field.key==='signed'?(saleOutcome==='direct_sold'?'Signed unconditional purchase and sale contract (PDF)':'Signed Subject Removal (PDF)'):field.label} <strong style={{color:'#a34422'}}>(Required)</strong></label>
      <input id={'rv-firm-'+field.key} type="file" accept={field.accept} required={!firmSaved[field.key]&&!firmFiles[field.key]} disabled={busy||Boolean(firmSaved[field.key])} onChange={e=>{
       const file=e.target.files?.[0]||null;setFirmFiles(v=>({...v,[field.key]:file}));setFirmSaved(v=>({...v,[field.key]:undefined}));
      }}/>
@@ -289,3 +303,4 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
   </form>}
  </section>;
 }
+
