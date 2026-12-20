@@ -83,3 +83,7 @@ jobs:
         run: |
           docker exec ${{ job.services.postgres.id }} createdb -U postgres rv228
           cat tests/sql/rv228-reviewer-fixture.sql supabase/228_repair_transaction_reviewers.sql tests/sql/rv228-reviewer.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv228 -v ON_ERROR_STOP=1
+      - name: Verify sole-administrator firm review and in-app notifications
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U postgres rv229
+          cat tests/sql/rv228-reviewer-fixture.sql supabase/228_repair_transaction_reviewers.sql tests/sql/rv229-review-fixture.sql supabase/229_sole_admin_review_notifications.sql supabase/229_sole_admin_review_notifications.sql tests/sql/rv229-review.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv229 -v ON_ERROR_STOP=1
