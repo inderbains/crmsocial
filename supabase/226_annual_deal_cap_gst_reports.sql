@@ -41,7 +41,7 @@ BEGIN
  SELECT * INTO a FROM public.office_agents WHERE user_id=d.user_id AND brokerage_id=d.brokerage_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Agent profile not linked'; END IF;
  IF a.rv220_gst_status='Unconfirmed' THEN RAISE EXCEPTION 'Confirm the agent GST registration in Agent Management → Edit profile before calculating'; END IF;
- IF a.rv220_gst_status='Registered' AND (btrim(coalesce(a.gst_number,''))='' OR a.commission_gst_rate<>5) THEN RAISE EXCEPTION 'Registered agent needs a confirmed GST number and 5% rate'; END IF;
+ IF a.rv220_gst_status='Registered' AND (btrim(coalesce(a.gst_number,''))='' OR a.commission_gst_rate<>5) THEN RAISE EXCEPTION 'Registered agent needs a confirmed GST number and 5%% rate'; END IF;
  gross:=round((CASE WHEN d.representation='listing' THEN d.listing_commission ELSE d.selling_commission END)*a.agent_split/100,2);
  tax:=CASE WHEN a.rv220_gst_status='Registered' THEN round(gross*a.commission_gst_rate/100,2) ELSE 0 END;
  INSERT INTO public.agent_commission_allocations(deal_id,commission_before_gst,commission_gst,notes)
@@ -55,7 +55,7 @@ BEGIN
  SELECT coalesce(sum(c.amount),0) INTO manual_fee FROM public.agent_deal_charges c
  WHERE c.deal_id=d.id AND NOT c.rv220_plan_fee AND public.rv226_is_deal_fee(to_jsonb(c));
  IF EXISTS(SELECT 1 FROM public.agent_deal_charges c WHERE c.deal_id=d.id AND NOT c.rv220_plan_fee AND public.rv226_is_deal_fee(to_jsonb(c)) AND c.gst<>round(c.amount*0.05,2)) THEN
-  RAISE EXCEPTION 'Check GST on the manually entered deal fee (5%) before authorizing';
+  RAISE EXCEPTION 'Check GST on the manually entered deal fee (5%%) before authorizing';
  END IF;
  IF manual_fee>greatest(0,a.rv226_annual_deal_cap-used) THEN
   RAISE EXCEPTION 'Manual deal fee exceeds remaining annual cap. Adjust the unpaid fee before authorizing';
