@@ -5,6 +5,8 @@ async function brokerageClosingMail(token:string,body:Record<string,unknown>){
 }
 import {packetTexts,calculateClosing} from '../_shared/calculations.mjs';
 import {textPDF} from '../_shared/pdf.mjs';
+import {closingBrand,closingInlineLogo,renderClosingEmail} from '../_shared/closing-brand-218.mjs';
+import {closingLetterheadPDF} from '../_shared/closing-letterhead-218.mjs';
 import {closingPacketPath,closingPacketMetadata,storeClosingPacket,sha256Hex,base64Bytes,MAX_ATTACHMENTS_BYTES} from '../_shared/closing-packet-217.mjs';
 function deliveryDbError(stage:string,error:unknown){
  const value=error as {code?:unknown};
@@ -54,8 +56,12 @@ Deno.serve(async(req:Request)=>{
  }
  const b=await db.from('brokerages').select('*').eq('id',d.brokerage_id).single();if(b.error)throw b.error;
  const extra=String(body.instructions||'').trim();if(extra.length>8000)return reply({error:'Instructions are too long'},400);
- const template=await db.from('office_document_templates').select('*').eq('brokerage_id',d.brokerage_id).maybeSingle();if(template.error)throw template.error;const texts=packetTexts(d,{...b.data,...template.data},body.side,extra),recipient=d[body.side+'_lawyer'];
- const attachments=[];for(const [name,text] of Object.entries(texts))attachments.push({filename:name==='cir'?'Commission_Instruction_Report.pdf':'Letter_to_Complete.pdf',content:base64(await textPDF(text as string))});
+ const template=await db.from('office_document_templates').select('*').eq('brokerage_id',d.brokerage_id).maybeSingle();if(template.error)throw template.error;
+ const connected=await brokerageClosingMail(token,{action:'lookup',deal_id:d.id});
+ const brandResult=await db.rpc('rv188_mail_brand',{p_brokerage:d.brokerage_id});if(brandResult.error)throw new Error('Brokerage branding unavailable');
+ const brand=closingBrand(b.data,brandResult.data,connected.email);
+ const texts=packetTexts(d,{...b.data,...template.data,name:brand.name,address:brand.address.join('\n'),email:brand.email,phone:brand.phone,manager_name:brand.manager},body.side,extra),recipient=d[body.side+'_lawyer'];
+ const attachments=[];for(const [name,text] of Object.entries(texts))attachments.push({filename:name==='cir'?'Commission_Instruction_Report.pdf':'Letter_to_Complete.pdf',content:base64(await closingLetterheadPDF(text as string,brand))});
  // Generate a transaction-specific receipt from the actual posted ledger, not a contractual amount or raw cheque image.
  let trustReceiptIncluded=false;
  if(d.deposit_holder==='our_brokerage'&&Number(d.deposit_amount)>0){
@@ -74,14 +80,15 @@ Deno.serve(async(req:Request)=>{
  }
  const generatedCount=attachments.length;
  const ids=Array.isArray(body.document_ids)?[...new Set(body.document_ids.map(String))].sort():[];if(ids.length>20)return reply({error:'Select up to 20 additional files'},400);
- let total=attachments.reduce((n,a)=>n+base64Bytes(a.content),0);if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);
+ const inlineLogo=closingInlineLogo(brand);
+ let total=attachments.reduce((n,a)=>n+base64Bytes(a.content),0)+(inlineLogo?base64Bytes(inlineLogo.content):0);if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);
  for(const id of ids){const doc=await db.from('deal_documents').select('*').eq('id',id).eq('deal_id',d.id).single();if(doc.error)return reply({error:'An attachment is not part of this transaction'},400);const verified=await db.from('deal_requirements').select('label,verified').eq('deal_id',d.id).eq('document_id',id);if(verified.error||!verified.data?.some(r=>r.verified&&safeLabel(r.label))||verified.data.some(r=>!safeLabel(r.label)))return reply({error:'Select only verified conveyancing categories; private IDs and internal records cannot be emailed'},400);if(forbiddenFile.test(doc.data.name))return reply({error:'Internal or identity documents cannot be attached to conveyancing emails'},400);const file=await db.storage.from('transaction-files').download(doc.data.path);if(file.error)return reply({error:'Unable to retrieve a selected attachment; email was not sent'},400);total+=file.data.size;if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);attachments.push({filename:doc.data.name,content:base64(new Uint8Array(await file.data.arrayBuffer()))})}
- const connected=await brokerageClosingMail(token,{action:'lookup',deal_id:d.id});
  const mailbox=(v:unknown)=>typeof v==='string'&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v);
  if(!mailbox(recipient.email))return reply({error:'The saved lawyer email must contain one valid email address'},400);
- const payload={from:connected.email,reply_to:connected.email,to:[recipient.email],subject:`${d.address} — CIR and completion instructions`,text:`Dear ${recipient.name},\n\nPlease find the Commission Instruction Report, letter to complete and selected transaction documents attached.${trustReceiptIncluded?' The recorded Trust Deposit Receipt is also attached.':''}\n\n${b.data.name}`,attachments};
+ const rendered=renderClosingEmail(brand,recipient.name,d.address,trustReceiptIncluded,attachments.map(a=>a.filename));
+ const payload={from:connected.email,reply_to:connected.email,to:[recipient.email],subject:`${d.address} — CIR and completion instructions`,text:rendered.text,html:rendered.html,inline_logo:rendered.inlineLogo,attachments};
  const canonical=new TextEncoder().encode(JSON.stringify(payload)),hash=await sha256Hex(canonical);
- if(body.action==='preview')return reply({recipient:{name:recipient.name,email:recipient.email,side:body.side},attachments:attachments.slice(0,generatedCount),cir:texts.cir,letter:texts.letter,preview_hash:hash,additional_files:ids.length,subject:payload.subject,sender:payload.from,reply_to:payload.reply_to||'',text:payload.text,attachment_names:attachments.map(a=>a.filename)});
+ if(body.action==='preview')return reply({recipient:{name:recipient.name,email:recipient.email,side:body.side},attachments:attachments.slice(0,generatedCount),cir:texts.cir,letter:texts.letter,preview_hash:hash,additional_files:ids.length,subject:payload.subject,sender:payload.from,reply_to:payload.reply_to||'',text:payload.text,email_brand:{name:brand.name,address:brand.address,color:brand.color,logo:brand.logo,mime:brand.mime},attachment_names:attachments.map(a=>a.filename)});
  if(body.preview_hash!==hash)return reply({error:'The file or recipients changed. Preview the documents again before sending.'},409);
  const requestKey=`closing/${d.id}/${body.side}/${hash}`;
  const existing=await db.from('closing_deliveries').select('status,provider_id').eq('request_key',requestKey).maybeSingle();if(existing.error)deliveryDbError('lookup',existing.error);
@@ -95,4 +102,5 @@ Deno.serve(async(req:Request)=>{
  try{const result=await brokerageClosingMail(token,{action:'send',deal_id:d.id,key:requestKey});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed; check Sent before retrying');return reply({status:'accepted',id:result.id});}catch(e){await db.from('closing_deliveries').update({error:'Email outcome unconfirmed. Check RealVolt Mail and Sent folder before retrying.'}).eq('request_key',requestKey).neq('status','accepted');return reply({error:e instanceof Error?e.message:'Mail outcome unconfirmed'},502);}
  }catch(e){const code=(e as {code?:unknown})?.code;const safeCode=typeof code==='string'&&/^[A-Z0-9]{5,12}$/.test(code)?code:null;console.error('Closing packet failed',e instanceof Error?e.message:safeCode||'Unknown failure');return reply({error:e instanceof Error?e.message:safeCode?`Unable to prepare closing packet (${safeCode})`:'Unable to prepare closing packet'},400)}
 });
+
 
