@@ -79,3 +79,7 @@ jobs:
         run: |
           docker exec ${{ job.services.postgres.id }} createdb -U postgres rv227
           cat tests/sql/rv227-crm-email-fixture.sql supabase/003_crm.sql supabase/023_crm_automation_engine.sql supabase/136_realvolt_mail.sql supabase/149_mail_consent.sql supabase/227_crm_automatic_email.sql tests/sql/rv227-crm-email.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv227 -v ON_ERROR_STOP=1
+      - name: Verify reviewer repair preserves independence and brokerage boundaries
+        run: |
+          docker exec ${{ job.services.postgres.id }} createdb -U postgres rv228
+          cat tests/sql/rv228-reviewer-fixture.sql supabase/228_repair_transaction_reviewers.sql tests/sql/rv228-reviewer.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d rv228 -v ON_ERROR_STOP=1

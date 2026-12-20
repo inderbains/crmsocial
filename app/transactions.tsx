@@ -316,6 +316,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
   const missing=(check.data||[]).filter(r=>r.rv_required!==false&&!r.rv_waived&&(!r.document_id||!r.verified));
   if(missing.length)throw new Error('Verify all required documents or record a justified waiver before approving: '+missing.map(r=>r.label).slice(0,5).join(', '));
  }
+ if(!backOffice&&status==='Submitted'){const reviewer=await db.rpc('rv228_ensure_file_reviewer',{p_deal:active.id});if(reviewer.error)throw reviewer.error;if(reviewer.data!==true)throw new Error('No eligible Back Office reviewer. Ask your brokerage to assign an active administrator other than yourself.');}
  const values=backOffice?{review_status:status,review_notes:reason.trim()}:{review_status:status};const r=await db.from('deal_files').update(values).eq('id',active.id).eq('review_status',active.review_status).select().single();if(r.error)throw r.error;await reload();await loadStatuses();notify(status==='Submitted'?'Submitted to your assigned back-office admin':status)})}
  async function discardDraft(){
   if(!active||backOffice||active.user_id!==userId||active.review_status!=='Draft')return;
