@@ -1,6 +1,7 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {actor,db,env,emailOK} from '@/lib/rv-mail-server';
 import {brokerageSender,brokerageRecipient,sendBrokerage} from '@/lib/rv-brokerage-resend-182g';
+import {readReviewedClosingPacket} from '@/supabase/functions/_shared/closing-packet-217.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const digest=(v:string)=>createHash('sha256').update(v).digest('hex');
@@ -19,7 +20,7 @@ export async function POST(req:Request){try{
  const key=String(b.key||'');if(!key.startsWith('closing/'+d.data.id+'/')||key.length>300)throw new Error('Invalid closing reference');
  const log=await s.from('closing_deliveries').select('*').eq('request_key',key).eq('deal_id',d.data.id).eq('brokerage_id',id).eq('created_by',u.id).single();
  if(log.error||!log.data)throw new Error('Manually reviewed closing request required');
- const p=log.data.payload;const to=log.data.recipient_email,subject=p?.subject,body=p?.text;const attachments:Attachment[]=p?.attachments;
+ const p=await readReviewedClosingPacket(s,log.data,id,d.data.id);const to=log.data.recipient_email,subject=p?.subject,body=p?.text;const attachments:Attachment[]=p?.attachments;
  if(p?.from!==mailbox.email||p?.reply_to!==mailbox.email||!Array.isArray(p?.to)||p.to.length!==1||p.to[0]!==to||!emailOK(to)||typeof subject!=='string'||!subject||subject.length>250||/[\r\n]/.test(subject)||typeof body!=='string'||!body||body.length>20000||!Array.isArray(attachments)||attachments.length>24||attachments.some(a=>typeof a.filename!=='string'||a.filename.length>200||typeof a.content!=='string'||! /^[A-Za-z0-9+/]+={0,2}$/.test(a.content)||Buffer.from(a.content,'base64').subarray(0,5).toString()!=='%PDF-'))throw new Error('Closing message invalid or mailbox changed; preview again');
  if(attachments.reduce((n,a)=>n+Buffer.from(a.content,'base64').length,0)>10*1024*1024)throw new Error('PDF attachments exceed mailbox limit');
  // Stable request UUID: the existing brokerage reservation enforces uniqueness and rate limits.
@@ -30,3 +31,4 @@ export async function POST(req:Request){try{
  await brokerageRecipient(u.id,to);
  return reply(await sendBrokerage(u.id,id,mailbox.email,to,subject,body,requestId,attachments));
  }catch(e){return reply({error:e instanceof Error?e.message:'Closing email unavailable'},400);}}
+
