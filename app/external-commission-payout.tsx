@@ -61,9 +61,6 @@ export default function TransactionCommissionPayout({deal,agentName,docs,notify,
  const priorGeneral=receiptLedger.some(e=>Number(e.amount)>0&&accounts.some(a=>a.id===e.account_id&&a.kind==='Operating'));
  const recordedTransfer=receiptLedger.find(e=>e.id===deal.rv106_general_transfer_id);
  const eligible=deal.rv_stage==='Completed'&&deal.review_status==='Approved'&&deal.rv_funds_verified&&!!deal.rv_completion_letter&&(!externalDeposit||hasOperatingReceipt);
- const commissionBase=Number(commission?.commission_before_gst||0);
- const actualGst=Number(commission?.commission_gst||0);
- const simulatedGst=Math.round(commissionBase*5)/100;
  return <section className="panel" aria-label="Commission payout on this transaction" style={{marginTop:18}}>
   <h2>5. Commission & agent payout</h2>
   <p className="hint">Realtor: {agentName||'Agent profile unavailable'} · {deal.address}</p>
@@ -104,13 +101,8 @@ export default function TransactionCommissionPayout({deal,agentName,docs,notify,
   {!externalDeposit&&!internalDeposit&&<p className="notice" role="alert">Deposit holder is missing. Save whether our brokerage or another brokerage holds the deposit before verifying commission funds.</p>}
   {deal.rv_funds_verified&&externalDeposit&&hasOperatingReceipt&&<p className="notice">Commission receipt verified and general-account deposit linked to this transaction. The bank-statement reconciliation is a separate matching step.</p>}
   <div style={{marginTop:16}}>
-   <DealAdmin kind="Sale" agentName={agentName} dealId={deal.id} status={deal.review_status} backOffice={true} docs={docs} canAllocate={!!deal.rv_funds_verified} defaultCommission={Number(deal.representation==='listing'?deal.listing_commission:deal.selling_commission)} defaultGST={0} notify={notify} commissionOnly onFinancialChanged={()=>void load()}/>
+   <DealAdmin kind="Sale" agentName={agentName} dealId={deal.id} status={deal.review_status} backOffice={true} docs={docs} canAllocate={!!deal.rv_funds_verified&&!latest} defaultCommission={Number(deal.representation==='listing'?deal.listing_commission:deal.selling_commission)} defaultGST={0} notify={notify} commissionOnly onFinancialChanged={()=>void load()}/>
   </div>
-  {commissionBase>0&&<div className="notice" style={{margin:'14px 0'}}>
-   <b>GST testing preview — 5%</b>
-   <p>Agent commission: {cad(cents(commissionBase))} · GST test calculation: {cad(cents(simulatedGst))} · Saved agent GST: {cad(cents(actualGst))}.</p>
-   <p className="hint">The 5% figure is a calculation preview only. An actual payout uses recorded GST based on the agent's verified registration. This preview never posts GST to the ledger.</p>
-  </div>}
   <div style={{marginTop:16,borderTop:'1px solid #d2dfd3',paddingTop:16}}>
    <h3>6. Authorize payment</h3>
    {latest?<p>Agent payout: <b>{latest.status}</b> · Authorized net amount: <b>{cad(cents(latest.net))}</b> (commission {cad(cents(latest.gross))} + GST {cad(cents(latest.gst))} − deductions {cad(cents(latest.deductions))})</p>:<p className="hint">First verify actual funds, calculate agent commission and review all fees, then authorize this payment.</p>}
@@ -120,6 +112,7 @@ export default function TransactionCommissionPayout({deal,agentName,docs,notify,
     <button type="button" className="btn primary" disabled={busy||!eligible||!commission} onClick={()=>{if(confirm('Authorize agent payout using the SAVED commission, GST and office deductions?'))void execute('authorize_agent_payout',{deal:deal.id,through_month:month},'Agent payout authorized. Prepare and issue the cheque below.')}}>Authorize payout with deductions</button>
    </div>}
    {!eligible&&<p className="hint">Authorization requires an approved completed sale, lawyer completion letter and confirmed actual commission receipt{externalDeposit?', including a linked general-account ledger receipt':''}.</p>}
+   {latest?.status==='Authorized'&&<button type="button" className="btn" disabled={busy} onClick={()=>{const reason=window.prompt('Reason for recalculating this unpaid authorization (void prepared cheques and cancel pending EFT first):');if(reason?.trim())void execute('rv220_reauthorize_unpaid',{p_payout:latest.id,p_reason:reason.trim()},'Unpaid authorization recalculated; authorization history retained')}}>Recalculate unpaid authorization</button>}
    {latest?.status==='Paid'&&<p className="notice">Agent payment has been recorded. The cheque/ledger entry can now be matched against the bank statement under Bank Reconciliation.</p>}
   </div>
   {!!latest&&<details open={latest.status==='Authorized'} style={{marginTop:18,borderTop:'1px solid #d2dfd3',paddingTop:16}}>

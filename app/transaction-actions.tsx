@@ -45,6 +45,8 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  const [date,setDate]=useState(brokerageDay());
  const [depositReceived,setDepositReceived]=useState(false),[receivedOn,setReceivedOn]=useState('');
  const [document,setDocument]=useState('');
+ const [completionReviewed,setCompletionReviewed]=useState(false);
+ useEffect(()=>setCompletionReviewed(false),[document,action,deal.id]);
  const [newDocs,setNewDocs]=useState<DocumentRef[]>([]);
  const [firmFiles,setFirmFiles]=useState<FirmFiles>({...EMPTY_FIRM});
  const [firmSaved,setFirmSaved]=useState<Partial<Record<FirmKey,string>>>({});
@@ -155,6 +157,7 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
  }
  async function submit(){
   if(!action)return;
+  if(action==='complete'&&!completionReviewed){notify('Review the received lawyer completion letter before confirming.');return}
   if(needsPDF&&!document){notify('Upload or select the signed PDF for this action.');return}
   if(action==='firm'&&missingFirm){notify(deal.representation==='listing'?'Required: Signed subject removal or unconditional contract, Title Search, PDS, Deposit Cheque Copy, Trade Record Sheet, Sale Report Form and Receipt of Funds.':'Required: Signed subject removal or unconditional contract, Title Search, PDS, Deposit Cheque Copy, Trade Record Sheet, Sale Report Form and Receipt of Funds.');return}
   if(action==='firm'&&!validMoney){notify('Enter the agent-side commission(s), GST rate, deposit amount and who holds the deposit.');return}
@@ -212,6 +215,8 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
     ?await db.rpc('rv105_submit_firm_with_receipt',{p_deal:deal.id,p_date:date,p_document:selectedDocument,p_outcome:saleOutcome,p_buyer_lawyer:buyerLawyerId,p_seller_lawyer:sellerLawyerId,p_listing_commission:dualCommission||singleListing?financial.listing_commission:0,p_selling_commission:singleListing?0:financial.selling_commission,p_gst_rate:financial.gst_rate,p_deposit_amount:financial.deposit_amount,p_deposit_holder:financial.deposit_holder,p_deposit_brokerage:financial.deposit_brokerage,p_received_on:financial.deposit_holder==='our_brokerage'&&depositReceived?receivedOn:null})
     :action==='extend_subject'||action==='collapse'
     ?await db.rpc('rv056_offer_update',{p_deal:deal.id,p_action:action,p_date:action==='extend_subject'?date:null,p_document:action==='extend_subject'?selectedDocument||null:null})
+    :action==='complete'
+    ?await db.rpc('rv221_complete_with_review',{p_deal:deal.id,p_date:date,p_document:selectedDocument})
     :action==='archive'
     ?await db.rpc('rv_close_compliant_file',{p_deal:deal.id})
     :await db.rpc('rv_tx_action',{p_deal:deal.id,p_action:action,p_date:needsDate?date:null,p_document:selectedDocument||null,p_note:note});
@@ -294,12 +299,13 @@ export default function TransactionActions({deal,docs,agentName,office,linked,no
     <p className="hint">Upload a signed PDF, or select one already attached to this transaction. Maximum 20 MB.</p>
     <select aria-label="Signed PDF for transaction action" required value={document} disabled={busy} onChange={e=>setDocument(e.target.value)}><option value="">Select signed PDF</option>{availableDocs.filter(d=>/\.pdf$/i.test(d.name)).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
    </div>}
+   {action==='complete'&&<label style={{display:'flex',gap:10,alignItems:'center'}}><input type="checkbox" style={{width:'auto'}} checked={completionReviewed} disabled={busy||!document} onChange={e=>setCompletionReviewed(e.target.checked)}/> I reviewed the actual lawyer completion letter and confirm legal completion.</label>}
    {needsNote&&<div className="field"><label htmlFor="rv-action-note">{action==='funds'?'Verified bank / receipt reference':action==='missing'?'Missing documents and instructions':'Termination reason'}</label><textarea id="rv-action-note" required value={note} onChange={e=>setNote(e.target.value)}/></div>}
    {action==='collapse'&&<p className="hint">No PDF, date, or other document is required. Confirming will mark the offer collapsed, close the sale file and preserve its audit history.</p>}
    {action==='firm'&&firmStep===3&&<p className="hint">All three steps are submitted as one firm-sale action for review. Back Office will verify the actual documents, amounts and lawyer details before approving and preparing the CIR. A deposit held by our brokerage must be reconciled in Trust & Bank.</p>}
    {action==='funds'&&<p className="hint">Only confirm after the full commission has cleared. This action does not move money.</p>}
    {savingLabel&&<p role="status" className="hint">{savingLabel}</p>}
-   <div className="actions">{(action!=='firm'||firmStep===3)&&<button className="btn primary" disabled={busy||(needsPDF&&!document)||(action==='firm'&&(missingFirm||!validMoney||!readyLawyers))||(action==='extend_subject'&&!extensionFile&&!extensionSaved)}>{busy?'Working…':action==='collapse'?'Confirm collapsed / close file':action==='firm'?'Submit firm sale, commission & lawyers':action==='extend_subject'?'Confirm subject extension':'Confirm '+options.find(o=>o.id===action)?.label.toLowerCase()}</button>}<button className="btn" type="button" disabled={busy} onClick={resetAction}>Cancel</button></div>
+   <div className="actions">{(action!=='firm'||firmStep===3)&&<button className="btn primary" disabled={busy||(needsPDF&&!document)||(action==='complete'&&!completionReviewed)||(action==='firm'&&(missingFirm||!validMoney||!readyLawyers))||(action==='extend_subject'&&!extensionFile&&!extensionSaved)}>{busy?'Working…':action==='collapse'?'Confirm collapsed / close file':action==='firm'?'Submit firm sale, commission & lawyers':action==='extend_subject'?'Confirm subject extension':'Confirm '+options.find(o=>o.id===action)?.label.toLowerCase()}</button>}<button className="btn" type="button" disabled={busy} onClick={resetAction}>Cancel</button></div>
   </form>}
  </section>;
 }
