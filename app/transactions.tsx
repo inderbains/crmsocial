@@ -303,14 +303,15 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
     notify(directEntry?'All Direct Sold documents saved. Continue with commission, GST, deposit and lawyer contacts; final submission goes to Back Office.':creatingAcceptedOffer?'Accepted Offer saved with required documents. Back Office notified; no approval needed at this stage.':'Transaction saved');
    });
   }
- async function change(status:string){if(!active)return;await run(async()=>{
+ async function change(status:string,reason=review){if(!active)return;await run(async()=>{
+ if(backOffice&&status==='Changes requested'&&!reason.trim())throw new Error('Enter a reason or identify the documents needing corrections.');
  if(backOffice&&status==='Approved'&&active.rv_stage!=='Collapsed'){
   const check=await db.from('deal_requirements').select('label,rv_required,rv_waived,verified,document_id').eq('deal_id',active.id);
   if(check.error)throw check.error;
   const missing=(check.data||[]).filter(r=>r.rv_required!==false&&!r.rv_waived&&(!r.document_id||!r.verified));
   if(missing.length)throw new Error('Verify all required documents or record a justified waiver before approving: '+missing.map(r=>r.label).slice(0,5).join(', '));
  }
- const values=backOffice?{review_status:status,review_notes:review.trim()}:{review_status:status};const r=await db.from('deal_files').update(values).eq('id',active.id).eq('review_status',active.review_status).select().single();if(r.error)throw r.error;await reload();await loadStatuses();notify(status==='Submitted'?'Submitted to your assigned back-office admin':status)})}
+ const values=backOffice?{review_status:status,review_notes:reason.trim()}:{review_status:status};const r=await db.from('deal_files').update(values).eq('id',active.id).eq('review_status',active.review_status).select().single();if(r.error)throw r.error;await reload();await loadStatuses();notify(status==='Submitted'?'Submitted to your assigned back-office admin':status)})}
  async function discardDraft(){
   if(!active||backOffice||active.user_id!==userId||active.review_status!=='Draft')return;
   const answer=window.prompt('Delete this unsubmitted draft from your transaction list? Its audit history will be retained. Type DELETE to confirm.');
@@ -448,7 +449,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
  {backOffice&&active.review_status==='Submitted'&&
   <div aria-label="Back Office document compliance review" style={{marginTop:18}}>
    <h3 style={{fontSize:18,marginBottom:8}}>2. Review compliance & approve</h3>
-   <DirectFileReview key={active.id} dealId={active.id} stage={active.rv_stage} agentName={fileOwnerName} docs={docs} revision={documentRevision} busy={busy} review={review} onReviewChange={setReview} onApprove={()=>void change('Approved')} onRequestChanges={()=>void change('Changes requested')} onReviewUpdated={()=>setDocumentRevision(n=>n+1)}/>
+   <DirectFileReview key={active.id} dealId={active.id} stage={active.rv_stage} agentName={fileOwnerName} docs={docs} revision={documentRevision} busy={busy} review={review} onReviewChange={setReview} onApprove={()=>void change('Approved')} onRequestChanges={reason=>void change('Changes requested',reason)} onReviewUpdated={()=>setDocumentRevision(n=>n+1)}/>
   </div>}
  {!backOffice&&active.rv_stage!=='Archived'&&!statusError&&<TransactionActions key={active.id} initialDirectSold={(Boolean(active.rv215_direct_entry)||pendingDirectSold?.id===active.id)&&active.rv_stage==='Accepted offer'} initialFirmSaved={pendingDirectSold?.id===active.id?pendingDirectSold.documents:undefined} agentName={fileOwnerName} deal={active} docs={docs} office={false} linked={linked(active)||['Expired','Terminated','Termination pending'].includes(statusFor(active))} notify={notify} reload={refreshFile} onEdit={()=>beginEdit({...active})} onConvert={()=>beginEdit({...fresh('Sale'),address:active.address,mls_number:active.mls_number,pid:active.pid,legal_description:active.legal_description,seller_name:active.seller_name||active.client_name,client_name:active.client_name,representation:'listing',parent_listing_id:active.id})}/>}
  {backOffice&&active.kind==='Sale'&&active.rv_stage==='Sold'&&active.review_status==='Approved'&&

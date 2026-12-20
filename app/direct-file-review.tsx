@@ -2,11 +2,12 @@
 
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {getSupabase} from '../lib/supabase';
+import {correctionReason} from '../lib/transaction-review.mjs';
 
 type Requirement={id:string;label:string;document_id:string|null;verified:boolean;rv_phase?:string|null;rv_required?:boolean|null;rv_waived?:boolean|null;rv_waiver_reason?:string|null};
 type Document={id:string;name:string;path:string;deal_id:string};
 
-type Props={dealId:string;stage:string|null;agentName:string;docs:Document[];revision:number;busy:boolean;review:string;onReviewChange:(note:string)=>void;onApprove:()=>void;onRequestChanges:()=>void;onReviewUpdated:()=>void};
+type Props={dealId:string;stage:string|null;agentName:string;docs:Document[];revision:number;busy:boolean;review:string;onReviewChange:(note:string)=>void;onApprove:()=>void;onRequestChanges:(reason:string)=>void;onReviewUpdated:()=>void};
 
 function mismatchedDocument(req:Requirement,doc?:Document){
  if(!doc)return false;
@@ -36,9 +37,12 @@ export default function DirectFileReview({dealId,stage,agentName,docs,revision,b
  },[db,dealId]);
  useEffect(()=>{void load()},[load,revision]);
  const mandatory=useMemo(()=>requirements.filter(r=>r.rv_required!==false),[requirements]);
- const missing=useMemo(()=>mandatory.filter(r=>!r.rv_waived&&(!r.document_id||!r.verified||mismatchedDocument(r,docs.find(d=>d.id===r.document_id)))),[mandatory,docs]);
+ const missing=useMemo(()=>mandatory.filter(r=>!r.rv_waived&&(!docs.some(d=>d.id===r.document_id)||!r.verified||mismatchedDocument(r,docs.find(d=>d.id===r.document_id)))),[mandatory,docs]);
  const ready=stage==='Collapsed'||(requirements.length>0&&missing.length===0);
  const blocked=loading||!!error||!!savingId||busy;
+ const rejected=requirements.filter(r=>!r.rv_waived&&(r.rv_required!==false||!!r.document_id)&&(!docs.some(d=>d.id===r.document_id)||!r.verified||mismatchedDocument(r,docs.find(d=>d.id===r.document_id))));
+ const reason=correctionReason(review,!loading&&!error?rejected.map(r=>r.label):[]);
+ const requestBlocked=loading||!!savingId||busy||!reason;
  const update=async(r:Requirement,fields:Pick<Requirement,'verified'>)=>{
   setSavingId(r.id);
   setError('');
@@ -74,17 +78,18 @@ export default function DirectFileReview({dealId,stage,agentName,docs,revision,b
       {!r.rv_waived&&<div style={{display:'flex',alignItems:'center',gap:9,flexWrap:'wrap'}}>
        <span title="Linked by the submitting Realtor; cannot be changed by Back Office" style={{fontSize:13,maxWidth:290,overflowWrap:'anywhere'}}>{doc?.name||'Not submitted — request changes'}</span>
        {doc&&<button type="button" className="btn smallbtn" disabled={blocked} onClick={()=>void openDoc(doc)}>Open</button>}
-       <label style={{display:'flex',alignItems:'center',gap:5,whiteSpace:'nowrap'}}><input style={{width:'auto'}} type="checkbox" checked={!!r.verified&&!mismatch} disabled={blocked||!doc||mismatch||!!r.rv_waived} onChange={e=>void update(r,{verified:e.target.checked})}/> Approve document</label>
+       <label style={{display:'flex',alignItems:'center',gap:5,whiteSpace:'nowrap'}}><input style={{width:'auto'}} type="checkbox" checked={!!r.verified} disabled={blocked||!doc||(mismatch&&!r.verified)||!!r.rv_waived} onChange={e=>void update(r,{verified:e.target.checked})}/> Approve document</label>
       </div>}
      </div>
     </div>
    })}</div>
   </>}
-  <label className="field"><span>Review notes / reason for requesting changes</span><textarea rows={2} value={review} onChange={e=>onReviewChange(e.target.value)} placeholder="Required if sending back for corrections"/></label>
+  <label className="field"><span>Review notes / reason for requesting changes</span><textarea rows={2} value={review} onChange={e=>onReviewChange(e.target.value)} placeholder="Explain the required corrections (or use the suggested document list below)"/></label>
+  {stage!=='Collapsed'&&!loading&&!error&&rejected.length>0&&<p className="hint" role="status">Document corrections: {rejected.map(r=>r.label).join(', ')}. {review.trim()?'These will be included with your notes.':'These will be included automatically if you request changes.'}</p>}
   <div className="actions" style={{marginTop:12}}>
    <button type="button" className="btn primary" disabled={blocked||!ready} title={!ready?'Verify required documents first':undefined} onClick={onApprove}>{stage==='Collapsed'?'Acknowledge collapsed file':'Approve file'}</button>
-   {stage!=='Collapsed'&&<button type="button" className="btn" disabled={blocked||!review.trim()} onClick={onRequestChanges}>Request changes</button>}
-   {!ready&&!loading&&<span className="hint">Approval unlocks when required documents are verified. You can request changes now.</span>}
+   {stage!=='Collapsed'&&<button type="button" className="btn" disabled={requestBlocked} onClick={()=>onRequestChanges(reason)}>Request changes</button>}
+   {!ready&&!loading&&<span className="hint">Approval unlocks when required documents are verified. Request changes using the indicated documents or your own notes.</span>}
   </div>
  </section>
 }
