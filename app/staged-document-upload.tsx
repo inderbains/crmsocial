@@ -7,7 +7,7 @@ type Phase='listing'|'offer'|'firm'|'completion';
 type Deal={id:string;kind:string;representation?:string;rv_stage?:string|null;review_status:string;brokerage_id?:string|null;user_id:string};
 type Document={id:string;name:string;path:string};
 type Template={id:string;label:string;phase:Phase;required:boolean;sort_order:number;representation:string};
-type Requirement={id:string;label:string;rv_phase:string;document_id:string|null;verified:boolean;rv_waived?:boolean;rv_required?:boolean};
+type Requirement={id:string;label:string;rv_phase:string;document_id:string|null;verified:boolean;rv_waived?:boolean;rv_required?:boolean;rv225_correction_requested?:boolean};
 type UploadState={key:string;progress:boolean};
 const maxBytes=20*1024*1024;
 const allowedExtensions=/\.(pdf|png|jpg|jpeg|doc|docx|xls|xlsx|txt)$/i;
@@ -65,7 +65,7 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
    if(!deal.brokerage_id)throw new Error('This file must be linked to a brokerage before document checklists can load.');
    const [t,r]=await Promise.all([
     db.from('rv_compliance_templates').select('id,label,phase,required,sort_order,representation').eq('brokerage_id',deal.brokerage_id).eq('kind',deal.kind).eq('active',true).order('sort_order'),
-    db.from('deal_requirements').select('id,label,rv_phase,document_id,verified,rv_waived,rv_required').eq('deal_id',deal.id)
+    db.from('deal_requirements').select('id,label,rv_phase,document_id,verified,rv_waived,rv_required,rv225_correction_requested').eq('deal_id',deal.id)
    ]);
    if(t.error)throw new Error('Compliance templates unavailable. Install SQL 044 before Fix 046. '+t.error.message);
    if(r.error)throw new Error('Document checklist unavailable. '+r.error.message);
@@ -79,10 +79,12 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
  // Submission needs documents, not Back Office verification. Verification occurs only after submission.
  const initialPhase=deal.kind==='Listing'?'listing':'offer';
  const initialReq=templates.filter(t=>t.phase===initialPhase&&t.required);
- const ready=!loading&&!error&&initialReq.length>0&&initialReq.every(t=>{
+ const correcting=!office&&deal.review_status==='Changes requested';
+ const corrections=requirements.filter(r=>r.rv225_correction_requested);
+ const ready=!loading&&!error&&(correcting?corrections.length===0:initialReq.length>0&&initialReq.every(t=>{
   const r=requirements.find(x=>x.label===t.label);
   return !!r&&(!!r.document_id||!!r.rv_waived);
- });
+ }));
  useEffect(()=>{onReadyChange?.(ready)},[ready,onReadyChange]);
  // Brokerage reviewers may inspect submitted agent documents but cannot upload or
  // replace them. The brokerage's own completion documents remain available later.
@@ -113,6 +115,20 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
    }
    setRefresh(v=>v+1);await onSaved();notify(uploadedCount+' document'+(uploadedCount===1?'':'s')+' attached to '+(friendlyNames[t.label]||t.label));
   }catch(e){notify((e as Error).message);setRefresh(v=>v+1);await onSaved().catch(()=>{})}
+  finally{setUploading(null)}
+ }
+ async function replaceCorrection(event:ChangeEvent<HTMLInputElement>,r:Requirement){
+  const file=event.target.files?.[0];event.target.value='';if(!file||!correcting||!r.rv225_correction_requested||uploading)return;
+  setUploading({key:r.id,progress:true});
+  try{
+   if(!allowedExtensions.test(file.name)||file.size<1||file.size>maxBytes)throw new Error('Choose a supported file up to 20 MB.');
+   const auth=await db.auth.getUser();if(auth.error||!auth.data.user)throw new Error('Sign in again.');
+   const path=`${auth.data.user.id}/${deal.id}/corrections/${crypto.randomUUID()}-${file.name.replace(/[^A-Za-z0-9._-]/g,'_')}`;
+   const stored=await db.storage.from('transaction-files').upload(path,file,{upsert:false});if(stored.error)throw stored.error;
+   const saved=await db.from('deal_documents').insert({deal_id:deal.id,path,name:file.name}).select('id').single();if(saved.error)throw saved.error;
+   const linked=await db.rpc('rv225_replace_requested_doc',{p_deal:deal.id,p_requirement:r.id,p_document:saved.data.id});if(linked.error)throw linked.error;
+   await load();await onSaved();notify('Replacement saved. Previously approved documents are unchanged.');
+  }catch(e){notify((e as Error).message||'Unable to replace requested document');await load()}
   finally{setUploading(null)}
  }
  const phaseItems=(p:Phase)=>applicable.filter(t=>t.phase===p);
@@ -150,7 +166,8 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
   {loading&&<p className={styles.helper}>Loading brokerage document requirements…</p>}
   {error&&<p role="alert" className={styles.error}>{error}</p>}
   {!loading&&!error&&applicable.length===0&&<p className={styles.helper}>No document templates are configured for this transaction. Ask Back Office to configure Compliance forms.</p>}
-  {!loading&&!error&&activePhases.map(renderPhase)}
+  {!loading&&!error&&correcting&&<section className={styles.phase}><h3 style={{margin:'12px 14px'}}>Documents requiring correction ({corrections.length})</h3><p className={styles.helper}>Only the requested files can be replaced. Previously approved documents remain approved and locked.</p>{corrections.length===0?<p className={styles.helper}>All requested replacements are saved. You can resubmit the transaction.</p>:corrections.map(r=><div className={styles.item} key={r.id}><div className={styles.itemLabel}><strong>{friendlyNames[r.label]||r.label}</strong><span className={styles.required}>Correction required</span></div><div className={styles.itemStatus}>{docs.find(d=>d.id===r.document_id)?.name||'Missing document'}</div><label className={`${styles.upload} ${uploading?styles.disabled:''}`}>{uploading?.key===r.id?'Uploading…':'Upload corrected document'}<input type="file" aria-label={'Replace '+r.label} accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt" disabled={!!uploading} onChange={e=>void replaceCorrection(e,r)}/></label></div>)}</section>}
+  {!loading&&!error&&!correcting&&activePhases.map(renderPhase)}
   {!office&&!loading&&!error&&<p className={styles.helper}>{deal.kind==='Sale'&&!['Sold','Completed','Archived'].includes(deal.rv_stage||'')?`Accepted Offer: ${initialReq.filter(t=>requirements.some(r=>r.label===t.label&&!!r.document_id)).length}/${initialReq.length} required documents attached. Back Office can see these files as they are uploaded; no approval is needed yet. All offer and firm-sale documents will be reviewed together after subjects are removed or the sale becomes unconditional. Addenda are optional.`:'Required documents are submitted for Back Office review at the applicable stage. Uploading a file does not mean it has been approved.'} FINTRAC identity documents are private and must not be sent to conveyancing recipients.</p>}
  </div>;
 }

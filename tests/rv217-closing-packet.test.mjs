@@ -55,5 +55,5 @@ test('edge and bridge retain manual confirmation, authorization, narrow lookup a
  assert.match(route,/eq\('created_by',u.id\)/);
  assert.match(route,/readReviewedClosingPacket\(s,log.data,id,d.data.id\)/);
  assert.match(route,/prior.data.status==='accepted'/);
- assert.match(route,/sendBrokerage\(u.id,id,mailbox.email,to,subject,body,requestId,attachments(?:,html\?\{html,inlineLogo\}:undefined)?\)/);
+ assert.match(route,/sendBrokerage\(u.id,id,mailbox.email,to,subject,body,requestId,attachments,html\?\{html,inlineLogo\}:undefined,\{existingMailId\}\)/);
 });

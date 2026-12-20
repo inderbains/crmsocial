@@ -7,7 +7,7 @@ import {correctionReason} from '../lib/transaction-review.mjs';
 type Requirement={id:string;label:string;document_id:string|null;verified:boolean;rv_phase?:string|null;rv_required?:boolean|null;rv_waived?:boolean|null;rv_waiver_reason?:string|null};
 type Document={id:string;name:string;path:string;deal_id:string};
 
-type Props={dealId:string;stage:string|null;agentName:string;docs:Document[];revision:number;busy:boolean;review:string;onReviewChange:(note:string)=>void;onApprove:()=>void;onRequestChanges:(reason:string)=>void;onReviewUpdated:()=>void};
+type Props={dealId:string;stage:string|null;agentName:string;docs:Document[];revision:number;busy:boolean;review:string;onReviewChange:(note:string)=>void;onApprove:()=>void;onRequestChanges:(reason:string)=>void};
 
 function mismatchedDocument(req:Requirement,doc?:Document){
  if(!doc)return false;
@@ -23,7 +23,7 @@ function mismatchedDocument(req:Requirement,doc?:Document){
  return false;
 }
 
-export default function DirectFileReview({dealId,stage,agentName,docs,revision,busy,review,onReviewChange,onApprove,onRequestChanges,onReviewUpdated}:Props){
+export default function DirectFileReview({dealId,stage,agentName,docs,revision,busy,review,onReviewChange,onApprove,onRequestChanges}:Props){
  const db=getSupabase()!;
  const [requirements,setRequirements]=useState<Requirement[]>([]);
  const [loading,setLoading]=useState(true);
@@ -40,15 +40,16 @@ export default function DirectFileReview({dealId,stage,agentName,docs,revision,b
  const missing=useMemo(()=>mandatory.filter(r=>!r.rv_waived&&(!docs.some(d=>d.id===r.document_id)||!r.verified||mismatchedDocument(r,docs.find(d=>d.id===r.document_id)))),[mandatory,docs]);
  const ready=stage==='Collapsed'||(requirements.length>0&&missing.length===0);
  const blocked=loading||!!error||!!savingId||busy;
- const rejected=requirements.filter(r=>!r.rv_waived&&(r.rv_required!==false||!!r.document_id)&&(!docs.some(d=>d.id===r.document_id)||!r.verified||mismatchedDocument(r,docs.find(d=>d.id===r.document_id))));
+ const rejected=requirements.filter(r=>!r.rv_waived&&(r.rv_required!==false||!!r.document_id)&&!r.verified);
+ const checkedMismatch=requirements.some(r=>r.verified&&!r.rv_waived&&mismatchedDocument(r,docs.find(d=>d.id===r.document_id)));
  const reason=correctionReason(review,!loading&&!error?rejected.map(r=>r.label):[]);
- const requestBlocked=loading||!!savingId||busy||!reason;
+ const requestBlocked=loading||!!error||!!savingId||busy||!reason||checkedMismatch;
  const update=async(r:Requirement,fields:Pick<Requirement,'verified'>)=>{
   setSavingId(r.id);
   setError('');
-  const result=await db.from('deal_requirements').update(fields).eq('id',r.id).eq('deal_id',dealId);
+  const result=await db.from('deal_requirements').update(fields).eq('id',r.id).eq('deal_id',dealId).select('id,verified').single();
   if(result.error)setError(result.error.message);
-  else {await load();onReviewUpdated()}
+  else setRequirements(rows=>rows.map(row=>row.id===r.id?{...row,verified:result.data.verified}:row));
   setSavingId(null);
  };
  const openDoc=async(doc:Document)=>{
@@ -74,9 +75,9 @@ export default function DirectFileReview({dealId,stage,agentName,docs,revision,b
     const mismatch=mismatchedDocument(r,doc);
     return <div key={r.id} style={{background:'white',border:'1px solid #d7e2d8',borderRadius:8,padding:'12px 14px'}}>
      <div style={{display:'flex',gap:12,justifyContent:'space-between',flexWrap:'wrap',alignItems:'center'}}>
-      <div style={{flex:'1 1 240px'}}><strong>{r.label}</strong>{r.rv_required===false&&<span className="hint"> · If applicable</span>}<p className="hint" style={{margin:'4px 0 0'}}>{r.rv_waived?'Previously marked N/A'+(r.rv_waiver_reason?`: ${r.rv_waiver_reason}`:''):mismatch?'⚠ Wrong document for this category — request changes':!doc?'Missing document — request changes':r.verified?'Approved by Back Office':'Awaiting review'}</p></div>
+      <div style={{flex:'1 1 240px'}}><strong>{r.label}</strong>{r.rv_required===false&&<span className="hint"> · If applicable</span>}<p className="hint" style={{margin:'4px 0 0'}}>{r.rv_waived?'Previously marked N/A'+(r.rv_waiver_reason?`: ${r.rv_waiver_reason}`:''):mismatch?'⚠ Wrong document for this category — request changes':!doc?(r.rv_required===false?'Optional — not submitted':'Missing document — request changes'):r.verified?'Approved by Back Office':'Awaiting review'}</p></div>
       {!r.rv_waived&&<div style={{display:'flex',alignItems:'center',gap:9,flexWrap:'wrap'}}>
-       <span title="Linked by the submitting Realtor; cannot be changed by Back Office" style={{fontSize:13,maxWidth:290,overflowWrap:'anywhere'}}>{doc?.name||'Not submitted — request changes'}</span>
+       <span title="Linked by the submitting Realtor; cannot be changed by Back Office" style={{fontSize:13,maxWidth:290,overflowWrap:'anywhere'}}>{doc?.name||(r.rv_required===false?'Not applicable / optional':'Not submitted — request changes')}</span>
        {doc&&<button type="button" className="btn smallbtn" disabled={blocked} onClick={()=>void openDoc(doc)}>Open</button>}
        <label style={{display:'flex',alignItems:'center',gap:5,whiteSpace:'nowrap'}}><input style={{width:'auto'}} type="checkbox" checked={!!r.verified} disabled={blocked||!doc||(mismatch&&!r.verified)||!!r.rv_waived} onChange={e=>void update(r,{verified:e.target.checked})}/> Approve document</label>
       </div>}
@@ -85,7 +86,8 @@ export default function DirectFileReview({dealId,stage,agentName,docs,revision,b
    })}</div>
   </>}
   <label className="field"><span>Review notes / reason for requesting changes</span><textarea rows={2} value={review} onChange={e=>onReviewChange(e.target.value)} placeholder="Explain the required corrections (or use the suggested document list below)"/></label>
-  {stage!=='Collapsed'&&!loading&&!error&&rejected.length>0&&<p className="hint" role="status">Document corrections: {rejected.map(r=>r.label).join(', ')}. {review.trim()?'These will be included with your notes.':'These will be included automatically if you request changes.'}</p>}
+  {checkedMismatch&&<p className="notice">Uncheck any incorrectly categorized document before requesting changes.</p>}
+  {stage!=='Collapsed'&&!loading&&!error&&rejected.length>0&&<p className="hint" role="status">Document corrections: {rejected.map(r=>r.label).join(', ')}. {review.trim()?'These will be included with your notes.':'Only these documents will be returned; checked approvals are preserved.'}</p>}
   <div className="actions" style={{marginTop:12}}>
    <button type="button" className="btn primary" disabled={blocked||!ready} title={!ready?'Verify required documents first':undefined} onClick={onApprove}>{stage==='Collapsed'?'Acknowledge collapsed file':'Approve file'}</button>
    {stage!=='Collapsed'&&<button type="button" className="btn" disabled={requestBlocked} onClick={()=>onRequestChanges(reason)}>Request changes</button>}
