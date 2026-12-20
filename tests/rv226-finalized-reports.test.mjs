@@ -25,3 +25,11 @@ test('server protects cap and restricts finalized report to authorized brokerage
  assert.match(sql,/p_office AND p.brokerage_id=public.current_brokerage\(\) AND public.is_brokerage_admin/);
  assert.match(sql,/l.amount=-p.net/);
 });
+test('the single deploy script and piped PostgreSQL fixture use identical source migrations',()=>{
+ const bundle=fs.readFileSync('supabase/deploy/225-226_document_review_gst.sql','utf8');
+ for(const p of ['supabase/225_targeted_document_corrections.sql','supabase/226_annual_deal_cap_gst_reports.sql']){
+  const source=fs.readFileSync(p,'utf8');
+  assert.ok(bundle.includes(source.slice(source.indexOf('BEGIN;')+6,source.lastIndexOf('COMMIT;')).trim()));
+ }
+ assert.ok(fs.readFileSync('tests/sql/rv219-224-accounting.sql','utf8').includes('-- BEGIN GENERATED 225-226 SQL\n'+bundle.trimEnd()+'\n-- END GENERATED 225-226 SQL'));
+});
