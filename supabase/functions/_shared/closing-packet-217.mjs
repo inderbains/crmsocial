@@ -62,3 +62,39 @@ export async function readReviewedClosingPacket(db, log, brokerageId, dealId) {
   }
   return packet;
 }
+
+// All uploaded transaction files are visible; only actual supported file formats can be attached.
+// System-generated closing copies are not supporting uploads and are already produced per recipient.
+export function closingAttachmentKind(filename) {
+  const ext=String(filename||'').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+  return ext==='pdf'?'pdf':ext==='png'?'png':ext==='jpg'||ext==='jpeg'?'jpeg':ext==='txt'?'text':null;
+}
+export function closingGeneratedRecord(path) {
+  return /^rv-system\/[^/]+\/(?:closing\/|completion\/commission-)/i.test(String(path||''));
+}
+const ordinaryConveyancing=/^(Signed purchase and sale contract|Commission disclosure|Disclosure of services \/ representation|Signed subject removal \/ unconditional contract|Title search|Property Disclosure Statement \(PDS\)|Contract addendum \(if applicable\)|Subject extension or other addendum \(if applicable\)|Closing addendum \(if applicable\))(?:$| — additional )/i;
+const confidentialName=/(?:commission[ _.-]*statement|commission[ _.-]*payable|internal|agent[ _.-]*(?:commission|payout|expense|gst)|office[ _.-]*fee|identity|fintrac|(?:^|[ _.-])(?:id|ids)(?:[ _.-]|$)|passport|driver.?s licence|bank[ _.-]*statement|tax[ _.-]*return)/i;
+export function closingDocumentReview(doc,checks=[]) {
+  const kind=closingAttachmentKind(doc.name);
+  const generated=closingGeneratedRecord(doc.path);
+  const privateRecord=confidentialName.test(doc.name)||checks.some(r=>confidentialName.test(String(r.label||'')));
+  const approved=checks.some(r=>r.verified===true);
+  const ordinary=approved&&checks.every(r=>ordinaryConveyancing.test(String(r.label||'')));
+  return {kind,generated,privateRecord,approved,needsConfirmation:privateRecord||!ordinary};
+}
+export function validClosingAttachment(filename,bytes) {
+  if(!bytes?.length)return false;
+  const kind=closingAttachmentKind(filename);
+  if(kind==='pdf')return new TextDecoder().decode(bytes.slice(0,5))==='%PDF-';
+  if(kind==='png')return [137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n);
+  if(kind==='jpeg')return bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  if(kind==='text'&&bytes.length<=65536)try{return !new TextDecoder('utf-8',{fatal:true}).decode(bytes).includes('\u0000')}catch{return false}
+  return false;
+}
+export function closingAttachmentFilename(name,used=[]) {
+  const original=String(name||'attachment.pdf'),ext=original.match(/\.[a-z0-9]+$/i)?.[0]||'';
+  const stem=(original.slice(0,original.length-ext.length).replace(/[^A-Za-z0-9._-]/g,'_').replace(/^\.+/,'')||'attachment').slice(0,160);
+  let result=stem+ext,n=2;
+  while(used.some(x=>x.toLowerCase()===result.toLowerCase())) result=stem+'_'+(n++)+ext;
+  return result;
+}

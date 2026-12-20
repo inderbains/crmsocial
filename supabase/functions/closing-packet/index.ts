@@ -7,7 +7,7 @@ import {packetTexts,calculateClosing} from '../_shared/calculations.mjs';
 import {textPDF} from '../_shared/pdf.mjs';
 import {closingBrand,closingInlineLogo,renderClosingEmail} from '../_shared/closing-brand-218.mjs';
 import {closingLetterheadPDF} from '../_shared/closing-letterhead-218.mjs';
-import {closingPacketPath,closingPacketMetadata,storeClosingPacket,sha256Hex,base64Bytes,MAX_ATTACHMENTS_BYTES} from '../_shared/closing-packet-217.mjs';
+import {closingPacketPath,closingPacketMetadata,storeClosingPacket,sha256Hex,base64Bytes,MAX_ATTACHMENTS_BYTES,closingDocumentReview,validClosingAttachment,closingAttachmentFilename} from '../_shared/closing-packet-217.mjs';
 function deliveryDbError(stage:string,error:unknown){
  const value=error as {code?:unknown};
  const code=typeof value?.code==='string'&&/^[A-Z0-9]{5,12}$/.test(value.code)?value.code:'DB_ERROR';
@@ -16,8 +16,6 @@ function deliveryDbError(stage:string,error:unknown){
 }
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{...cors,'Content-Type':'application/json'}});
-const safeLabel=(label:string)=>/^(Signed purchase and sale contract|Commission disclosure|Disclosure of services \/ representation|Signed subject removal \/ unconditional contract|Title search|Property Disclosure Statement \(PDS\)|Contract addendum \(if applicable\)|Subject extension or other addendum \(if applicable\)|Closing addendum \(if applicable\))(?:$| — additional )/i.test(label);
-const forbiddenFile=/(?:commission[ _.-]*statement|commission[ _.-]*payable|internal|agent[ _.-]*(?:commission|payout|expense|gst)|office[ _.-]*fee|identity|fintrac|(?:^|[ _.-])(?:id|ids)(?:[ _.-]|$))/i;
 const base64=(bytes:Uint8Array)=>{const parts:string[]=[];for(let i=0;i<bytes.length;i+=0x8000)parts.push(String.fromCharCode(...bytes.subarray(i,i+0x8000)));return btoa(parts.join(''))};
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
@@ -83,9 +81,30 @@ Deno.serve(async(req:Request)=>{
  const ids=Array.isArray(body.document_ids)?[...new Set(body.document_ids.map(String))].sort():[];if(ids.length>20)return reply({error:'Select up to 20 additional files'},400);
  const inlineLogo=closingInlineLogo(brand);
  let total=attachments.reduce((n,a)=>n+base64Bytes(a.content),0)+(inlineLogo?base64Bytes(inlineLogo.content):0);if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Email attachments must total 10 MB or less'},400);
- for(const id of ids){const doc=await db.from('deal_documents').select('*').eq('id',id).eq('deal_id',d.id).single();if(doc.error)return reply({error:'An attachment is not part of this transaction'},400);const verified=await db.from('deal_requirements').select('label,verified').eq('deal_id',d.id).eq('document_id',id);if(verified.error||!verified.data?.some(r=>r.verified&&safeLabel(r.label))||verified.data.some(r=>!safeLabel(r.label)))return reply({error:'Select only verified conveyancing categories; private IDs and internal records cannot be emailed'},400);if(forbiddenFile.test(doc.data.name))return reply({error:'Internal or identity documents cannot be attached to conveyancing emails'},400);const file=await db.storage.from('transaction-files').download(doc.data.path);if(file.error)return reply({error:'Unable to retrieve a selected attachment; email was not sent'},400);total+=file.data.size;if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Attachment '+doc.data.name+' brings the email to '+(total/1048576).toFixed(2)+' MB. The combined limit is 10 MB, including the generated PDFs and logo. Select fewer files or upload a smaller, readable PDF.'},400);
- const bytes=new Uint8Array(await file.data.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')return reply({error:'Attachment '+doc.data.name+' is not a valid PDF. Upload a verified PDF copy before emailing.'},400);
- additionalInfo.push({filename:doc.data.name,bytes:bytes.byteLength,document_id:id});attachments.push({filename:doc.data.name,content:base64(bytes)})}
+ // Fetch all document metadata once, validate the exact selected files and download concurrently in small batches.
+ const selected=ids.length?await db.from('deal_documents').select('id,name,path').eq('deal_id',d.id).in('id',ids):{data:[],error:null};
+ if(selected.error||selected.data.length!==ids.length)return reply({error:'A selected attachment is not part of this transaction'},400);
+ const requirements=ids.length?await db.from('deal_requirements').select('document_id,label,verified').eq('deal_id',d.id).in('document_id',ids):{data:[],error:null};
+ if(requirements.error)return reply({error:'Unable to read document review status'},400);
+ const acknowledged=new Set(Array.isArray(body.confirmed_document_ids)?body.confirmed_document_ids.map(String):[]);
+ const files=ids.map(id=>selected.data.find(doc=>doc.id===id)!);
+ for(const doc of files){
+  const state=closingDocumentReview(doc,requirements.data.filter(r=>r.document_id===doc.id));
+  if(state.generated)return reply({error:'Generated closing or internal payout records are not supporting uploads'},400);
+  if(!state.kind)return reply({error:'Convert '+doc.name+' to PDF before emailing'},400);
+  if(state.needsConfirmation&&!acknowledged.has(doc.id))return reply({error:'Confirm that '+doc.name+' is appropriate to share with this lawyer'},400);
+ }
+ for(let index=0;index<files.length;index+=3){
+  const batch=files.slice(index,index+3);
+  const downloads=await Promise.all(batch.map(doc=>db.storage.from('transaction-files').download(doc.path)));
+  for(const [i,file] of downloads.entries()){
+   const doc=batch[i];if(file.error||!file.data)return reply({error:'Unable to retrieve '+doc.name+'; email was not sent'},400);
+   total+=file.data.size;if(total>MAX_ATTACHMENTS_BYTES)return reply({error:'Attachment '+doc.name+' brings the email to '+(total/1048576).toFixed(2)+' MB. The combined limit is 10 MB, including the generated documents and logo.'},400);
+   const bytes=new Uint8Array(await file.data.arrayBuffer());if(!validClosingAttachment(doc.name,bytes))return reply({error:'Attachment '+doc.name+' is not a valid supported PDF, image or short text file. Replace it before emailing.'},400);
+   const filename=closingAttachmentFilename(doc.name,attachments.map(a=>a.filename));
+   additionalInfo.push({filename,bytes:bytes.byteLength,document_id:doc.id});attachments.push({filename,content:base64(bytes)});
+  }
+ }
  const mailbox=(v:unknown)=>typeof v==='string'&&/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v);
  if(!mailbox(recipient.email))return reply({error:'The saved lawyer email must contain one valid email address'},400);
  const rendered=renderClosingEmail(brand,recipient.name,d.address,trustReceiptIncluded,attachments.map(a=>a.filename));
@@ -118,7 +137,7 @@ Deno.serve(async(req:Request)=>{
   const log=await db.from('closing_deliveries').insert({deal_id:d.id,brokerage_id:d.brokerage_id,side:body.side,recipient_email:recipient.email,recipient_name:recipient.name,request_key:requestKey,payload_hash:hash,payload:closingPacketMetadata(payload,path),status:'pending',created_by:auth.data.user.id});
   if(log.error&&log.error.code!=='23505')deliveryDbError('record',log.error);
  }
- try{const result=await brokerageClosingMail(token,{action:'send',deal_id:d.id,key:requestKey});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed; check Sent before retrying');return reply({status:'accepted',id:result.id,archive_warning:await archiveAccepted()});}catch(e){await db.from('closing_deliveries').update({error:'Email outcome unconfirmed. Check RealVolt Mail and Sent folder before retrying.'}).eq('request_key',requestKey).neq('status','accepted');return reply({error:e instanceof Error?e.message:'Mail outcome unconfirmed'},502);}
+ try{const result=await brokerageClosingMail(token,{action:'send',deal_id:d.id,key:requestKey});const logged=await db.from('closing_deliveries').update({status:'accepted',provider_id:result.id,error:null}).eq('request_key',requestKey);if(logged.error)throw new Error('Mail accepted but history update failed; check Sent before retrying');return reply({status:'accepted',id:result.id,archive_warning:await archiveAccepted()});}catch(e){const message=e instanceof Error?e.message:'Mail outcome unconfirmed';await db.from('closing_deliveries').update({error:message.slice(0,400)}).eq('request_key',requestKey).neq('status','accepted');return reply({error:message},502);}
  }catch(e){const code=(e as {code?:unknown})?.code;const safeCode=typeof code==='string'&&/^[A-Z0-9]{5,12}$/.test(code)?code:null;console.error('Closing packet failed',e instanceof Error?e.message:safeCode||'Unknown failure');return reply({error:e instanceof Error?e.message:safeCode?`Unable to prepare closing packet (${safeCode})`:'Unable to prepare closing packet'},400)}
 });
 

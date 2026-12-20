@@ -11,3 +11,8 @@ test('brokerage alias candidate uses readable name and collision fallback',()=>a
 test('cheques suggest next number across voided stock without crossing accounts',()=>assert.equal(nextChequeNumber([{account_id:'a',cheque_number:'0099',status:'Voided'},{account_id:'b',cheque_number:'5555'}],'a'),'0100'));
 test('reports use actual payment dates, posted ledger evidence and reversals',()=>{const l=[entry('l'),{...entry('undo',-25,'','2026-12-05'),reverses_id:'l'},entry('l2')];const p=[{id:'paid',status:'Paid',paid_date:'2026-12-01',ledger_id:'l2'},{status:'Authorized',paid_date:'2026-12-01',ledger_id:'l2'},{status:'Paid',paid_date:'2026-12-01',ledger_id:'l'},{status:'Paid',paid_date:'2026-12-01',ledger_id:'missing'}];assert.deepEqual(paidCommissionRows(p,l,'2026-12-01','2026-12-31').map(x=>x.id),['paid']);assert.equal(asOfBalance({id:'a',opening_date:'2026-11-01',opening_balance:100},l,'2026-12-31'),125);assert.equal(asOfBalance({id:'a',opening_date:'2027-01-01'},l,'2026-12-31'),null);assert.equal(reportInRange('','2026-12-01','2026-12-31'),false)});
 test('CSV protects text formulas without modifying signed numeric values',()=>{assert.equal(spreadsheetCell('=cmd()'),'"\'=cmd()"');assert.equal(spreadsheetCell(-25),'"-25"')});
+
+// The existing CI command explicitly lists this test file.
+import './rv225-closing-attachments.test.mjs';
+import './rv225-corrections.test.mjs';
+import './rv226-finalized-reports.test.mjs';
