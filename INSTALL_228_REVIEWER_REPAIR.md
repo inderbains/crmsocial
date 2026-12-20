@@ -1,3 +1,10 @@
-# RealVolt 228 — firm-sale reviewer repair
-Apply `supabase/228_repair_transaction_reviewers.sql` in Supabase after 227, then deploy the GitHub update. Existing valid reviewer links remain unchanged. Missing or stale links are repaired using the agent's active configured reviewer, or the sole eligible same-brokerage administrator other than the agent. No self-review, cross-brokerage access, approvals or financial changes are introduced. If multiple administrators are eligible and no valid configured reviewer exists, the brokerage must assign one. If the submitting user is the only administrator, a separate eligible reviewer is required.
-Retry the existing firm-sale submission; don't create a new transaction. The uploaded files remain attached. The application now checks reviewer availability before uploading or posting any funds. No Edge Function deploy is needed.
+# RealVolt 228 — firm-sale reviewer repair (revised for sole-admin sales)
+
+Run the latest `supabase/228_repair_transaction_reviewers.sql` against the **existing** RealVolt Supabase project. It is safe to rerun if an earlier revision of 228 was installed. No new project, credentials, Edge Function deployment or (if the 228 application is already deployed) additional Hostinger deployment is necessary.
+
+- Valid existing reviewer links remain unchanged. Missing or stale links recover the agent's valid configured reviewer, or the sole eligible same-brokerage administrator other than the agent.
+- A verified active brokerage administrator who is the only administrator can submit their own sale and preserve it as **Submitted**, waiting for an independent reviewer. This does not grant self-review, approval, or access to another brokerage. Existing document checks, trust operations and approval rules are retained.
+- An ordinary agent without a reviewer still needs an eligible assignment.
+- Once a second eligible administrator joins, rerun 228 or assign a reviewer through the brokerage's normal setup before review.
+
+Retry the existing firm-sale submission rather than creating a duplicate. Existing uploaded documents are retained.
