@@ -66,3 +66,47 @@ RESET ROLE;
 SELECT pg_temp.check_true((SELECT amount=21000 FROM public.office_ledger WHERE id='80000000-0000-0000-0000-000000000003'),'evidence attachment never changes ledger amount');
 SELECT pg_temp.check_true((SELECT status='Paid' AND net=16000 AND gst=0 FROM public.agent_payouts WHERE id='90000000-0000-0000-0000-000000000001'),'old paid payout unchanged');
 SELECT 'PASS migrations 219–224 integration checks' AS result;
+
+-- Extend the same disposable database to the correction and final-report migrations.
+\ir ../../supabase/225_targeted_document_corrections.sql
+\ir ../../supabase/226_annual_deal_cap_gst_reports.sql
+BEGIN;
+SET session_replication_role=replica;
+INSERT INTO public.deal_files(id,user_id,brokerage_id,kind,address,review_status,rv_stage,rv_firm_date,contract_date,completion_date,sale_price,buyer_name,seller_name,representation,transaction_number)
+ VALUES('40000000-0000-0000-0000-000000000015','10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','Sale','Synthetic correction file','Submitted','Sold',current_date-1,current_date-2,current_date,500000,'Buyer','Seller','listing',900);
+INSERT INTO public.deal_documents(id,deal_id,name,path) VALUES
+ ('70000000-0000-0000-0000-000000000015','40000000-0000-0000-0000-000000000015','Approved.pdf','10000000-0000-0000-0000-000000000002/40000000-0000-0000-0000-000000000015/approved.pdf'),
+ ('70000000-0000-0000-0000-000000000016','40000000-0000-0000-0000-000000000015','Wrong.pdf','10000000-0000-0000-0000-000000000002/40000000-0000-0000-0000-000000000015/wrong.pdf'),
+ ('70000000-0000-0000-0000-000000000017','40000000-0000-0000-0000-000000000015','Replacement.pdf','10000000-0000-0000-0000-000000000002/40000000-0000-0000-0000-000000000015/replacement.pdf');
+INSERT INTO storage.objects(bucket_id,name) SELECT 'transaction-files',path FROM public.deal_documents WHERE deal_id='40000000-0000-0000-0000-000000000015';
+INSERT INTO public.deal_requirements(id,deal_id,label,document_id,verified,rv_phase,rv_required) VALUES
+ ('71000000-0000-0000-0000-000000000015','40000000-0000-0000-0000-000000000015','Approved document','70000000-0000-0000-0000-000000000015',true,'firm',true),
+ ('71000000-0000-0000-0000-000000000016','40000000-0000-0000-0000-000000000015','Receipt of funds','70000000-0000-0000-0000-000000000016',false,'firm',true),
+ ('71000000-0000-0000-0000-000000000017','40000000-0000-0000-0000-000000000015','Optional addendum',NULL,false,'firm',false);
+-- A prior synthetic settled statement used most of the annual deal-fee cap.
+UPDATE public.agent_payouts SET snapshot=jsonb_build_object('charges',jsonb_build_array(jsonb_build_object('description','Deal fee','amount',9800,'gst',490,'rv220_plan_fee',true),jsonb_build_object('description','Monthly office fee','amount',1000,'gst',50))) WHERE id='90000000-0000-0000-0000-000000000001';
+SET session_replication_role=origin;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+UPDATE public.deal_files SET review_status='Changes requested',review_notes='Replace Receipt of funds' WHERE id='40000000-0000-0000-0000-000000000015';
+SELECT pg_temp.check_true((SELECT count(*)=1 AND bool_and(label='Receipt of funds') FROM public.deal_requirements WHERE deal_id='40000000-0000-0000-0000-000000000015' AND rv225_correction_requested),'only unapproved required receipt is returned');
+SELECT pg_temp.check_true((SELECT verified AND NOT rv225_correction_requested FROM public.deal_requirements WHERE id='71000000-0000-0000-0000-000000000015'),'checked approval survives request');
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+SELECT pg_temp.expect_error($q$UPDATE public.deal_files SET review_status='Submitted' WHERE id='40000000-0000-0000-0000-000000000015'$q$,'Replace the documents requested');
+SELECT pg_temp.expect_error($q$SELECT public.rv225_replace_requested_doc('40000000-0000-0000-0000-000000000015','71000000-0000-0000-0000-000000000015','70000000-0000-0000-0000-000000000017')$q$,'not awaiting correction');
+SELECT public.rv225_replace_requested_doc('40000000-0000-0000-0000-000000000015','71000000-0000-0000-0000-000000000016','70000000-0000-0000-0000-000000000017');
+SELECT pg_temp.check_true((SELECT document_id='70000000-0000-0000-0000-000000000017' AND NOT verified AND NOT rv225_correction_requested FROM public.deal_requirements WHERE id='71000000-0000-0000-0000-000000000016'),'replacement retains pending verification but clears correction gate');
+SELECT pg_temp.check_true((SELECT count(*)=1 FROM public.rv226_paid_commission_report(current_date-10,current_date,NULL,false)),'own agent sees only actual ledger-confirmed payout');
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+SELECT pg_temp.check_true((SELECT count(*)=0 FROM public.rv226_paid_commission_report(current_date-10,current_date,NULL,true)),'other brokerage cannot access paid reports');
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+UPDATE public.office_agents SET rv226_annual_deal_cap=10000,rv220_deal_fee=499,rv220_gst_status='Registered',commission_gst_rate=5 WHERE id='50000000-0000-0000-0000-000000000001';
+SELECT public.rv220_reauthorize_unpaid(:'payout_id','Synthetic annual cap correction');
+SELECT pg_temp.check_true((SELECT amount=200 AND gst=10 FROM public.agent_deal_charges WHERE deal_id='40000000-0000-0000-0000-000000000001' AND rv220_plan_fee),'partial last fee leaves exactly 10000 before GST; recurring fee excluded');
+SELECT pg_temp.check_true((SELECT count(*)=1 FROM public.rv226_paid_commission_report(current_date-10,current_date,NULL,true)),'office report includes paid not unpaid authorizations');
+SELECT pg_temp.check_true((SELECT count(*)=0 FROM public.rv226_paid_commission_report(current_date-10,current_date,NULL,false)),'admin personal report does not reveal other agents');
+RESET ROLE;
+SELECT pg_temp.check_true(public.rv226_used_deal_cap('50000000-0000-0000-0000-000000000001',NULL,current_date)=10000,'authorized fee reserves cap');
+SELECT pg_temp.check_true(public.rv226_used_deal_cap('50000000-0000-0000-0000-000000000001',NULL,(current_date+interval '1 year')::date)=0,'cap starts again in new calendar year');
+ROLLBACK;
+SELECT 'PASS migrations 225 and 226 disposable integration checks' AS result;

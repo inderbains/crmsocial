@@ -5,6 +5,7 @@ import {cad,cents,transactionLabel} from '../lib/agent-reports';
 import {reportInRange,paidCommissionRows,asOfBalance,spreadsheetCell} from '../lib/office-report-rows.mjs';
 import {textPDF} from '../supabase/functions/_shared/pdf.mjs';
 import styles from './BankingUpgrade.module.css';
+import FinalizedCommissionReport from './finalized-commission-report';
 const tabs=['Completed transactions','Commission payments','Agent GST','Bank activity','Bank balances','Trust activity','Reconciliations','Monthly fees'] as const;
 type Tab=typeof tabs[number];
 type Props={brokerage:any;agents:any[];deals:any[];payouts:any[];allocations:any[];accounts:any[];ledger:any[];recs:any[];bills:any[];notify:(s:string)=>void};
@@ -21,6 +22,7 @@ export default function OfficeReportsUpgrade({brokerage,agents,deals,payouts,all
  case 'Reconciliations':{headings=['Account','Period end','Book balance','Status'];rows=recs.filter(r=>reportInRange(r.period_end,from,to)&&(!bank||bank===r.account_id)).map(r=>[accountFor(r.account_id)?.name||'',r.period_end,money(r.ledger_balance),'Signed off']);summary=rows.length+' signed-off periods';note='Recorded reconciliation history; see Bank Reconciliation for open periods.';break;}
  case 'Monthly fees':{headings=['Billing month','Agent','Category','Fee','GST','Status'];rows=bills.filter(b=>reportInRange(b.billing_month,from,to)&&(!agent||b.profile_id===agent)).map(b=>[b.billing_month,agentName(b.profile_id),b.category,money(b.amount),money(b.gst),b.status]);summary=rows.length+' billed items';note='Billing month and recorded status; not necessarily the date funds were received.';break;}
  }
+ if(tab==='Agent GST'||tab==='Commission payments')return <section className="agent-report"><h2>Brokerage reports</h2><div className="actions no-print" style={{flexWrap:'wrap',marginBottom:16}}>{tabs.map(t=><button type="button" key={t} className={'btn '+(tab===t?'primary':'')} onClick={()=>setTab(t)}>{t}</button>)}</div><FinalizedCommissionReport key={tab} office agents={agents} title={tab==='Agent GST'?'Agent GST report':'Annual commission report'}/></section>;
  const filename=`RealVolt_${tab.replaceAll(' ','_')}_${from}_${to}`;
  function download(bytes:Blob,extension:string){const url=URL.createObjectURL(bytes),a=document.createElement('a');a.href=url;a.download=filename+'.'+extension;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
  async function pdf(){try{const title=`${brokerage.name}\n${tab}\n${from} to ${to}\n${summary}\n${note}\n\n`;const content=rows.map(row=>row.map((v,i)=>headings[i]+': '+v).join('\n')).join('\n\n');const bytes=await textPDF(title+(content||'No matching records.'));download(new Blob([new Uint8Array(bytes)],{type:'application/pdf'}),'pdf')}catch(e){notify((e as Error).message)}}
