@@ -27,11 +27,10 @@ Deno.serve(async(req:Request)=>{
  const auth=await db.auth.getUser(token);if(auth.error||!auth.data.user)return reply({error:'Invalid session'},401);const actorId=auth.data.user.id;
  const body=await req.json();if(!['preview','send','commission_statement'].includes(body.action)||(body.action!=='commission_statement'&&!['buyer','seller'].includes(body.side)))return reply({error:'Invalid action or lawyer side'},400);
  const deal=await db.from('deal_files').select('*').eq('id',body.deal_id).single();if(deal.error)return reply({error:'Transaction unavailable'},404);const d=deal.data;
- const member=await db.from('brokerage_members').select('*').eq('user_id',auth.data.user.id).single();
- const owner=await db.from('brokerage_members').select('*').eq('user_id',d.user_id).single();
- const assignment=await db.from('transaction_reviewers').select('admin_id').eq('agent_id',d.user_id).single();
- if(member.error||owner.error||assignment.error||member.data.role!=='admin'||member.data.brokerage_id!==d.brokerage_id||owner.data.brokerage_id!==d.brokerage_id||assignment.data.admin_id!==auth.data.user.id)return reply({error:'Only the assigned admin in this brokerage can prepare or send closing documents'},403);
  if(d.rv_deleted_at||d.kind!=='Sale'||!['Sold','Completed'].includes(d.rv_stage)||d.review_status!=='Approved')return reply({error:'Approve the firm sale before preparing closing documents'},409);
+ const authorized=await db.rpc('rv230_can_prepare_closing',{p_deal:d.id,p_actor:actorId});
+ if(authorized.error)return reply({error:'Closing authorization check unavailable. Try again or contact support.'},503);
+ if(authorized.data!==true)return reply({error:'Only the assigned brokerage admin or the verified sole administrator reviewing their own sale can prepare or send closing documents'},403);
  if(body.action==='commission_statement'){
   if(d.rv_stage!=='Completed'||!d.rv_funds_verified||!d.rv_completion_letter||!d.rv_completed_date||d.rv_deleted_at)return reply({error:'Confirm legal completion and actual commission receipt first'},409);
   const result=await db.from('agent_payouts').select('id,deal_id,brokerage_id,profile_id,gross,gst,deductions,net,status,paid_date,payment_reference,ledger_id').eq('deal_id',d.id).eq('brokerage_id',d.brokerage_id).maybeSingle();
