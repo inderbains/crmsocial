@@ -20,7 +20,7 @@ BEGIN
   RAISE EXCEPTION 'Brokerage transfer already recorded; review rather than repost';
  END IF;
  SELECT coalesce(sum(amount),0) INTO bal FROM public.office_ledger WHERE account_id=r.account_id AND deal_id=d.id AND brokerage_id=d.brokerage_id;
- IF bal<>expected OR (SELECT count(*) FROM public.office_ledger l WHERE l.brokerage_id=d.brokerage_id AND (l.deal_id=d.id OR l.deal_id=d.parent_listing_id))<>CASE WHEN d.rv108_lawyer_release_id IS NULL THEN 2 ELSE 3 END OR EXISTS(SELECT 1 FROM public.office_ledger l WHERE l.brokerage_id=d.brokerage_id AND (l.deal_id=d.id OR l.deal_id=d.parent_listing_id) AND (l.account_id<>r.account_id OR l.deal_id<>d.id OR l.reverses_id IS NOT NULL)) THEN RAISE EXCEPTION 'Unexpected ledger movements; accounting review required'; END IF;
+ IF bal<>expected OR (SELECT count(*) FROM public.office_ledger l WHERE l.brokerage_id=d.brokerage_id AND (l.deal_id=d.id OR l.deal_id=d.parent_listing_id))<>(CASE WHEN d.rv108_lawyer_release_id IS NULL THEN 2 ELSE 3 END) OR EXISTS(SELECT 1 FROM public.office_ledger l WHERE l.brokerage_id=d.brokerage_id AND (l.deal_id=d.id OR l.deal_id=d.parent_listing_id) AND (l.account_id<>r.account_id OR l.deal_id<>d.id OR l.reverses_id IS NOT NULL)) THEN RAISE EXCEPTION 'Unexpected ledger movements; accounting review required'; END IF;
  IF expected=0 THEN RETURN NULL; END IF;
  SELECT id INTO gid FROM public.office_bank_accounts WHERE id=p_account AND brokerage_id=d.brokerage_id AND kind='Operating' AND active;
  IF gid IS NULL THEN RAISE EXCEPTION 'Choose an active General account belonging to this brokerage'; END IF;

@@ -25,7 +25,7 @@ BEGIN
  SELECT l.* INTO r FROM public.office_ledger l JOIN public.office_bank_accounts a ON a.id=l.account_id AND a.brokerage_id=d.brokerage_id AND a.kind='Trust' AND a.active
  WHERE l.id=CASE WHEN d.deposit_holder='our_brokerage' THEN d.rv105_receipt_ledger_id ELSE d.rv108_commission_receipt_id END
  AND l.deal_id=d.id AND l.brokerage_id=d.brokerage_id AND l.amount>0 AND l.reverses_id IS NULL AND NOT EXISTS(SELECT 1 FROM public.office_ledger x WHERE x.reverses_id=l.id);
- IF NOT FOUND OR r.amount IS DISTINCT FROM CASE WHEN d.deposit_holder='our_brokerage' THEN d.deposit_amount ELSE public.rv108_expected(d) END THEN RAISE EXCEPTION 'Full linked, unreversed Trust receipt required; review existing entries, do not repost'; END IF;
+ IF NOT FOUND OR r.amount IS DISTINCT FROM (CASE WHEN d.deposit_holder='our_brokerage' THEN d.deposit_amount ELSE public.rv108_expected(d) END) THEN RAISE EXCEPTION 'Full linked, unreversed Trust receipt required; review existing entries, do not repost'; END IF;
  RETURN r;
 END; $$;
 CREATE OR REPLACE FUNCTION public.rv108_guard_lawyer_release() RETURNS trigger
