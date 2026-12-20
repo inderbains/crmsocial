@@ -15,8 +15,8 @@ export async function POST(req:Request){try{
  const d=await s.from('deal_files').select('id,user_id,brokerage_id,kind,rv_stage,review_status,rv_deleted_at').eq('id',b.deal_id).single();
  if(d.error||!d.data||d.data.rv_deleted_at||d.data.kind!=='Sale'||!['Sold','Completed'].includes(d.data.rv_stage)||d.data.review_status!=='Approved')throw new Error('Approved sale required');
  const id=d.data.brokerage_id;
- const [admin,owner,assignment]=await Promise.all([s.rpc('rv147_admin',{p_user:u.id,p_brokerage:id}),s.from('brokerage_members').select('user_id').eq('user_id',d.data.user_id).eq('brokerage_id',id).maybeSingle(),s.from('transaction_reviewers').select('admin_id').eq('agent_id',d.data.user_id).eq('admin_id',u.id).maybeSingle()]);
- if(admin.error||admin.data!==true||owner.error||!owner.data||assignment.error||!assignment.data)return reply({error:'Assigned brokerage admin required'},403);
+ const [admin,owner]=await Promise.all([s.rpc('rv147_admin',{p_user:u.id,p_brokerage:id}),s.from('brokerage_members').select('user_id').eq('user_id',d.data.user_id).eq('brokerage_id',id).maybeSingle()]);
+ if(admin.error||admin.data!==true||owner.error||!owner.data)return reply({error:'Authorized brokerage admin required'},403);
  const mailbox=await brokerageSender(u.id,id);if(b.action==='lookup')return reply({email:mailbox.email,provider:'resend'});
  const key=String(b.key||'');if(!key.startsWith('closing/'+d.data.id+'/')||key.length>300)throw new Error('Invalid closing reference');
  const log=await s.from('closing_deliveries').select('*').eq('request_key',key).eq('deal_id',d.data.id).eq('brokerage_id',id).eq('created_by',u.id).single();
