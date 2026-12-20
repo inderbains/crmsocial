@@ -29,8 +29,7 @@ Deno.serve(async(req:Request)=>{
  const deal=await db.from('deal_files').select('*').eq('id',body.deal_id).single();if(deal.error)return reply({error:'Transaction unavailable'},404);const d=deal.data;
  const member=await db.from('brokerage_members').select('*').eq('user_id',auth.data.user.id).single();
  const owner=await db.from('brokerage_members').select('*').eq('user_id',d.user_id).single();
- const assignment=await db.from('transaction_reviewers').select('admin_id').eq('agent_id',d.user_id).single();
- if(member.error||owner.error||assignment.error||member.data.role!=='admin'||member.data.brokerage_id!==d.brokerage_id||owner.data.brokerage_id!==d.brokerage_id||assignment.data.admin_id!==auth.data.user.id)return reply({error:'Only the assigned admin in this brokerage can prepare or send closing documents'},403);
+ if(member.error||owner.error||member.data.role!=='admin'||member.data.brokerage_id!==d.brokerage_id||owner.data.brokerage_id!==d.brokerage_id)return reply({error:'Only an authorized admin in this brokerage can prepare or send closing documents'},403);
  if(d.rv_deleted_at||d.kind!=='Sale'||!['Sold','Completed'].includes(d.rv_stage)||d.review_status!=='Approved')return reply({error:'Approve the firm sale before preparing closing documents'},409);
  if(body.action==='commission_statement'){
   if(d.rv_stage!=='Completed'||!d.rv_funds_verified||!d.rv_completion_letter||!d.rv_completed_date||d.rv_deleted_at)return reply({error:'Confirm legal completion and actual commission receipt first'},409);
