@@ -1,5 +1,5 @@
-/** RealVolt CRM Automation v1. Only plain-text draft generation, no delivery. */
-export type AutomationAction = 'create_task' | 'add_note' | 'draft_email' | 'wait';
+/** RealVolt CRM Automation v1. Draft and explicitly enabled email actions. */
+export type AutomationAction = 'create_task' | 'add_note' | 'draft_email' | 'send_email' | 'wait';
 export type ContactPreview = {
   full_name: string;
   contact_type?: string | null;
@@ -8,7 +8,7 @@ export type ContactPreview = {
 };
 
 export const actionLabels: Record<AutomationAction,string> = {
-  create_task:'Create CRM task', add_note:'Add contact note', draft_email:'Prepare email draft', wait:'Wait / delay',
+  create_task:'Create CRM task', add_note:'Add contact note', draft_email:'Prepare email draft', send_email:'Send email automatically', wait:'Wait / delay',
 };
 
 /** Exact supported tokens. No JavaScript evaluation, HTML or remote fetches. */

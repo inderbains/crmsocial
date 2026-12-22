@@ -49,12 +49,13 @@ test('SQL migration has owner-bound RLS, durable queue, automatic enrollment, an
  assert.ok(!sql.includes('drop table public.crm_'));
 });
 
-test('automations never auto-send email, SMS, or touch trust balances',()=>{
- const worker=source('app/api/rv-automation/run/route.ts');
+test('automation drafts stay separate from opt-in live emails; no SMS or trust actions',()=>{
+ const worker=source('lib/rv-crm-automation-worker.ts');
  assert.ok(worker.includes("action_type==='draft_email'"));
  assert.ok(worker.includes("communication_consent==='Opted out'"));
  assert.ok(worker.includes("'rv_auto_email_drafts'"));
- assert.ok(worker.includes('REALVOLT_AUTOMATION_CRON_SECRET'));
+ assert.ok(source('app/api/rv-automation/run/route.ts').includes('REALVOLT_AUTOMATION_CRON_SECRET'));
+ assert.ok(worker.includes("action_type==='send_email'"));
  assert.ok(worker.includes('SUPABASE_SERVICE_ROLE_KEY'));
  assert.ok(!worker.includes("fetch('https://"));
  assert.ok(!worker.includes("from('deposits')"));
