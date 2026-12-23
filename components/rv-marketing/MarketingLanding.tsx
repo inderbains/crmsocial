@@ -205,7 +205,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
             <div className={styles.heroGrid}>
               <div className={styles.heroContent}>
                 <span className={styles.eyebrow}><span className={styles.eyebrowDot}/> REAL ESTATE SOFTWARE FOR AGENTS & BROKERAGES</span>
-                <h1>Real estate. <em>In motion.</em></h1>
+                <h1>Real estate. <em>Powerhouse.</em></h1>
                 <p>One connected platform for your relationships, transactions, signatures, marketing and brokerage operations.</p>
                 <div className={styles.heroButtons}>
                   <a className={styles.primaryBtn} href="#platform">Explore the platform <ArrowRight size={18}/></a>
