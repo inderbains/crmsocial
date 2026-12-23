@@ -316,3 +316,50 @@
   .publicSite .heroContent h1{font-size:clamp(48px,6.2vw,91px)}
   .publicSite .heroVisual{width:min(1120px,calc(100% - 48px),calc((100svh - 435px)*2.05))}
 }
+
+
+/* Public homepage colour refresh: luminous mint, teal and soft mineral tones.
+   Scoped to the homepage wrapper; does not affect login, workspace or detail pages. */
+.publicSite[data-rv-scroll-root]{
+  background:#f3faf6;
+}
+.publicSite[data-rv-scroll-root]:not([data-rv-scrolled]) .topbar{
+  background:linear-gradient(110deg,#eef9f3e8,#f9fcfae8 55%,#e9f7f2e8);
+}
+.publicSite[data-rv-scroll-root] .hero{
+  background:
+    radial-gradient(ellipse at 88% 8%,#bde6dc99 0%,transparent 48%),
+    radial-gradient(ellipse at 50% 94%,#bce0cb 0%,#dff1e6b3 36%,transparent 69%),
+    linear-gradient(140deg,#e5f5ee 0%,#fafdfb 43%,#ebf8f3 100%);
+}
+.publicSite[data-rv-scroll-root] .heroContent>p{
+  color:#3d5b50;
+}
+.publicSite[data-rv-scroll-root] article[data-product-section]{
+  --muted:#405d52;
+  border-bottom-color:#dbe9e2;
+}
+.publicSite[data-rv-scroll-root] article[data-product-section="crm"]{
+  background:radial-gradient(ellipse at 50% 81%,#c6e8d5 0%,#e7f5ed 46%,transparent 80%),linear-gradient(125deg,#f7fdf9,#e9f6f0);
+}
+.publicSite[data-rv-scroll-root] article[data-product-section="transactions"]{
+  background:radial-gradient(ellipse at 50% 82%,#c5e7e4 0%,#e3f3f2 46%,transparent 80%),linear-gradient(125deg,#f7fcfc,#eaf7f5);
+}
+.publicSite[data-rv-scroll-root] article[data-product-section="signvolt"]{
+  background:radial-gradient(ellipse at 50% 82%,#dcdcf0 0%,#f0eef8 46%,transparent 80%),linear-gradient(125deg,#faf9fd,#eff5f3);
+}
+.publicSite[data-rv-scroll-root] article[data-product-section="marketing"]{
+  background:radial-gradient(ellipse at 50% 82%,#f0ddbc 0%,#faf0dd 46%,transparent 80%),linear-gradient(125deg,#fffaf2,#f6f9ef);
+}
+.publicSite[data-rv-scroll-root] article[data-product-section="brokerage"]{
+  background:radial-gradient(ellipse at 50% 82%,#c9dfcb 0%,#e5f1e3 46%,transparent 80%),linear-gradient(125deg,#f6fbf4,#eaf4ee);
+}
+.publicSite[data-rv-scroll-root] .solutionsSection{
+  background:linear-gradient(135deg,#e4f3eb,#f7fcf9 58%,#e7f5f1);
+}
+.publicSite[data-rv-scroll-root] .pricingSection{
+  background:linear-gradient(155deg,#fafffc,#edf7f2 64%,#e4f2e9);
+}
+.publicSite[data-rv-scroll-root] .finalCta{
+  background:radial-gradient(ellipse at 95% 100%,#b9dfca 0%,transparent 65%),linear-gradient(115deg,#e0f4e9,#f1faf5);
+}
