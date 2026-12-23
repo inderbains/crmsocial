@@ -318,48 +318,142 @@
 }
 
 
-/* Public homepage colour refresh: luminous mint, teal and soft mineral tones.
-   Scoped to the homepage wrapper; does not affect login, workspace or detail pages. */
+/* RealVolt public homepage — corporate blue edition.
+   Colours are isolated from authentication, workspaces, detail pages and demo screens. */
 .publicSite[data-rv-scroll-root]{
-  background:#f3faf6;
+  --forest:#102a43;
+  --deep:#102a43;
+  --ink:#102a43;
+  --muted:#425b71;
+  --line:#d5e4f0;
+  background:#eef6fc;
+  color:#102a43;
 }
-.publicSite[data-rv-scroll-root]:not([data-rv-scrolled]) .topbar{
-  background:linear-gradient(110deg,#eef9f3e8,#f9fcfae8 55%,#e9f7f2e8);
+.publicSite[data-rv-scroll-root] .topbar{
+  background:#eef6fcd9;
+  border-bottom-color:#d5e4f0;
 }
+.publicSite[data-rv-scroll-root][data-rv-scrolled] .topbar{background:#f8fcfdeb}
+.publicSite[data-rv-scroll-root] .desktopNav a,
+.publicSite[data-rv-scroll-root] .signinBtn{color:#102a43}
+.publicSite[data-rv-scroll-root] .desktopNav a:hover{color:#2573b8}
+.publicSite[data-rv-scroll-root] .scrollProgress{background:#2573b8}
+.publicSite[data-rv-scroll-root] .primaryBtn,
+.publicSite[data-rv-scroll-root] .heroButtons .primaryBtn,
+.publicSite[data-rv-scroll-root] .priceAction,
+.publicSite[data-rv-scroll-root] .featuredPrice .priceAction,
+.publicSite[data-rv-scroll-root] .finalButton{
+  background:#2573b8;
+  border-color:#2573b8;
+  color:#fff!important;
+}
+.publicSite[data-rv-scroll-root] .primaryBtn:hover,
+.publicSite[data-rv-scroll-root] .heroButtons .primaryBtn:hover,
+.publicSite[data-rv-scroll-root] .priceAction:hover,
+.publicSite[data-rv-scroll-root] .featuredPrice .priceAction:hover,
+.publicSite[data-rv-scroll-root] .finalButton:hover{background:#1b5e97;border-color:#1b5e97}
 .publicSite[data-rv-scroll-root] .hero{
   background:
-    radial-gradient(ellipse at 88% 8%,#bde6dc99 0%,transparent 48%),
-    radial-gradient(ellipse at 50% 94%,#bce0cb 0%,#dff1e6b3 36%,transparent 69%),
-    linear-gradient(140deg,#e5f5ee 0%,#fafdfb 43%,#ebf8f3 100%);
+    radial-gradient(ellipse at 50% 92%,#c9e4f6 0%,#e2f0fa99 37%,transparent 72%),
+    linear-gradient(135deg,#dcecf7 0%,#f9f3f3 45%,#dfeffc 100%);
+  color:#102a43;
 }
-.publicSite[data-rv-scroll-root] .heroContent>p{
-  color:#3d5b50;
+.publicSite[data-rv-scroll-root] .heroContent h1{color:#102a43}
+.publicSite[data-rv-scroll-root] .heroContent h1 em{color:#2573b8}
+.publicSite[data-rv-scroll-root] .heroContent>p{color:#3f5970}
+.publicSite[data-rv-scroll-root] .eyebrow,
+.publicSite[data-rv-scroll-root] .sectionKicker,
+.publicSite[data-rv-scroll-root] .calcEyebrow{color:#1b5e97}
+.publicSite[data-rv-scroll-root] .hero .secondaryBtn{
+  background:#102a43;
+  color:#fff;
+  border-color:#102a43;
 }
+.publicSite[data-rv-scroll-root] .hero .secondaryBtn:hover{background:#1e4564;color:#fff}
 .publicSite[data-rv-scroll-root] article[data-product-section]{
-  --muted:#405d52;
-  border-bottom-color:#dbe9e2;
+  --accent:#2573b8;
+  --ink:#102a43;
+  --muted:#3f5970;
+  border-bottom-color:#d5e4f0;
+  background:radial-gradient(ellipse at 50% 83%,#d2e8f8 0%,#eef6fc 49%,transparent 84%),linear-gradient(135deg,#f6fbff,#e3f0fa);
 }
-.publicSite[data-rv-scroll-root] article[data-product-section="crm"]{
-  background:radial-gradient(ellipse at 50% 81%,#c6e8d5 0%,#e7f5ed 46%,transparent 80%),linear-gradient(125deg,#f7fdf9,#e9f6f0);
+.publicSite[data-rv-scroll-root] article[data-product-section][data-tone="soft"]{
+  background:radial-gradient(ellipse at 50% 83%,#dbe9f6 0%,#f6f4f8 50%,transparent 84%),linear-gradient(135deg,#eef6fc,#f9f3f3 53%,#e4f1fb);
 }
-.publicSite[data-rv-scroll-root] article[data-product-section="transactions"]{
-  background:radial-gradient(ellipse at 50% 82%,#c5e7e4 0%,#e3f3f2 46%,transparent 80%),linear-gradient(125deg,#f7fcfc,#eaf7f5);
+.publicSite[data-rv-scroll-root] article[data-product-section]>div>div:first-child>span,
+.publicSite[data-rv-scroll-root] article[data-product-section]>div>div:first-child>span svg{color:#1b5e97}
+.publicSite[data-rv-scroll-root] article[data-product-section]>div>div:first-child>a{
+  background:#2573b8;
+  border-color:#2573b8;
+  color:#fff!important;
 }
-.publicSite[data-rv-scroll-root] article[data-product-section="signvolt"]{
-  background:radial-gradient(ellipse at 50% 82%,#dcdcf0 0%,#f0eef8 46%,transparent 80%),linear-gradient(125deg,#faf9fd,#eff5f3);
-}
-.publicSite[data-rv-scroll-root] article[data-product-section="marketing"]{
-  background:radial-gradient(ellipse at 50% 82%,#f0ddbc 0%,#faf0dd 46%,transparent 80%),linear-gradient(125deg,#fffaf2,#f6f9ef);
-}
-.publicSite[data-rv-scroll-root] article[data-product-section="brokerage"]{
-  background:radial-gradient(ellipse at 50% 82%,#c9dfcb 0%,#e5f1e3 46%,transparent 80%),linear-gradient(125deg,#f6fbf4,#eaf4ee);
+.publicSite[data-rv-scroll-root] article[data-product-section]>div>div:first-child>a:hover{background:#1b5e97}
+.publicSite[data-rv-scroll-root] nav[aria-label="Explore technologies"] a{color:#425b71}
+.publicSite[data-rv-scroll-root] nav[aria-label="Explore technologies"] a:hover,
+.publicSite[data-rv-scroll-root] nav[aria-label="Explore technologies"] a[aria-current]{
+  background:#dcecf7;
+  color:#102a43;
 }
 .publicSite[data-rv-scroll-root] .solutionsSection{
-  background:linear-gradient(135deg,#e4f3eb,#f7fcf9 58%,#e7f5f1);
+  background:linear-gradient(135deg,#e4f1fa,#fafdff 56%,#eef6fc);
 }
 .publicSite[data-rv-scroll-root] .pricingSection{
-  background:linear-gradient(155deg,#fafffc,#edf7f2 64%,#e4f2e9);
+  background:linear-gradient(155deg,#fcfdff,#eef6fc 64%,#e4f1fa);
 }
+.publicSite[data-rv-scroll-root] .solutionCard,
+.publicSite[data-rv-scroll-root] .priceCard{
+  border-color:#d5e4f0;
+  box-shadow:0 15px 40px #102a4310;
+}
+.publicSite[data-rv-scroll-root] .solutionDark,
+.publicSite[data-rv-scroll-root] .featuredPrice{background:#eef6fc;border-color:#bdd5e9}
+.publicSite[data-rv-scroll-root] .solutionsIntro h2,
+.publicSite[data-rv-scroll-root] .pricingHeading h2,
+.publicSite[data-rv-scroll-root] .finalCta h2,
+.publicSite[data-rv-scroll-root] .solutionCard h3,
+.publicSite[data-rv-scroll-root] .priceCard h3,
+.publicSite[data-rv-scroll-root] .price strong,
+.publicSite[data-rv-scroll-root] .featuredPrice .price strong{color:#102a43}
+.publicSite[data-rv-scroll-root] .solutionCard p,
+.publicSite[data-rv-scroll-root] .solutionDark p,
+.publicSite[data-rv-scroll-root] .priceCard>p,
+.publicSite[data-rv-scroll-root] .featuredPrice>p,
+.publicSite[data-rv-scroll-root] .price>span,
+.publicSite[data-rv-scroll-root] .featuredPrice .price>span,
+.publicSite[data-rv-scroll-root] .pricingHeading p,
+.publicSite[data-rv-scroll-root] .finalCta p,
+.publicSite[data-rv-scroll-root] .priceFeatures>div,
+.publicSite[data-rv-scroll-root] .featuredPrice .priceFeatures>div{color:#425b71}
+.publicSite[data-rv-scroll-root] .solutionTop,
+.publicSite[data-rv-scroll-root] .solutionDark .solutionTop,
+.publicSite[data-rv-scroll-root] .planHeader,
+.publicSite[data-rv-scroll-root] .featuredPrice .planHeader{color:#1b5e97}
+.publicSite[data-rv-scroll-root] .solutionTop>span:first-child,
+.publicSite[data-rv-scroll-root] .solutionDark .solutionTop>span:first-child,
+.publicSite[data-rv-scroll-root] .planIcon,
+.publicSite[data-rv-scroll-root] .featuredPrice .planIcon,
+.publicSite[data-rv-scroll-root] .mostPopular{background:#dcecf7;color:#1b5e97}
+.publicSite[data-rv-scroll-root] .solutionCard a,
+.publicSite[data-rv-scroll-root] .solutionDark a{background:#eef6fc;color:#1b5e97}
+.publicSite[data-rv-scroll-root] .priceFeatures svg,
+.publicSite[data-rv-scroll-root] .featuredPrice .priceFeatures svg{color:#2573b8}
+.publicSite[data-rv-scroll-root] .priceRule,
+.publicSite[data-rv-scroll-root] .featuredPrice .priceRule{background:#d5e4f0}
+.publicSite[data-rv-scroll-root] .seatCalculator{background:#f8fbfe;border-color:#d5e4f0}
+.publicSite[data-rv-scroll-root] .seatCalculator strong,
+.publicSite[data-rv-scroll-root] .calcTotal strong,
+.publicSite[data-rv-scroll-root] .calcInputs input{color:#102a43}
+.publicSite[data-rv-scroll-root] .seatCalculator p,
+.publicSite[data-rv-scroll-root] .calcInputs label,
+.publicSite[data-rv-scroll-root] .calcTotal span,
+.publicSite[data-rv-scroll-root] .priceNote{color:#425b71!important}
+.publicSite[data-rv-scroll-root] .calcInputs input{border-color:#bdd5e9}
 .publicSite[data-rv-scroll-root] .finalCta{
-  background:radial-gradient(ellipse at 95% 100%,#b9dfca 0%,transparent 65%),linear-gradient(115deg,#e0f4e9,#f1faf5);
+  background:radial-gradient(ellipse at 95% 100%,#c9e4f6 0%,transparent 65%),linear-gradient(115deg,#e4f1fa,#f9f3f3 59%,#eef6fc);
 }
+.publicSite[data-rv-scroll-root] .footer{background:#102a43;color:#eef6fc}
+.publicSite[data-rv-scroll-root] .footer .maxWidth>span,
+.publicSite[data-rv-scroll-root] .footer a{color:#eef6fc}
+.publicSite[data-rv-scroll-root] .mobileToggle{background:#eef6fc;color:#102a43;border-color:#d5e4f0}
+.publicSite[data-rv-scroll-root] .mobileNav a,
+.publicSite[data-rv-scroll-root] .mobileNav button{color:#102a43;border-color:#d5e4f0}
