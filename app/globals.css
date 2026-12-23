@@ -366,3 +366,52 @@ aside nav .bo-nav-subitems button{min-height:36px;padding:9px!important;border-r
 
 /* Fix 077: show all four Transactions & Review cards on a single desktop row. */
 @media(min-width:1101px){.bo-dashboard .bo-module-grid-four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* CRM primary navigation: four connected, equally sized sections across the workspace. */
+.tabs.crm-primary-tabs{
+  --rv-crm-tab-line:var(--rv-ui-line,#cdd2c9);
+  --rv-crm-tab-active:var(--ink,#173d30);
+  --rv-crm-tab-active-text:#fff;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0;
+  width:100%;
+  min-width:0;
+  border:1px solid var(--rv-crm-tab-line);
+  border-radius:999px;
+  overflow:hidden;
+  background:#fbfcf8;
+}
+.office-theme .tabs.crm-primary-tabs{
+  --rv-crm-tab-active:var(--green,#173d30);
+  --rv-crm-tab-active-text:var(--primary-ink,#fff);
+}
+.tabs.crm-primary-tabs>.tab{
+  min-width:0;
+  min-height:52px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px 3px;
+  border:0;
+  border-radius:0;
+  background:#fbfcf8;
+  color:var(--rv-ui-text,#254238);
+  font-size:16px;
+  font-weight:400;
+  line-height:1.25;
+  text-align:center;
+  transition:background .15s,color .15s;
+}
+.tabs.crm-primary-tabs>.tab:not(:last-child){border-inline-end:1px solid var(--rv-crm-tab-line)}
+.tabs.crm-primary-tabs>.tab:not(.selected){color:var(--rv-ui-text,#254238)}
+.tabs.crm-primary-tabs>.tab.selected{
+  background:var(--rv-crm-tab-active);
+  color:var(--rv-crm-tab-active-text);
+  font-weight:600;
+}
+.tabs.crm-primary-tabs>.tab:not(.selected):hover{background:var(--rv-ui-hover,#e7eee4)}
+.tabs.crm-primary-tabs>.tab:focus-visible{outline:2px solid var(--green,#52866c);outline-offset:-4px}
+.tabs.crm-primary-tabs>.tab.selected:focus-visible{outline-color:var(--rv-crm-tab-active-text)}
+@media(max-width:520px){.tabs.crm-primary-tabs>.tab{min-height:48px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.tabs.crm-primary-tabs>.tab{transition:none}}
