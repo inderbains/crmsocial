@@ -9,7 +9,7 @@ const money=(n:number|null)=>n===null?'Not set':new Intl.NumberFormat('en-CA',{s
 function download(text:string,name:string){const u=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function allRows(db:SupabaseClient,table:string,userId:string){const out:unknown[]=[];for(let start=0;;start+=1000){const {data,error}=await db.from(table).select('*').eq('user_id',userId).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+999);if(error)throw error;out.push(...data);if(data.length<1000)return out;}}
 type EditContact=ContactInput&{id?:string};type EditTask={id?:string;contact_id:string|null;title:string;due_date:string|null;completed:boolean;priority:'Normal'|'High'};
-export default function CRM({userId,notify,view="Overview",database,disableExternalCommunications=false}:{userId:string;notify:(s:string)=>void;view?:string;database?:SupabaseClient;disableExternalCommunications?:boolean}){
+export default function CRM({userId,notify,view="Overview",database,disableExternalCommunications=false,initialTaskId,onInitialTaskHandled}:{userId:string;notify:(s:string)=>void;view?:string;database?:SupabaseClient;disableExternalCommunications?:boolean;initialTaskId?:string;onInitialTaskHandled?:()=>void}){
  const getDb=useCallback(()=>database??getSupabase()!,[database]);
  const [contacts,setContacts]=useState<Contact[]>([]),[tasks,setTasks]=useState<Task[]>([]),[notes,setNotes]=useState<Note[]>([]),[tab,setTab]=useState('Overview'),[selected,setSelected]=useState<string|null>(null),[query,setQuery]=useState(''),[stage,setStage]=useState('All stages'),[type,setType]=useState('All types'),[taskFilter,setTaskFilter]=useState('Open'),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<EditContact|null>(null),[taskEdit,setTaskEdit]=useState<EditTask|null>(null),[importing,setImporting]=useState<ReturnType<typeof importContacts>|null>(null),[noteBody,setNoteBody]=useState(''),[activity,setActivity]=useState('Note');
  useEffect(()=>{setSelected(null);setStage('All stages');setType(view==='Buyers'?'Buyer':view==='Sellers'?'Seller':'All types');setQuery(view==='Meta Leads'?'Meta':view==='Investors'?'Investor':'');setTab(view==='Pipeline'?'Pipeline':view==='Follow-ups'?'Tasks':view==='Overview'?'Overview':'Contacts')},[view]);
@@ -20,6 +20,19 @@ export default function CRM({userId,notify,view="Overview",database,disableExter
  const [dropTargetStage,setDropTargetStage]=useState<Stage|null>(null);
  const reload=useCallback(async()=>{setLoading(true);setError('');try{const [c,t,n]=await Promise.all([allRows(getDb(),'crm_contacts',userId),allRows(getDb(),'crm_tasks',userId),allRows(getDb(),'crm_notes',userId)]);setContacts(c as Contact[]);setTasks(t as Task[]);setNotes(n as Note[])}catch(e){setError((e as Error).message)}finally{setLoading(false)}},[userId,getDb]);
  useEffect(()=>{void reload()},[reload]);
+ // Open the exact reminder after the signed-in user's CRM data has loaded.
+ useEffect(()=>{
+  if(!initialTaskId||loading||error)return;
+  const task=tasks.find(t=>t.id===initialTaskId);
+  setTab('Tasks');setTaskFilter('All');
+  if(task){
+   setSelected(contacts.some(c=>c.id===task.contact_id)?task.contact_id:null);
+   setTaskEdit({id:task.id,contact_id:task.contact_id,title:task.title,due_date:task.due_date,completed:task.completed,priority:task.priority});
+  }else{
+   setSelected(null);setTaskEdit(null);notify('This follow-up is no longer available.');
+  }
+  onInitialTaskHandled?.();
+ },[initialTaskId,loading,error,tasks,contacts,notify,onInitialTaskHandled]);
  useEffect(()=>{setNoteBody('');setActivity('Note')},[selected]);
  const modal=!!editing||!!taskEdit||!!importing;
  useEffect(()=>{if(!modal)return;const prior=document.activeElement as HTMLElement|null;const handler=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){setEditing(null);setTaskEdit(null);setImporting(null)}if(e.key==='Tab'){const nodes=Array.from(document.querySelectorAll<HTMLElement>('.crm-modal button:not(:disabled),.crm-modal input,.crm-modal select,.crm-modal textarea'));const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}}};document.addEventListener('keydown',handler);document.querySelector<HTMLElement>('.crm-modal input,.crm-modal button')?.focus();return()=>{document.removeEventListener('keydown',handler);prior?.focus()}},[modal,busy]);

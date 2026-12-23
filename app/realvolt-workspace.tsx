@@ -56,6 +56,8 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
  const [independentAgent,setIndependentAgent]=useState(false);
  const [notificationSign,setNotificationSign]=useState<string|undefined>(undefined);
  const [notificationMail,setNotificationMail]=useState<string|undefined>(undefined);
+ const [notificationTask,setNotificationTask]=useState<string|undefined>(undefined);
+ const clearNotificationTask=useCallback(()=>setNotificationTask(undefined),[]);
  const [notificationDeal,setNotificationDeal]=useState<string|undefined>(undefined);
  const [notificationFocus,setNotificationFocus]=useState<string|undefined>(undefined);
  useEffect(()=>{const clear=()=>setNotificationDeal(undefined);window.addEventListener('realvolt:clear-transaction-link',clear);return()=>window.removeEventListener('realvolt:clear-transaction-link',clear)},[]);
@@ -170,7 +172,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
    const permitted=!(destination.page==='Back Office'&&!isBrokerageAdmin)&&!(!hasBrokerage&&['Transactions','Leaderboard'].includes(destination.page));
    setPage(permitted?destination.page:'My workspace');
    setSectionView(permitted?destination.section||'Overview':'Overview');
-   setNotificationMail(undefined);setNotificationSign(undefined);
+   setNotificationMail(undefined);setNotificationSign(undefined);setNotificationTask(undefined);
    setProfileAgent('');setMobileMenuOpen(false);setEditor(null);setChannel('');
    window.scrollTo(0,0);
   };
@@ -182,8 +184,22 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
   window.history.pushState({...window.history.state,realvoltWorkspace:{userId:user.id,page:nextPage,section:nextSection}},'',window.location.href);
  };
  const allowNavigation=()=>window.dispatchEvent(new Event('realvolt:before-navigate',{cancelable:true}));
+ useEffect(()=>{
+  const openCrmReminder=(event:Event)=>{
+   const detail=(event as CustomEvent<{taskId:string;accepted?:boolean}>).detail;
+   if(!user||!detail?.taskId||typeof detail.taskId!=='string'||!allowNavigation())return;
+   rememberNavigation('CRM','Follow-ups');
+   setNotificationTask(detail.taskId);setNotificationDeal(undefined);setNotificationFocus(undefined);
+   setNotificationMail(undefined);setNotificationSign(undefined);setProfileAgent('');
+   setPage('CRM');setSectionView('Follow-ups');setMobileMenuOpen(false);
+   detail.accepted=true;window.scrollTo(0,0);
+  };
+  window.addEventListener('realvolt:open-crm-contact',openCrmReminder);
+  window.addEventListener('realvolt:open-crm-tasks',openCrmReminder);
+  return()=>{window.removeEventListener('realvolt:open-crm-contact',openCrmReminder);window.removeEventListener('realvolt:open-crm-tasks',openCrmReminder)};
+ },[user?.id]);
  const navigateSection=(nextSection:string)=>{setNotificationDeal(undefined);setNotificationFocus(undefined);
-  if(!allowNavigation())return;setNotificationSign(undefined);
+  if(!allowNavigation())return;setNotificationSign(undefined);setNotificationTask(undefined);
   if(nextSection!==sectionView)rememberNavigation(page,nextSection);
   setMobileMenuOpen(false);setProfileAgent('');setSectionView(nextSection);window.scrollTo(0,0);
  };
@@ -209,7 +225,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
  }
  const openNotificationMail=(id:string)=>{if(!user||!independentAgent||!allowNavigation())return;rememberNavigation('Email Centre','Overview');setNotificationMail(id);setPage('Email Centre');setSectionView('Overview');setMobileMenuOpen(false);window.scrollTo(0,0);};
  const openNotificationSignVolt=(id:string):boolean=>{if(!user||!allowNavigation())return false;rememberNavigation('SignVolt','All requests');setNotificationSign(id);setPage('SignVolt');setSectionView('All requests');setMobileMenuOpen(false);window.scrollTo(0,0);return true};
- const navigate=(p:Page)=>{if(!hasBrokerage&&(p==='Transactions'||p==='Leaderboard'))return;setNotificationDeal(undefined);setNotificationFocus(undefined);if(p==='Back Office'&&!isBrokerageAdmin){notify('Only verified brokerage administrators can open Back Office.');return;}if(!allowNavigation())return;setNotificationMail(undefined);setNotificationSign(undefined);const nextSection=p==='Transactions'?'All transactions':p==='Back Office'?'Dashboard':p==='SignVolt'?'All requests':'Overview';if(p!==page||nextSection!==sectionView)rememberNavigation(p,nextSection);setMobileMenuOpen(false);setProfileAgent('');setPage(p);setSectionView(nextSection);window.scrollTo(0,0)};
+ const navigate=(p:Page)=>{if(!hasBrokerage&&(p==='Transactions'||p==='Leaderboard'))return;setNotificationDeal(undefined);setNotificationFocus(undefined);if(p==='Back Office'&&!isBrokerageAdmin){notify('Only verified brokerage administrators can open Back Office.');return;}if(!allowNavigation())return;setNotificationMail(undefined);setNotificationSign(undefined);setNotificationTask(undefined);const nextSection=p==='Transactions'?'All transactions':p==='Back Office'?'Dashboard':p==='SignVolt'?'All requests':'Overview';if(p!==page||nextSection!==sectionView)rememberNavigation(p,nextSection);setMobileMenuOpen(false);setProfileAgent('');setPage(p);setSectionView(nextSection);window.scrollTo(0,0)};
  const designAd=(type:AdType)=>{const ix:Record<AdType,number>={'Just listed':11,'Just sold':12,'Open house':1,'Price reduction':8,'Buyer leads':10,'Seller leads':9};setEditor(newDraft(ix[type]));};
  const heading=(title:string,sub:string,button=true)=><div className="headrow"><div><h1>{title}</h1><p>{sub}</p></div>{button&&<button className="btn primary" onClick={()=>setEditor(newDraft(0))}>＋ Create a post</button>}</div>;
  const cards=(limit=99)=><div className="grid">{templates.map((t,i)=>({t,i})).filter(({t})=>(filter==='All templates'||t.category===filter)&&t.name.toLowerCase().includes(search.toLowerCase())).slice(0,limit).map(({t,i})=><article className="template" key={i}><button style={{display:'block',width:'100%',padding:0,border:0,textAlign:'left',background:'white',color:'inherit'}} onClick={()=>setEditor(newDraft(i))} aria-label={'Edit '+t.name}><DesignCanvas draft={newDraft(i)} brand={brand}/><div className="info"><b>{t.name}</b><p>{t.category} · Square / Portrait / Story</p></div></button></article>)}</div>;
@@ -243,7 +259,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
  {page==='CRM'&&sectionView==='Automations'&&<CRMAutomationEngine userId={user.id} notify={notify}/>}
  {page==='CRM'&&sectionView==='Deal Milestones'&&<DealMilestones userId={user.id} notify={notify}/>}
  {page==='CRM'&&sectionView==='Agentic AI'&&<RealVoltAIStudio userId={user.id} notify={notify}/>}
- {page==='CRM'&&!['Meta Leads','Showing requests','Buyer Matching','Lead Funnel','Post-Sale Follow-Ups','Automations','Deal Milestones','Agentic AI'].includes(sectionView)&&<CRM userId={user.id} notify={notify} view={sectionView}/>}
+ {page==='CRM'&&!['Meta Leads','Showing requests','Buyer Matching','Lead Funnel','Post-Sale Follow-Ups','Automations','Deal Milestones','Agentic AI'].includes(sectionView)&&<CRM userId={user.id} notify={notify} view={sectionView} initialTaskId={notificationTask} onInitialTaskHandled={clearNotificationTask}/>}
  {(page==='Transactions'&&hasBrokerage||page==='Back Office'&&isBrokerageAdmin&&['Review queue','Changes requested','Approved','Closed Files'].includes(sectionView))&&<Transactions key={page} initialDealId={notificationDeal} initialFocus={notificationFocus} userId={user.id} backOffice={page==='Back Office'} view={sectionView} notify={notify}/>}
  {page==='Back Office'&&isBrokerageAdmin&&!['Review queue','Changes requested','Approved','Closed Files','Office DDF & Listings','Office Meta Accounts','Office Lead Routing','Office Marketing Dashboard','Brokerage Control','Brokerage Mailbox'].includes(sectionView)&&<BackOffice initialAgentUserId={profileAgent} userId={user.id} view={sectionView} notify={notify} onNavigate={navigateSection}/>}
  {page==='Back Office'&&isBrokerageAdmin&&sectionView==='Brokerage Control'&&<><div className="headrow"><div><h1>Brokerage Control</h1><p>Office-only connections, lead routing and brokerage settings.</p></div><span className="badge"><ShieldCheck size={14}/> Verified brokerage admin</span></div><div className="rv-template-grid">{([['Office Meta Accounts','Facebook Pages, Instagram and Meta Ad Accounts for brokerage-owned campaigns'],['Office DDF & Listings','Office-level DDF reference and listing inventory'],['Office Lead Routing','Rules for distributing brokerage lead campaigns'],['Office Marketing Dashboard','Office-wide marketing and campaign activity'],['Brokerage settings','Office information and brokerage appearance']] as const).map(([label,description])=><button key={label} className="rv-template-card rv-control-card" onClick={()=>setSectionView(label)}><Building2 size={23}/><b>{label}</b><p>{description}</p><span>Open →</span></button>)}</div></>}

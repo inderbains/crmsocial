@@ -183,7 +183,11 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   setSignNotices(rows=>rows.filter(x=>x.id!==n.id));setUnreadSignCount(count=>Math.max(0,count-1));
  }
  const openDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:brokerageHome}}));
- const openClient=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-crm-contact',{detail:{id}}));
+ const openReminderTask=(task:Task)=>{
+  const detail={id:task.contact_id,taskId:task.id,accepted:false};
+  window.dispatchEvent(new CustomEvent(task.contact_id?'realvolt:open-crm-contact':'realvolt:open-crm-tasks',{detail}));
+  if(!detail.accepted)notify('Open CRM → Follow-ups to view this reminder.');
+ };
  async function openNotice(n:Notice){
   if(pilotPrivateActions){notify("Open the transaction module to view this file. Notification updates are disabled.");return;}
   const found=await db.from('deal_files').select('id,review_status,rv_stage').eq('id',n.deal_id).maybeSingle();
@@ -231,7 +235,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   })),
   ...tasks.filter(x=>x.due_date).map(x=>({
    date:x.due_date!,item:{id:'task-'+x.id,title:x.title,detail:`${x.due_date!<today?'Overdue · ':''}CRM follow-up · ${dateLabel(x.due_date!)}`,
-    onOpen:()=>x.contact_id?openClient(x.contact_id):window.dispatchEvent(new Event('realvolt:open-crm-tasks'))} as InboxItem
+    onOpen:()=>openReminderTask(x)} as InboxItem
   })),
  ].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.item);
  const tabs:InboxTab[]=[
