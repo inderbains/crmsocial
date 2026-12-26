@@ -9,6 +9,8 @@ import sharp from 'sharp';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('guide adds realtor, financing, property transfer tax, closing expenses and preserves edited legacy chapters',()=>{
  assert.equal(buyerGuideSections.length,7);
+ assert.equal(buyerGuideSections.reduce((sum,s)=>sum+s.items.length,0),38);
+ assert.throws(()=>validateBuyerGuide(buyerGuideSections.map((s,i)=>i===0?{...s,items:[...s.items,s.items[0]]}:s)));
  assert.match(buyerGuideSections[0].title,/REALTOR/);
  assert.match(buyerGuideSections[1].title,/financing/);
  assert.match(buyerGuideSections[4].title,/transfer tax/);
