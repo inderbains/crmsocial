@@ -59,7 +59,7 @@ export async function POST(req:Request){try{
  if(b.action==='prepareReceiving'||b.action==='approveReceiving'){
   if(b.confirm!==true||d.state!=='verified'||!d.provider_id||d.sender_state!=='ready'||!await check())throw new Error('Create and verify your custom mailbox first');
   const domain={...d,brokerage_id:d.user_id,provider_id:d.provider_id};
-  if(b.action==='prepareReceiving')await prepareReceiving(domain);else await approveReceiving(u.id,null,domain);return reply({ok:true});
+  if(b.action==='prepareReceiving'){await prepareReceiving(domain);return reply({ok:true});}return reply({ok:true,approved:await approveReceiving(u.id,null,domain)});
  }
  if(b.action==='register'){
   if(d.state!=='ownership_pending'||d.provider_id||!await owns(d))throw new Error('Add the ownership TXT record first, or contact support if registration is already in progress');
@@ -91,4 +91,5 @@ export async function POST(req:Request){try{
  }
  return reply({error:'Unsupported operation'},400);
  }catch(e){return reply({error:e instanceof Error?e.message:'Personal settings unavailable'},400);}}
+
 

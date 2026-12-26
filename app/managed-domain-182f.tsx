@@ -32,8 +32,9 @@ export default function ManagedDomain182F({onChange=()=>{},section='domain'}:{on
  {!!records.length&&<><h4>Sending records</h4><DnsWarning>Do not change existing root MX records. If a record conflicts, stop and contact support.</DnsWarning><DnsRecords records={records}/><div className="rvms-actions"><button type="button" className="btn primary" disabled={working} onClick={()=>void action({action:'verify'})}>{busy?'Checking…':'Verify DNS records'}</button></div></>}
  </div></details></>}
  {section==='agents'&&(verified&&data.custom?.status==='ready'?<BrokerageAgentAddresses onChange={onChange}/>:<div className="rvms-card">Connect and verify the custom domain and office address first.</div>)}
- {section==='receiving'&&(data.custom?.status==='ready'&&data.receiving?<CustomReceiving data={data.receiving} busy={working} onAction={actionName=>void action({action:actionName,confirm:true})}/>:<div className="rvms-card">Complete the custom domain and office address setup first. If already configured, refresh status.</div>)}
+ {section==='receiving'&&(data.custom?.status==='ready'&&data.receiving?<CustomReceiving data={data.receiving} busy={working} onRefresh={()=>void load()} onAction={actionName=>void action({action:actionName,confirm:true})}/>:<div className="rvms-card">Complete the custom domain and office address setup first. If already configured, refresh status.</div>)}
  </>}
  </section>;
 }
+
 
