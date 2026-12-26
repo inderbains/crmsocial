@@ -8,8 +8,8 @@ import {getSupabase} from '../lib/supabase';
 
 type Access='loading'|'allowed'|'unavailable'|'error';
 type Tab='personal'|'office'|'domain';
-export default function MailSettings182K1({sender,notify,onChange,hideBrokerageSettings=false}:{hideBrokerageSettings?:boolean;sender:{email:string;display_name:string};notify:(s:string)=>void;onChange:()=>void}){
- const [access,setAccess]=useState<Access>('loading'),[revision,setRevision]=useState(0),[refreshKey,setRefreshKey]=useState(0),[tab,setTab]=useState<Tab>('personal'),[officeVisited,setOfficeVisited]=useState(false),[domainVisited,setDomainVisited]=useState(false);
+export default function MailSettings182K1({sender,notify,onChange,hideBrokerageSettings=false,defaultTab='personal',onOpenPersonal}:{onOpenPersonal?:()=>void;defaultTab?:'personal'|'office';hideBrokerageSettings?:boolean;sender:{email:string;display_name:string};notify:(s:string)=>void;onChange:()=>void}){
+ const [access,setAccess]=useState<Access>('loading'),[revision,setRevision]=useState(0),[refreshKey,setRefreshKey]=useState(0),[tab,setTab]=useState<Tab>(defaultTab),[officeVisited,setOfficeVisited]=useState(defaultTab==='office'),[domainVisited,setDomainVisited]=useState(false);
  useEffect(()=>{
   if(hideBrokerageSettings)return;
   let active=true;
@@ -33,14 +33,15 @@ export default function MailSettings182K1({sender,notify,onChange,hideBrokerageS
  function select(next:Tab){setTab(next);if(next==='personal')setRefreshKey(v=>v+1);if(next==='office')setOfficeVisited(true);if(next==='domain')setDomainVisited(true);}
  function senderChanged(){setRefreshKey(v=>v+1);onChange();}
  return <div className="rvms-settings">
-  <header className="rvms-heading"><div><h2>Email Settings</h2><p>Manage your addresses, shared office mail and connected domains.</p></div></header>
+  <header className="rvms-heading"><div><h2>Email Settings</h2><p>Manage email addresses and connected domains.</p></div></header>
   <nav className="rvms-tabs" aria-label="Email settings sections">
    <button type="button" aria-current={selected==='personal'?'page':undefined} onClick={()=>select('personal')}><UserRound size={17}/> Personal email</button>
-   {allowed&&<><button type="button" aria-current={selected==='office'?'page':undefined} onClick={()=>select('office')}><Building2 size={17}/> Brokerage mailbox</button><button type="button" aria-current={selected==='domain'?'page':undefined} onClick={()=>select('domain')}><Globe2 size={17}/> Custom domain</button></>}
+   {allowed&&<><button type="button" aria-current={selected==='office'?'page':undefined} onClick={()=>select('office')}><Building2 size={17}/> Office address</button><button type="button" aria-current={selected==='domain'?'page':undefined} onClick={()=>select('domain')}><Globe2 size={17}/> Custom domain</button></>}
   </nav>
   {!hideBrokerageSettings&&access==='error'&&<div className="rvms-warning">Could not check brokerage access. <button type="button" className="btn" onClick={()=>setRevision(v=>v+1)}>Try again</button></div>}
-  <div className="rvms-tabpanel" hidden={selected!=='personal'}><PersonalEmailSettings sender={sender} notify={notify} onChange={onChange} refreshKey={refreshKey}/></div>
-  {allowed&&officeVisited&&<div className="rvms-tabpanel" hidden={selected!=='office'}><BrokerageMail notify={notify} showDomain={false} refreshKey={refreshKey}/></div>}
+  <div className="rvms-tabpanel" hidden={selected!=='personal'}>{onOpenPersonal&&<div className="rvms-actions" style={{marginBottom:12}}><button type="button" className="btn" onClick={onOpenPersonal}>Open my personal mailbox</button></div>}<PersonalEmailSettings sender={sender} notify={notify} onChange={onChange} refreshKey={refreshKey}/></div>
+  {allowed&&officeVisited&&<div className="rvms-tabpanel" hidden={selected!=='office'}><BrokerageMail notify={notify} showDomain={false} refreshKey={refreshKey} folder="settings" onSettingsChange={senderChanged}/></div>}
   {allowed&&domainVisited&&<div className="rvms-tabpanel" hidden={selected!=='domain'}><ManagedDomain182F onChange={senderChanged}/></div>}
  </div>;
 }
+
