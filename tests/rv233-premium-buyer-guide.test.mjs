@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import vm from 'node:vm';
+import {PDFDocument,PDFName} from 'pdf-lib';
+import {buyerGuideSections,createBuyerGuidePdf,validateBuyerGuide,validateGuideBranding,defaultGuideBranding} from '../lib/rv-buyer-guide.mjs';
+import sharp from 'sharp';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('guide adds realtor, financing, property transfer tax, closing expenses and preserves edited legacy chapters',()=>{
+ assert.equal(buyerGuideSections.length,7);
+ assert.match(buyerGuideSections[0].title,/REALTOR/);
+ assert.match(buyerGuideSections[1].title,/financing/);
+ assert.match(buyerGuideSections[4].title,/transfer tax/);
+ assert.match(buyerGuideSections[5].title,/closing costs/);
+ const old=[buyerGuideSections[1],buyerGuideSections[2],buyerGuideSections[3],buyerGuideSections[6]].map(v=>structuredClone(v));
+ old[1].title='My edited property chapter';
+ const upgraded=validateBuyerGuide(old);assert.equal(upgraded.length,7);assert.equal(upgraded[2].title,'My edited property chapter');
+ assert.deepEqual(validateGuideBranding(undefined),defaultGuideBranding);
+ assert.throws(()=>validateGuideBranding({headshot:'yes',agentLogo:true,brokerageLogo:true}));
+});
+test('cover embeds only selected images, and delivered PDF does not contain placeholder boxes',async()=>{
+ const png=await sharp({create:{width:120,height:160,channels:4,background:'#668677'}}).png().toBuffer();
+ const withMedia=await createBuyerGuidePdf({brokerage:'Sample Realty',headshot:png,headshotMime:'image/png',agentLogo:png,agentLogoMime:'image/png',logo:png,logoMime:'image/png',branding:{headshot:true,agentLogo:true,brokerageLogo:true}});
+ const noMedia=await createBuyerGuidePdf({brokerage:'Sample Realty',headshot:png,headshotMime:'image/png',agentLogo:png,agentLogoMime:'image/png',logo:png,logoMime:'image/png',branding:{headshot:false,agentLogo:false,brokerageLogo:false}});
+ const images=async b=>{const doc=await PDFDocument.load(b);assert.equal(doc.getPageCount(),8);return doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'))?.keys().length||0;};
+ assert.equal(await images(withMedia),3);assert.equal(await images(noMedia),0);
+ assert.equal(await images(await createBuyerGuidePdf({branding:{headshot:true,agentLogo:true,brokerageLogo:true}})),0);
+});
+test('agent profile media is scoped to the event owner, normalized, and disabled options do not fetch',async()=>{
+ const code=stripTypeScriptTypes(read('lib/rv-buyer-guide-media.ts'),{mode:'transform'}).replace(/^import .*;\s*$/gm,'').replace(/\bexport /g,'').replace("await import('sharp')","await Promise.resolve({default:sharpMock})")+'\nthis.load=loadGuideAgentMedia;this.owned=ownedGuideMediaPath;';
+ const sandbox={Buffer,sharpMock:sharp,AGENT_MEDIA_BUCKET:'realvolt-agent-brand-public'};
+ vm.runInNewContext(code,sandbox);
+ const owner='test-owner',calls=[];
+ assert.equal(sandbox.owned(owner,'test-owner/headshot.webp'),true);
+ for(const path of ['other/headshot.webp','test-owner/../other/headshot.png','test-owner/%2e%2e/logo.jpg','https://example.test/image.jpg','test-owner/logo.svg'])assert.equal(sandbox.owned(owner,path),false,path);
+ const webp=await sharp({create:{width:120,height:160,channels:4,background:'#668677'}}).webp().toBuffer();
+ const s={from:()=>({select:()=>({eq:(key,val)=>{assert.equal(key,'user_id');assert.equal(val,owner);return {maybeSingle:async()=>({data:{headshot_path:owner+'/headshot.webp',logo_path:'other/logo.png'}})}}})}),storage:{from:bucket=>{assert.equal(bucket,'realvolt-agent-brand-public');return {download:async path=>{calls.push(path);return {data:new Blob([webp])}}}}}};
+ const result=await sandbox.load(s,owner,{headshot:true,agentLogo:true,brokerageLogo:true});
+ assert.equal(result.headshotMime,'image/jpeg');assert.ok(Buffer.isBuffer(result.headshot));assert.equal(result.agentLogo,undefined);assert.deepEqual(calls,[owner+'/headshot.webp']);
+ await sandbox.load(s,owner,{headshot:false,agentLogo:false,brokerageLogo:true});assert.equal(calls.length,1);
+});

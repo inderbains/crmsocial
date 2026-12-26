@@ -1,11 +1,12 @@
 import {db,sendMail} from './rv-mail-server';
 import {marketingBody} from './rv-mail-consent';
 import {loadOpenHouseBrand,renderOpenHouseThanks} from './rv-open-house-thanks';
-import {createBuyerGuidePdf,validateBuyerGuide} from './rv-buyer-guide.mjs';
+import {loadGuideAgentMedia} from './rv-buyer-guide-media';
+import {createBuyerGuidePdf,validateBuyerGuide,validateGuideBranding} from './rv-buyer-guide.mjs';
 import {validateCampaignSteps,renderCampaignText,nextCampaignStep,stepTitles} from './rv-open-house-campaign-config.mjs';
 import {documentPublicUrl,OPEN_HOUSE_BUCKET,type OpenHouseEvent} from './open-house';
 type Store=ReturnType<typeof db>;
-type Campaign={checkin_id:string;event_id:string;user_id:string;contact_id:string;recipient:string;sender:string;steps:unknown;guide:unknown;mailing_address:string;next_step:number;created_at:string;due_at:string;history:unknown[];status:string};
+type Campaign={checkin_id:string;event_id:string;user_id:string;contact_id:string;recipient:string;sender:string;steps:unknown;guide:unknown;guide_branding?:unknown;mailing_address:string;next_step:number;created_at:string;due_at:string;history:unknown[];status:string};
 const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const line=(s:unknown)=>String(s??'').replace(/[\r\n\u0000-\u001f]/g,' ').trim().slice(0,250);
 const same=(a:unknown,b:unknown)=>String(a??'').trim().toLowerCase()===String(b??'').trim().toLowerCase();
@@ -21,11 +22,13 @@ async function checkActive(s:Store,job:Campaign){
  if(!settings.data?.enabled||new Date(settings.data.enabled_since)>new Date(job.created_at)||state.data?.status!=='processing')throw new Stop('Campaign disabled or stopped');
  if(reply.data===true)throw new Stop('Visitor replied in RealVolt');
 }
-export async function buyerGuideForEvent(s:Store,event:OpenHouseEvent,sections:unknown,sample=false){
+export async function buyerGuideForEvent(s:Store,event:OpenHouseEvent,sections:unknown,sample=false,brandingOptions?:unknown){
+ const options=validateGuideBranding(brandingOptions);
  const brand=await loadOpenHouseBrand(s,event.user_id,event.brokerage_name);
  const render=renderOpenHouseThanks({brokerageName:event.brokerage_name,agentName:event.agent_name},brand);
+ const media=await loadGuideAgentMedia(s,event.user_id,options);
  return createBuyerGuidePdf({brokerage:brand?.name||event.brokerage_name,agentName:event.agent_name,agentEmail:event.agent_email,agentPhone:event.agent_phone,
-  logo:render.inlineLogo?Buffer.from(render.inlineLogo.content,'base64'):undefined,logoMime:brand?.mime,sections:validateBuyerGuide(sections),sample});
+  branding:options,...media,logo:options.brokerageLogo&&render.inlineLogo?Buffer.from(render.inlineLogo.content,'base64'):undefined,logoMime:brand?.mime,sections:validateBuyerGuide(sections),sample});
 }
 async function propertySheet(s:Store,event:OpenHouseEvent){
  const path=event.sheet_path;
@@ -54,7 +57,7 @@ async function sendStep(s:Store,job:Campaign){
  const content=renderCampaignText(step,event,v.data);
  let files:{filename:string;content:string}[]=[],note='';
  if(job.next_step===1){const sheet=await propertySheet(s,event);files=sheet.files;note=sheet.note;}
- if(job.next_step===3){files=[{filename:'Home-Buyers-Guide.pdf',content:(await buyerGuideForEvent(s,event,job.guide)).toString('base64')}];note="I've attached your home buyer's guide.";}
+ if(job.next_step===3){files=[{filename:'Home-Buyers-Guide.pdf',content:(await buyerGuideForEvent(s,event,job.guide,false,job.guide_branding)).toString('base64')}];note="I've attached your home buyer's guide.";}
  const agent=line(event.agent_name),brokerage=line(branding?.name||event.brokerage_name);
  const body=[content.text,note,'Warm regards,',[agent,brokerage,line(event.agent_phone),line(event.agent_email)].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
  const footerIdentity=[agent,brokerage].filter(Boolean).join(' · ');
