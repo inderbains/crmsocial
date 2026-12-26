@@ -2,7 +2,7 @@
 // from the already-authorized event and visitor records. Logos are embedded, never remotely fetched.
 import type {ResendAttachment} from './rv-resend-server';
 import type {db} from './rv-mail-server';
-type OpenHouseBrand={name:string;logo?:string;mime?:string};
+type OpenHouseBrand={name:string;logo?:string;mime?:string;address?:string};
 export type OpenHouseThanks = {
  visitorName?:string|null;
  address?:string|null;
@@ -31,7 +31,7 @@ export async function loadOpenHouseBrand(store:ReturnType<typeof db>,owner:strin
   if(matches.length!==1)return null;
   const brand=await store.rpc('rv188_mail_brand',{p_brokerage:matches[0].id});
   if(brand.error||normalize(brand.data?.name)!==name)return null;
-  return {name:line(brand.data.name,150),logo:brand.data.logo,mime:brand.data.mime};
+  return {name:line(brand.data.name,150),logo:brand.data.logo,mime:brand.data.mime,...(line(brand.data.address,500)?{address:line(brand.data.address,500)}:{})};
  }catch{return null;}
 }
 function inlineBrokerageLogo(brand:OpenHouseBrand|null|undefined):ResendAttachment|undefined{
@@ -72,3 +72,4 @@ export function renderOpenHouseThanks(input:OpenHouseThanks,branding?:OpenHouseB
  '</td></tr></table></td></tr><tr><td style="padding:16px 30px;border-top:1px solid #e4e9e3;background:#fafbf9;font-size:12px;line-height:1.5;color:#65756c">'+esc(note)+'</td></tr></table></td></tr></table>';
  return {subject,text,html,inlineLogo};
 }
+

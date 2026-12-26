@@ -1,5 +1,5 @@
 export type OpenHouseEvent = {
- auto_thank_you?:boolean; id:string; user_id:string; property_id:string|null; title:string; address:string; city:string;
+ auto_thank_you?:boolean; followup_mailing_address?:string|null; id:string; user_id:string; property_id:string|null; title:string; address:string; city:string;
  starts_at:string; ends_at:string; timezone:string; status:'draft'|'published'|'closed';
  sheet_path:string|null; cover_path:string|null; agent_name:string; agent_email:string;
  agent_phone:string; brokerage_name:string; poster_template?:OpenHousePosterTemplate; created_at?:string;
@@ -10,7 +10,7 @@ export type OpenHouseVisitor = {
  marketing_consent:boolean; source:string; created_at:string; last_seen_at:string;
  sheet_opens:number;
 };
-export type PublicOpenHouse = Pick<OpenHouseEvent,'title'|'address'|'city'|'starts_at'|'ends_at'|'timezone'|'agent_name'|'agent_phone'|'agent_email'|'brokerage_name'> & {cover_path:string|null};
+export type PublicOpenHouse = Pick<OpenHouseEvent,'title'|'address'|'city'|'starts_at'|'ends_at'|'timezone'|'agent_name'|'agent_phone'|'agent_email'|'brokerage_name'|'followup_mailing_address'> & {cover_path:string|null};
 
 export const OPEN_HOUSE_BUCKET='realvolt-openhouse-public';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,3 +75,4 @@ export const OPEN_HOUSE_POSTER_TEMPLATES=[
  {id:'bold',label:'Bold Orange'},
 ] as const;
 export type OpenHousePosterTemplate=typeof OPEN_HOUSE_POSTER_TEMPLATES[number]['id'];
+
