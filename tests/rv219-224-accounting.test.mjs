@@ -16,3 +16,6 @@ test('CSV protects text formulas without modifying signed numeric values',()=>{a
 import './rv225-closing-attachments.test.mjs';
 import './rv225-corrections.test.mjs';
 import './rv226-finalized-reports.test.mjs';
+
+// Revised PDF parser regression checks.
+import './bank-statement-parser.test.mjs';
