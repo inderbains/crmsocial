@@ -1,4 +1,4 @@
-import {receivingRecords,prepareReceiving,approveReceiving} from '@/lib/rv-receiving-settings-182n';
+import {receivingRecords,prepareReceiving,approveReceiving,ReceivingSetupError} from '@/lib/rv-receiving-settings-182n';
 import {actor,db,random} from '@/lib/rv-mail-server';
 import {configureCustomSender,disableCustomSender} from '@/lib/rv-custom-domain-182k';
 import {Resolver} from 'node:dns/promises';
@@ -47,4 +47,5 @@ export async function POST(req:Request){try{
  }
  if(b.action==='verify'&&d.provider_id){if(!await owns(d.domain,d.ownership_token))return reply({error:'Ownership TXT record missing'},400);await check();await remote(d.provider_id,d.domain);await provider('/domains/'+d.provider_id+'/verify','POST');const p=await remote(d.provider_id,d.domain);const saved=await s.from('rv182f_domains').update({state:p.status==='verified'?'verified':'registered'}).eq('brokerage_id',id).eq('provider_id',d.provider_id);if(saved.error)throw new Error('Status save failed');return reply({ok:true});}
  return reply({error:'Unsupported operation'},400);
- }catch{return reply({error:'Domain operation unavailable. Verify configuration and authorization.'},400);}}
+ }catch(e){if(e instanceof ReceivingSetupError)return reply({error:e.message},409);return reply({error:'Domain operation unavailable. Verify configuration and authorization.'},400);}}
+
