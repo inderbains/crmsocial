@@ -1,0 +1,44 @@
+/* Workspace-only layout: keep the existing RealVolt theme and module components. */
+.rv-app-main.rv-app-main-full {
+  margin-left: 0;
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 64px);
+}
+.rv-app-header .rv-header-start, .rv-app-header .rv-header-actions { flex-wrap: wrap; }
+.rv-app-brand {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+.rv-app-header .rv-profile-link, .rv-app-header .rv-workspace-back { display: inline-flex; align-items: center; gap: 7px; }
+.rv-app-header .rv-header-actions > .btn { display: inline-flex; align-items: center; gap: 7px; }
+.rv-workspace-launcher .hub-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.rv-workspace-launcher .module-card { min-height: 205px; padding: 22px; }
+.rv-workspace-launcher .module-card h2 { margin-top: 16px; }
+.rv-workspace-launcher .module-card p { margin: 9px 0 16px; }
+.rv-workspace-launcher .module-open { margin-top: auto; }
+.rv-workspace-launcher .module-icon { width: 44px; height: 44px; }
+@media (max-width: 1250px) {
+  .rv-workspace-launcher .hub-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 940px) {
+  .rv-workspace-launcher .hub-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .rv-app-main.rv-app-main-full { padding-inline: 14px !important; }
+  .rv-app-main-full .rv-app-header { align-items: flex-start; }
+  .rv-app-main-full .rv-header-start { flex: 1 1 100%; }
+  .rv-app-main-full .rv-header-actions { width: 100%; justify-content: flex-end; }
+  .rv-workspace-launcher .hub-grid { grid-template-columns: repeat(2,minmax(0,1fr))!important; gap: 10px; }
+  .rv-workspace-launcher .module-card { min-height: 176px; padding: 14px; }
+  .rv-workspace-launcher .module-card h2 { font-size: 17px; }
+  .rv-workspace-launcher .module-card p { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  .rv-workspace-launcher .hub-grid { grid-template-columns: 1fr!important; }
+}

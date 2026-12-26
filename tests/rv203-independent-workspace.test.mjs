@@ -6,14 +6,11 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const workspace=read('app/realvolt-workspace.tsx'),home=read('app/workspace-home.tsx');
 const dates=read('app/personal-dates.tsx'),settings=read('app/mail-settings-182k1.tsx'),mail=read('app/rv-mail.tsx');
 
-test('independent agent sidebar restricts only Transactions and Leaderboard',()=>{
- const list=workspace.match(/const navItems=page==='My workspace'\?(\[.*?\]):page==='CRM'/)[1];
- const nav=new Function('hasBrokerage','isBrokerageAdmin','return '+list);
- assert.deepEqual(nav(false,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','SignVolt','My profile & billing']);
- assert.ok(nav(true,false).includes('Transactions'));
- assert.ok(nav(true,false).includes('Leaderboard'));
- assert.ok(!nav(true,false).includes('Back Office'));
- assert.ok(nav(true,true).includes('Back Office'));
+test('dashboard removes global navigation while preserving role restrictions and profile access',()=>{
+ assert.match(workspace,/const noShellSidebar=onHome\|\|inMailbox/);
+ assert.match(workspace,/page==='My workspace'/);
+ assert.match(workspace,/!noShellSidebar&&<aside/);
+ assert.match(workspace,/navigate\('My profile & billing'\)/);
  assert.match(workspace,/setIndependentAgent\(!membership.error&&!membership.data\?\.brokerage_id\)/);
  assert.match(workspace,/if\(!hasBrokerage&&\(p==='Transactions'\|\|p==='Leaderboard'\)\)return/);
  assert.match(workspace,/page==='Leaderboard'&&hasBrokerage&&<AgentLeaderboard/);
@@ -24,12 +21,12 @@ test('independent agent sidebar restricts only Transactions and Leaderboard',()=
 
 test('dashboard retains all other cards, monthly goal, quote, and reminder tabs',()=>{
  const expression=home.match(/const modules=(.*?);\n/)[1];
- const icons=['Database','Home','Globe2','Megaphone','Users','FolderCheck','PenLine','Building2','Trophy'];
- const cards=new Function('independentAgent','isBrokerageAdmin',...icons,'return '+expression);
- const list=(i,a)=>cards(i,a,...icons).map(c=>c.name);
- assert.deepEqual(list(true,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','SignVolt']);
- assert.deepEqual(list(false,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Transactions','SignVolt','Leaderboard']);
- assert.ok(list(false,true).includes('Back Office'));
+ const icons=['Database','Home','Globe2','Megaphone','Users','FolderCheck','PenLine','Building2','Trophy','Mail'];
+ const cards=new Function('independentAgent','isBrokerageAdmin','onMail',...icons,'return '+expression);
+ const list=(i,a,mail=true)=>cards(i,a,mail,...icons).map(c=>c.name);
+ assert.deepEqual(list(true,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','SignVolt']);
+ assert.deepEqual(list(false,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','Transactions','SignVolt','Leaderboard']);
+ assert.ok(list(false,true).includes('Back Office'));assert.ok(!list(false,false,false).includes('Email Centre'));
  assert.match(dates,/Monthly sales goal/);
  assert.match(dates,/savePref\('goal',e\)/);
  assert.match(dates,/label:'Reminder Dates'/);
@@ -110,3 +107,4 @@ test('exact email lookup and read remain private even outside recent 100 rows',a
  const result=await (await route.GET(req('?view=notifications'))).json();
  assert.equal(result.count,101);
 });
+
