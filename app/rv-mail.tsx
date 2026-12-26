@@ -5,9 +5,9 @@ import MailAttachments from './mail-attachments-182m';
 import EmailStudio166 from './email-studio-166';
 import MailSettings182K1 from './mail-settings-182k1';
 import BrokerageMail from './brokerage-mail-147';
-import {mailNavigation,officeFolderFor,type MailboxScope,type OfficeFolder} from '../lib/rv-mail-navigation-237';
+import {mailNavigation,officeFolderFor,type OfficeFolder} from '../lib/rv-mail-navigation-237';
 import {getSupabase} from '../lib/supabase';
-import {Inbox,Send,FileText,Clock,Trash2,Plus,RefreshCw,Search,ArrowLeft,Mail,Reply,Forward,Settings,Building2} from 'lucide-react';
+import {Inbox,Send,FileText,Clock,Trash2,Plus,RefreshCw,Search,ArrowLeft,Mail,Reply,Forward,Settings} from 'lucide-react';
 import './rv-mail-182f1.css';
 export async function socialLogin(provider:'google'|'azure'){const db=getSupabase();if(!db)throw new Error('Supabase configuration missing');const r=await db.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+'/workspace?mail=onboarding',...(provider==='azure'?{scopes:'email'}:{})}});if(r.error)throw r.error;}
 type Message={id:string;recipient:string;subject:string;body:string;sender?:string;status?:string;created_at?:string;received_at?:string;updated_at?:string;read_at?:string|null;trashed?:boolean;attachment_count?:number;contact_id?:string|null};
@@ -16,10 +16,9 @@ type Data={testOnly?:boolean;senderUnavailable?:boolean;baseSender?:{email:strin
 async function api(path:string,body?:object){const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');const r=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Mail request failed');return data;}
 const mailbox='/api/rv-mail/mailbox', transport='/api/rv-mail';
 export default function RealVoltMail({contact,notify,requireConsent=false,hideBrokerageSettings=false,initialMessageId,isBrokerageAdmin=false}:{isBrokerageAdmin?:boolean;hideBrokerageSettings?:boolean;initialMessageId?:string;requireConsent?:boolean;contact?:{id:string;email:string;full_name:string};notify:(s:string)=>void}){
- const [mailboxChoice,setMailboxChoice]=useState<MailboxScope|null>(null);
  // A personal notification always opens the private inbox. Otherwise admins start
  // in the shared office mailbox; agents and CRM contact screens stay personal.
- const {canUseOffice,scope,folders}=mailNavigation({admin:isBrokerageAdmin,hideBrokerage:hideBrokerageSettings,contact:!!contact,personalNotification:!!initialMessageId,choice:mailboxChoice});
+ const {scope,folders}=mailNavigation({admin:isBrokerageAdmin,hideBrokerage:hideBrokerageSettings,contact:!!contact,personalNotification:!!initialMessageId});
  const [officeFolder,setOfficeFolder]=useState<OfficeFolder>('inbox'),[officeSender,setOfficeSender]=useState(''),[officeRefresh,setOfficeRefresh]=useState(0),[officeNavKey,setOfficeNavKey]=useState(0),[settingsOpen,setSettingsOpen]=useState(false);
  const [files,setFiles]=useState<ComposeFile[]>([]);
  const [data,setData]=useState<Data|null>(null),[folder,setFolder]=useState(contact?'Compose':'Inbox'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState<Message|null>(null),[to,setTo]=useState(contact?.email||''),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[draft,setDraft]=useState<string|null>(null),[search,setSearch]=useState(''),[branded,setBranded]=useState(false),[due,setDue]=useState(''),[marketing,setMarketing]=useState(false),[senderName,setSenderName]=useState(''),[mailingAddress,setMailingAddress]=useState('');
@@ -27,6 +26,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
  useEffect(()=>{
   let active=true;
   void (async()=>{
+   if(scope!=='personal')return;
    const loaded=await load();
    if(!active||!loaded||!initialMessageId||contact)return;
    try{
@@ -42,7 +42,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
    }catch(e){if(active)setError((e as Error).message);}
   })();
   return()=>{active=false;};
- },[]);
+ },[scope,initialMessageId]);
  function compose(m?:Message,kind?:string){setFiles([]);setDraft(kind==='draft'?m?.id||null:null);setTo(contact?.email||(kind==='reply'?(m?.sender?.match(/<([^<>]+)>/)?.[1]||m?.sender||''):kind==='draft'?m?.recipient||'':''));setSubject(kind==='reply'?'Re: '+(m?.subject||''):kind==='forward'?'Fwd: '+(m?.subject||''):m?.subject||'');setBody(kind==='reply'||kind==='forward'?'\n\n--- Original message ---\n'+(m?.body||''):m?.body||'');setDue('');setMarketing(false);setBranded(false);setSelected(null);setFolder('Compose');}
  async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await fn();await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function send(e:FormEvent){e.preventDefault();if(busy||!data||data.senderUnavailable)return;await run(async()=>{const r=await api(transport,{action:due?'schedule':'send',dueAt:due?new Date(due).toISOString():undefined,to:contact?.email||to,contactId:contact?.id,requireConsent,subject,body,branded,marketing,senderName,mailingAddress,expectedSender:data.sender.email,attachments:files.map(({filename,content})=>({filename,content}))});if(!['accepted','queued'].includes(r.status))throw new Error('Delivery not confirmed. Check Sent before retrying.');if(draft){try{await api(mailbox,{action:'deleteDraft',id:draft});}catch{notify('Message submitted; saved draft could not be removed.');}}notify(r.status==='queued'?'Email scheduled':'Accepted by Resend. Delivery not yet confirmed.');setFiles([]);setDraft(null);setSubject('');setBody('');setDue('');setFolder(r.status==='queued'?'Scheduled':'Sent');});}
@@ -55,21 +55,20 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
   if(scope==='office'){const next=officeFolderFor(f);if(next){setOfficeFolder(next);setOfficeNavKey(v=>v+1);}return;}
   if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}
  }
- function switchMailbox(next:'office'|'personal'){setMailboxChoice(next);setSettingsOpen(false);if(next==='office'){setOfficeFolder('inbox');setOfficeNavKey(v=>v+1);setOfficeRefresh(v=>v+1);}else{setFolder('Inbox');setSelected(null);setSearch('');void load();}}
  function refreshOffice(){setOfficeRefresh(v=>v+1);}
- function settingsChanged(){refreshOffice();void load();}
+ function settingsChanged(){if(scope==='office')refreshOffice();else void load();}
 
  const icons={Compose:Plus,Inbox,Sent:Send,Drafts:FileText,Scheduled:Clock,Trash:Trash2,Settings};
  const folderCount=(f:string)=>f==='Inbox'?data?.inbox.filter(m=>!m.trashed&&!m.read_at).length:undefined;
  const dateLabel=(m:Message)=>{const d=new Date(m.received_at||m.created_at||m.updated_at||'');return Number.isNaN(d.getTime())?'':d.toLocaleString();};
  return <section className={'rvmail182f1 panel'+(contact?' rvmail-embedded':'')} aria-label={contact?'Email '+contact.full_name:'RealVolt Mail'}>
-  <header className="rvm-header"><div><h2>{contact?'Email '+contact.full_name:'RealVolt Mail'}</h2>{scope==='personal'&&data?.testOnly&&<p>Mailbox created. During testing, send only to your verified login email. Scheduling and client delivery remain restricted.</p>}{scope==='office'?<p>Shared brokerage mailbox{officeSender&&<> · <strong>{officeSender}</strong></>}</p>:data&&<p>{data.sender.display_name} <span>&lt;{data.sender.email}&gt;</span>{data.baseSender&&data.baseSender.email!==data.sender.email&&<> · RealVolt address: {data.baseSender.email}</>}</p>}</div><div className="rvm-mailbox-controls">{canUseOffice&&scope==='office'&&<button type="button" className="btn" onClick={()=>switchMailbox('personal')}><Mail size={16}/> My personal mail{(folderCount('Inbox')||0)>0&&<small className="rvms-count">{folderCount('Inbox')}</small>}</button>}{canUseOffice&&scope==='personal'&&<button type="button" className="btn" onClick={()=>switchMailbox('office')}><Building2 size={16}/> Back to brokerage mailbox</button>}<button type="button" className="btn rvm-refresh" disabled={scope==='personal'&&busy} onClick={()=>scope==='office'?refreshOffice():void load()}><RefreshCw size={16}/> Refresh</button></div></header>
+  <header className="rvm-header"><div><h2>{contact?'Email '+contact.full_name:'RealVolt Mail'}</h2>{scope==='personal'&&data?.testOnly&&<p>Mailbox created. During testing, send only to your verified login email. Scheduling and client delivery remain restricted.</p>}{scope==='office'?<p>Shared brokerage mailbox{officeSender&&<> · <strong>{officeSender}</strong></>}</p>:data&&<p>{data.sender.display_name} <span>&lt;{data.sender.email}&gt;</span>{data.baseSender&&data.baseSender.email!==data.sender.email&&<> · RealVolt address: {data.baseSender.email}</>}</p>}</div><div className="rvm-mailbox-controls"><button type="button" className="btn rvm-refresh" disabled={scope==='personal'&&busy} onClick={()=>scope==='office'?refreshOffice():void load()}><RefreshCw size={16}/> Refresh</button></div></header>
   {scope==='personal'&&error&&<div className="rvm-alert" role="alert">{error}</div>}{scope==='personal'&&data?.senderUnavailable&&<div className="rvm-alert" role="alert">Outgoing email is unavailable. Check Email Settings. Your Inbox, Sent and Drafts are still accessible.</div>}
   <div className="rvm-layout">
    <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=scope==='personal'?folderCount(f):undefined;return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(currentFolder===f?' rvm-active':'')} aria-current={currentFolder===f?'page':undefined} onClick={()=>openFolder(f)}><Icon size={17}/><span>{f==='Settings'?'Email Settings':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
    <div className="rvm-content">
-    {settingsOpen&&!contact&&<MailSettings182K1 hideBrokerageSettings={hideBrokerageSettings||!canUseOffice} defaultTab={scope==='office'?'office':'personal'} onOpenPersonal={canUseOffice&&scope==='office'?()=>switchMailbox('personal'):undefined} sender={data?.baseSender||data?.sender||{email:'',display_name:''}} notify={notify} onChange={settingsChanged}/>}
-    {canUseOffice&&<div className="rvm-mail-pane" hidden={settingsOpen||scope!=='office'}><BrokerageMail notify={notify} showDomain={false} folder={officeFolder} navigationKey={officeNavKey} onFolderChange={setOfficeFolder} refreshKey={officeRefresh} onSenderChange={setOfficeSender}/></div>}
+    {settingsOpen&&!contact&&<MailSettings182K1 hideBrokerageSettings={scope!=='office'} defaultTab={scope==='office'?'office':'personal'} sender={data?.baseSender||data?.sender||{email:'',display_name:''}} notify={notify} onChange={settingsChanged}/>}
+    {scope==='office'&&<div className="rvm-mail-pane" hidden={settingsOpen||scope!=='office'}><BrokerageMail notify={notify} showDomain={false} folder={officeFolder} navigationKey={officeNavKey} onFolderChange={setOfficeFolder} refreshKey={officeRefresh} onSenderChange={setOfficeSender}/></div>}
     <div className="rvm-mail-pane" hidden={settingsOpen||scope!=='personal'}>
     {!data?<div className="rvm-empty"><Mail size={32}/><p>{error?'Managed mailbox could not be loaded. Refresh to try again.':'Loading your managed mailbox…'}</p></div>:folder==='Compose'?<form className="rvm-form" onSubmit={send}>
      <div className="rvm-title"><h3>{draft?'Edit draft':'New message'}</h3><span className="rvm-subtle">{data.sender.email}</span></div>
@@ -87,6 +86,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
   </div>
  </section>;
 }
+
 
 
 

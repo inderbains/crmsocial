@@ -171,3 +171,9 @@
 @container(max-width:520px){.rvmail182f1 .rvm-mailbox-controls{width:100%}.rvmail182f1 .rvm-mailbox-select{flex:1}.rvmail182f1 .rvm-mailbox-select .rvm-subtle{display:none}}
 
 .rvmail182f1 .rvm-office-draft{flex-wrap:nowrap;gap:8px;padding:0}.rvmail182f1 .rvm-office-draft .rvm-message-row{flex:1;min-width:0}.rvmail182f1 .rvm-office-draft>.btn{flex-shrink:0}
+
+
+.rvms-office-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:12px 0}
+.rvms-office-choices .btn{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;padding:15px;white-space:normal;overflow-wrap:anywhere}
+.rvms-office-choices .btn[aria-pressed="true"]{border-color:#a4c0ad;background:#eef5f0;color:var(--ms-green);opacity:1}
+.rvms-office-choices .btn>span:first-child{font-weight:600}

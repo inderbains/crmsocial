@@ -38,18 +38,20 @@ export async function prepareReceiving(d:Domain){
 export async function approveReceiving(user:string,brokerage:string|null,d:Domain){
  // Check ownership and preserve the existing authorized sender before any provider operation.
  try{await verifiedDomain(d);}catch{throw new ReceivingSetupError('Sending verification or domain ownership is unavailable. Refresh the domain status before activating Inbox.');}
- const p=await domainProvider('/domains/'+d.provider_id);if(p.id!==d.provider_id||p.name!==d.domain)throw new Error('Domain mismatch');
+ let p;try{p=await domainProvider('/domains/'+d.provider_id);}catch{throw new ReceivingSetupError('Unable to read the Resend domain. Refresh status and try again.');}
+ if(p.id!==d.provider_id||p.name!==d.domain)throw new ReceivingSetupError('The connected Resend domain does not match. Contact the platform administrator.');
  if(p.capabilities?.receiving!=='enabled')throw new ReceivingSetupError('Receiving has not been prepared yet.');
  const records=recordsFor(p,d),dns=await inspectMx(d.domain,records);
  if(dns.state==='conflict')throw new ReceivingSetupError('Other root MX records are still active. RealVolt cannot approve incoming routing while another mail provider is present. Confirm all existing addresses are migrated before changing those records.');
  if(dns.state!=='matched')throw new ReceivingSetupError('The required receiving MX record or priority is not visible yet. Check your DNS settings and wait for propagation.');
  if(!inboundConfigured())throw new ReceivingSetupError('RealVolt incoming webhook configuration is incomplete. Contact the platform administrator before migrating mail.');
  if(!records.every(r=>r.status==='verified')){
-  await domainProvider('/domains/'+d.provider_id+'/verify','POST');
+  try{await domainProvider('/domains/'+d.provider_id+'/verify','POST');}catch{throw new ReceivingSetupError('Resend could not start verification. Refresh status and try again.');}
   throw new ReceivingSetupError('Resend verification started. Refresh the status after the receiving MX shows Verified, then activate Inbox.');
  }
  // Retain the original ownership, provider identity and exclusive routing verification.
  try{await verifiedDomain(d,true);}catch{throw new ReceivingSetupError('Receiving DNS or ownership changed during verification. Refresh status and check the required records again.');}
  const r=await db().rpc('rv182n_approve_receiving',{p_user:user,p_brokerage:brokerage,p_domain:d.domain,p_provider:d.provider_id});
- if(r.error||r.data!==true)throw new ReceivingSetupError('The domain is verified, but the authorized receiving registry could not approve this mailbox. Contact the platform administrator.');
+ if(r.error||r.data!==true){console.warn('[rv-mail/receiving] registry approval failed',r.error?.code||'not-approved');throw new ReceivingSetupError('The domain is verified, but the authorized receiving registry could not approve this mailbox. Contact the platform administrator.');}
 }
+

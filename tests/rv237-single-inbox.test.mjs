@@ -14,11 +14,12 @@ test('brokerage administrator defaults to one office inbox and one compose butto
  assert.equal(x.folders.filter(x=>x==='Compose').length,1);
  assert.equal(officeFolderFor('Inbox'),'inbox');assert.equal(officeFolderFor('Compose'),'compose');assert.equal(officeFolderFor('Sent'),'sent');assert.equal(officeFolderFor('Drafts'),'drafts');assert.equal(officeFolderFor('Settings'),undefined);
 });
-test('administrator can open their private mailbox, notifications target private mail',()=>{
- for(const opts of [{admin:true,personalNotification:true},{admin:true,choice:'personal'}]){
+test('administrator office cannot switch scope; private notification still opens only its owner’s private mail',()=>{
+ for(const opts of [{admin:true,personalNotification:true},{admin:true,personalNotification:true,choice:'personal'}]){
   const x=mailNavigation(opts);assert.equal(x.scope,'personal');assert.ok(x.folders.includes('Drafts'));assert.ok(x.folders.includes('Trash'));
  }
- assert.equal(mailNavigation({admin:true,personalNotification:true,choice:'office'}).scope,'office');
+ assert.equal(mailNavigation({admin:true,choice:'personal'}).scope,'office');
+ assert.equal(mailNavigation({admin:true,personalNotification:true,choice:'office'}).scope,'personal');
 });
 test('non-admin, independent and embedded CRM views cannot select office',()=>{
  for(const opts of [{admin:false,choice:'office'},{admin:true,hideBrokerage:true,choice:'office'},{admin:true,contact:true,choice:'office'}]){
@@ -31,7 +32,7 @@ test('one shared navigation controls the office and private panes, hiding other 
  assert.match(mail,/hidden=\{settingsOpen\|\|scope!=='office'\}/);
  assert.match(mail,/hidden=\{settingsOpen\|\|scope!=='personal'\}/);
  assert.match(mail,/folder=\{officeFolder\} navigationKey=\{officeNavKey\} onFolderChange=\{setOfficeFolder\}/);
- assert.match(mail,/My personal mail/);assert.match(mail,/Back to brokerage mailbox/);assert.match(settings,/Open my personal mailbox/);assert.doesNotMatch(mail,/aria-label="Choose mailbox"/);
+ assert.doesNotMatch(mail,/My personal mail|Back to brokerage mailbox|switchMailbox/);assert.doesNotMatch(settings,/Open my personal mailbox/);assert.doesNotMatch(mail,/aria-label="Choose mailbox"/);
  assert.match(office,/\{!embedded&&<nav className="rvms-office-tabs"/);
  assert.match(office,/\{!embedded&&<div className="rvms-office-summary"/);
  assert.match(settings,/<BrokerageMail[^>]*folder="settings"/);
@@ -54,4 +55,5 @@ test('shared draft CRUD uses authorized office scope, version checks and separat
  assert.match(office,/view==='drafts'/);assert.match(office,/Save draft/);assert.match(office,/files.length>0/);
  assert.match(office,/action:'deleteDraft',id:draft.id,updatedAt:draft.updated_at/);
 });
+
 

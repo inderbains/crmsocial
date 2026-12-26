@@ -14,10 +14,11 @@ export default function BrokerageAgentAddresses({onChange=()=>{}}:{onChange?:()=
  async function load(){setData(await api());}
  useEffect(()=>{let current=true;api().then(x=>{if(current)setData(x)}).catch(e=>{if(current)setError(e.message)});return()=>{current=false}},[]);
  async function run(body:object){if(busy)return;setBusy(true);setError('');try{await api(body);await load();setLocal('');setMember('');onChange();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- const eligible=(data?.members||[]).filter(m=>m.eligible&&!m.address);
+ const agents=(data?.members||[]).filter(m=>m.role==='agent');
+ const eligible=agents.filter(m=>m.eligible&&!m.address);
  return <section className="rvms-card rvms-agent-mailboxes">
   <div className="rvms-card-head"><h3>Agent email addresses</h3></div>
-  <p>Assign private mailboxes under your verified brokerage domain. Each agent can choose their own assigned address in personal Email Settings. You cannot view their private correspondence here.</p>
+  <p>Assign private addresses under your verified domain. Agents choose their sending address in Email Settings; both addresses receive into their own Inbox once incoming mail is active.</p>
   {error&&<p role="alert">{error}</p>}
   {!data?<button type="button" className="btn" disabled={busy} onClick={()=>void load().catch(e=>setError(e.message))}>Refresh addresses</button>:<>
    {!data.ready?<p>Verify your domain and create the brokerage sending mailbox before assigning agent addresses.</p>:<form onSubmit={e=>{e.preventDefault();void run({action:'assign',userId:member,local})}} className="rvm-form">
@@ -26,8 +27,9 @@ export default function BrokerageAgentAddresses({onChange=()=>{}}:{onChange?:()=
     <p className="hint">The shared office address {data.sharedAddress} and reserved names cannot be used. Retired addresses are not reassigned to different agents.</p>
     <div className="rvms-actions"><button type="submit" className="btn primary" disabled={busy||!member||!local}>Assign address</button></div>
    </form>}
-   {data.members.length>0&&<div style={{overflowX:'auto',marginTop:16}}><table className="rvms-agent-table"><thead><tr><th>Agent</th><th>RealVolt mailbox</th><th>Assigned domain address</th><th>Action</th></tr></thead><tbody>{data.members.map(m=><tr key={m.userId}><td>{m.name}</td><td>{m.baseEmail||'Not yet activated'}</td><td>{m.address||'Not assigned'}{m.address&&<p className="hint">{m.enabled?'Selected for sending':'Using RealVolt for sending'}</p>}</td><td>{m.address&&<button type="button" className="btn smallbtn" disabled={busy} onClick={()=>{if(confirm('Retire this private address? Future sending and receiving at this address stops. Existing messages remain private.'))void run({action:'revoke',userId:m.userId});}}>Retire address</button>}</td></tr>)}</tbody></table></div>}
+   {agents.length>0&&<div style={{overflowX:'auto',marginTop:16}}><table className="rvms-agent-table"><thead><tr><th>Agent</th><th>RealVolt mailbox</th><th>Assigned domain address</th><th>Action</th></tr></thead><tbody>{agents.map(m=><tr key={m.userId}><td>{m.name}</td><td>{m.baseEmail||'Not yet activated'}</td><td>{m.address||'Not assigned'}{m.address&&<p className="hint">{m.enabled?'Selected for sending':'Using RealVolt for sending'}</p>}</td><td>{m.address&&<button type="button" className="btn smallbtn" disabled={busy} onClick={()=>{if(confirm('Retire this private address? Future sending and receiving at this address stops. Existing messages remain private.'))void run({action:'revoke',userId:m.userId});}}>Retire address</button>}</td></tr>)}</tbody></table></div>}
   </>}
  </section>;
 }
+
 
