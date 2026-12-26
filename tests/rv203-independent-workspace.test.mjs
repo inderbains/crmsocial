@@ -42,8 +42,10 @@ test('email settings keep personal email and hide only independent brokerage con
  assert.match(workspace,/hideBrokerageSettings=\{independentAgent\}/);
  assert.match(settings,/if\(hideBrokerageSettings\)return/);
  assert.match(settings,/<PersonalEmailSettings sender=/);
- assert.match(settings,/\{!hideBrokerageSettings&&<section/);
- assert.match(settings,/!hideBrokerageSettings&&access==='allowed'&&officeOpen/);
+ assert.match(settings,/const allowed=!hideBrokerageSettings&&access==='allowed'/);
+ assert.match(settings,/\{allowed&&<>/);
+ assert.match(settings,/\{allowed&&officeVisited&&<div/);
+ assert.match(settings,/\{allowed&&domainVisited&&<div/);
  assert.match(settings,/response.status===403/);
 });
 
