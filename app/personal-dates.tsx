@@ -129,8 +129,9 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  async function run(fn:()=>Promise<void>){setBusy(true);try{await fn();await load()}catch(e){notify((e as Error).message)}finally{setBusy(false)}}
  async function save(e:FormEvent){e.preventDefault();if(!editing)return;await run(async()=>{const {id,...values}=editing;const payload={...values,title:values.title.trim()};const r=id?await db.from('agent_personal_dates').update(payload).eq('id',id).eq('user_id',userId):await db.from('agent_personal_dates').insert({...payload,user_id:userId});if(r.error)throw r.error;setEditing(null);notify('Reminder saved')})}
  // Reuse the current dashboard polling cadence and preserve private mailbox ownership.
- const mailEnabled=independentAgent&&!database&&Boolean(onOpenMail);
+ const mailEnabled=!database&&Boolean(onOpenMail);
  useEffect(()=>{
+  setMailNotices([]);setUnreadMailCount(0);
   if(!mailEnabled)return;
   let active=true,loading=false;
   async function refreshMail(){
@@ -139,7 +140,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
    try{
     const session=(await db.auth.getSession()).data.session;
     if(!active||session?.user.id!==userId)return;
-    const response=await fetch('/api/rv-mail/mailbox/?view=notifications',{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const response=await fetch(brokerageHome?'/api/rv-mail/brokerage/?view=notifications':'/api/rv-mail/mailbox/?view=notifications',{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.timeout(12000)});
     if(!response.ok)return;
     const result=await response.json();
     if(active&&Array.isArray(result.items)){setMailNotices(result.items);setUnreadMailCount(Math.max(result.items.length,Number(result.count)||0));}
@@ -150,7 +151,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const timer=setInterval(()=>void refreshMail(),15000);
   const focus=()=>void refreshMail();window.addEventListener('focus',focus);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus);};
- },[db,userId,mailEnabled]);
+ },[db,userId,mailEnabled,brokerageHome]);
  // All signing requests belong to their individual sender, even on a brokerage home.
  const signEnabled=!database&&Boolean(onOpenSignVolt);
  useEffect(()=>{
@@ -216,12 +217,12 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const deal=noticeDeals[n.deal_id];
   notificationItems.push({id:'notice-'+n.id,title:n.message,detail:`${deal.address||'Transaction'} · ${timeLabel(n.created_at)}`,occurredAt:n.created_at,unread:true,onOpen:()=>void openNotice(n)});
  }
- const emailItems:InboxItem[]=independentAgent&&onOpenMail?mailNotices.map(m=>({id:'mail-'+m.id,title:'New email: '+(m.subject||'(No subject)'),detail:(m.sender||'Unknown sender')+' · '+timeLabel(m.received_at),occurredAt:m.received_at,unread:true,onOpen:()=>onOpenMail(m.id)})):[];
+ const emailItems:InboxItem[]=mailEnabled&&onOpenMail?mailNotices.map(m=>({id:'mail-'+m.id,title:'New email: '+(m.subject||'(No subject)'),detail:(m.sender||'Unknown sender')+' · '+timeLabel(m.received_at),occurredAt:m.received_at,unread:true,onOpen:()=>onOpenMail(m.id)})):[];
  notificationItems.push(...emailItems);
  const signingItems:InboxItem[]=signEnabled?signNotices.map(n=>({id:'sign-'+n.id,title:n.event_type==='completed'?'SignVolt · Document completed':n.event_type==='signed'?'SignVolt · '+(n.signer_name||'Signer')+' signed':'SignVolt · '+(n.signer_name||'Signer')+' opened the document',detail:n.title+' · '+timeLabel(n.created_at),occurredAt:n.created_at,unread:true,onOpen:()=>void openSignNotice(n)})):[];
  notificationItems.push(...signingItems);
  notificationItems.sort((a,b)=>Date.parse(b.occurredAt||'1970-01-01')-Date.parse(a.occurredAt||'1970-01-01'));
- const notificationCount=notificationItems.length+(independentAgent?Math.max(0,unreadMailCount-emailItems.length):0)+(signEnabled?Math.max(0,unreadSignCount-signingItems.length):0);
+ const notificationCount=notificationItems.length+(mailEnabled?Math.max(0,unreadMailCount-emailItems.length):0)+(signEnabled?Math.max(0,unreadSignCount-signingItems.length):0);
  // Dates in Upcoming are property and transaction deadlines, not reminder tasks.
  const upcomingItems:InboxItem[]=(independentAgent?[]:dates).filter(x=>x.next_date&&x.next_date>=today).map(x=>({
   id:'tx-'+x.id,title:`${nextDateTitle(x)} · ${dateLabel(x.next_date!)}`,
@@ -288,3 +289,4 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  </div>}
  </>;
 }
+

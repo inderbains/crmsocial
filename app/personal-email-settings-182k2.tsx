@@ -12,7 +12,7 @@ export default function PersonalEmailSettings({sender,notify,onChange,refreshKey
  const [data,setData]=useState<Settings|null>(null),[mode,setMode]=useState<'realvolt'|'custom'>('realvolt'),[name,setName]=useState(sender.display_name),[local,setLocal]=useState(sender.email.split('@')[0]),[domain,setDomain]=useState(''),[customLocal,setCustomLocal]=useState('info'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[refreshing,setRefreshing]=useState(false);
  async function load(){const x=await api();setData(x);setName(x.identity.display_name);setLocal(x.identity.email.split('@')[0]);return x;}
  useEffect(()=>{let live=true;api().then(x=>{if(live){setData(x);setName(x.identity.display_name);setLocal(x.identity.email.split('@')[0]);if(x.domain?.enabled||x.agentDomain?.enabled)setMode('custom');}}).catch(e=>{if(live)setError((e as Error).message);});return()=>{live=false;};},[]);
- async function run(body:object,msg:string){if(busy)return;revision.current++;setBusy(true);setError('');try{await api(body);await load();onChange();notify(msg);}catch(e){setError((e as Error).message);try{await load();}catch{}}finally{setBusy(false);}}
+ async function run(body:object,msg:string){if(busy)return;revision.current++;setBusy(true);setError('');try{await api(body);await load();onChange();if(msg)notify(msg);}catch(e){setError((e as Error).message);try{await load();}catch{}}finally{setBusy(false);}}
  // Refresh only the server-owned assignment state. Never overwrite a partially edited profile.
  useEffect(()=>{let live=true;let pending=false;
   async function refreshAssignment(){if(pending||busy||document.visibilityState==='hidden')return;pending=true;const version=revision.current;try{const x=await api();if(live&&revision.current===version)setData(x);}catch{}finally{pending=false;}}
@@ -53,12 +53,13 @@ export default function PersonalEmailSettings({sender,notify,onChange,refreshKey
  <button type="button" className="btn" disabled={busy} onClick={()=>void load().catch(e=>setError((e as Error).message))}>Refresh verification</button>
  {d.state==='verified'&&d.senderState==='none'&&<form className="rvm-form" onSubmit={e=>{e.preventDefault();void run({action:'activate',local:customLocal},'Custom test sender enabled');}}><label className="rvm-field"><span>Custom email address</span><input required value={customLocal} maxLength={64} onChange={e=>setCustomLocal(e.target.value)}/></label><p>{customLocal}@{d.domain}</p><button className="btn primary" disabled={busy}>Enable custom test sender</button></form>}
  {d.senderState==='ready'&&<><p><b>{d.email}</b> · {d.enabled?'Enabled for test delivery':'Disabled'}</p><button type="button" className="btn" disabled={busy} onClick={()=>void run(d.enabled?{action:'disable'}:{action:'activate',local:d.email?.split('@')[0]},d.enabled?'Custom test sender disabled':'Custom test sender enabled')}>{d.enabled?'Use RealVolt only':'Enable custom test sender'}</button>{d.enabled&&<button type="button" className="btn primary" disabled={busy} onClick={()=>void run({action:'test'},'Test accepted by email provider; check your verified login inbox')}>Send test email to myself</button>}</>}
- {d.senderState==='ready'&&<CustomReceiving data={d.receiving} busy={busy} onAction={action=>void run({action,confirm:true},'Receiving settings updated')}/>}
+ {d.senderState==='ready'&&<CustomReceiving data={d.receiving} busy={busy} onAction={action=>void run({action,confirm:true},'')}/>}
  {['creating','review_required'].includes(d.senderState)&&<p>Sender setup requires platform review.</p>}
  </>}
  </div>}
  </div></>}
  <div className="rvms-privacy"><LockKeyhole size={16}/> Private email remains separate from shared brokerage correspondence. Edit signatures in Compose.</div></section>;
 }
+
 
 

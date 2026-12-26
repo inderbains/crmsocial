@@ -27,9 +27,10 @@ test('new private addresses are assigned only to agent role, no removal of exist
  assert.match(a,/filter\(m=>m.role==='agent'\)/);
  assert.doesNotMatch(r,/\.delete\(/);
 });
-test('receiving activation remains explicit and requires exclusive DNS, provider and webhook checks',()=>{
+test('receiving activation is automatic and requires exclusive DNS, provider and webhook checks',()=>{
  const c=read('app/custom-receiving-182n.tsx'),r=read('lib/rv-receiving-settings-182n.ts');
- assert.match(c,/!consent/);assert.match(c,/data.inboundConfigured!==true/);assert.match(c,/data.dns\?\.state!=='matched'/);
+ assert.doesNotMatch(c,/Verify and activate Inbox|!consent/);assert.match(c,/data.inboundConfigured===true/);assert.match(c,/data.dns\?\.state==='matched'/);
  assert.match(r,/verifiedDomain\(d,true\)/);assert.match(r,/rv182n_approve_receiving/);
  assert.match(r,/dns.state!=='matched'/);
 });
+

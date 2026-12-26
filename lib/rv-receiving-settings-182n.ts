@@ -47,11 +47,13 @@ export async function approveReceiving(user:string,brokerage:string|null,d:Domai
  if(!inboundConfigured())throw new ReceivingSetupError('RealVolt incoming webhook configuration is incomplete. Contact the platform administrator before migrating mail.');
  if(!records.every(r=>r.status==='verified')){
   try{await domainProvider('/domains/'+d.provider_id+'/verify','POST');}catch{throw new ReceivingSetupError('Resend could not start verification. Refresh status and try again.');}
-  throw new ReceivingSetupError('Resend verification started. Refresh the status after the receiving MX shows Verified, then activate Inbox.');
+  return false; // Provider verification requested; the next status check will finish automatically.
  }
  // Retain the original ownership, provider identity and exclusive routing verification.
  try{await verifiedDomain(d,true);}catch{throw new ReceivingSetupError('Receiving DNS or ownership changed during verification. Refresh status and check the required records again.');}
  const r=await db().rpc('rv182n_approve_receiving',{p_user:user,p_brokerage:brokerage,p_domain:d.domain,p_provider:d.provider_id});
  if(r.error||r.data!==true){console.warn('[rv-mail/receiving] registry approval failed',r.error?.code||'not-approved');throw new ReceivingSetupError('The domain is verified, but the authorized receiving registry could not approve this mailbox. Contact the platform administrator.');}
+ return true;
 }
+
 

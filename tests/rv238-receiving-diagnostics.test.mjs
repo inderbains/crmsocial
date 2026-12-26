@@ -32,7 +32,7 @@ test('approval cannot override another mail provider or missing webhook',async()
 });
 test('pending provider verification starts verification without approving inbox',async()=>{
  const f=fixture([forge],[{...expected[0],status:'pending'}]);
- await assert.rejects(f.mod.approveReceiving('user','office',f.domain),/verification started/);
+ assert.equal(await f.mod.approveReceiving('user','office',f.domain),false);
  assert.ok(f.calls.some(([p,m])=>p.endsWith('/verify')&&m==='POST'));
  assert.ok(!f.calls.some(([n])=>n==='rv182n_approve_receiving'));
 });
@@ -41,3 +41,4 @@ test('verified exclusive MX uses original ownership and protected approval RPC',
  assert.ok(f.calls.some(([n,v])=>n==='verified'&&v===true));
  assert.ok(f.calls.some(([n,v])=>n==='rv182n_approve_receiving'&&v.p_user==='user'&&v.p_brokerage==='office'));
 });
+

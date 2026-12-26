@@ -28,7 +28,7 @@ test('domain setup keeps exact provider records, safe receiving approval, and cu
  for(const action of ['begin','register','verify','activateSender'])assert.ok(p.includes("'"+action+"'"));
  assert.match(dns,/navigator.clipboard.writeText\(value\)/);assert.match(dns,/value=\{r.name\}/);assert.match(dns,/value=\{r.value\}/);
  assert.match(p,/Do not change existing root MX records/);
- assert.match(receiving,/checked=\{consent\}/);assert.match(receiving,/disabled=\{busy\|\|!consent/);assert.match(receiving,/onAction\('approveReceiving'\)/);
+ assert.match(receiving,/receivingCanAutoCheck/);assert.doesNotMatch(receiving,/checked=\{consent\}/);assert.match(receiving,/onAction\('approveReceiving'\)/);
  assert.match(agents,/action:'assign'/);assert.match(agents,/action:'revoke'/);
 });
 test('one sent list opens selected content including retained attachments; no duplicate details list',()=>{
@@ -37,4 +37,5 @@ test('one sent list opens selected content including retained attachments; no du
  assert.match(p,/message=\{sent.id\} archive shared/);assert.match(p,/Back to Sent/);
  assert.doesNotMatch(p,/Sent message details/);assert.match(history,/onClick=\{\(\)=>onOpen\(r.id\)\}/);
 });
+
 
