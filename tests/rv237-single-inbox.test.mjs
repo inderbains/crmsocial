@@ -31,7 +31,7 @@ test('one shared navigation controls the office and private panes, hiding other 
  assert.match(mail,/hidden=\{settingsOpen\|\|scope!=='office'\}/);
  assert.match(mail,/hidden=\{settingsOpen\|\|scope!=='personal'\}/);
  assert.match(mail,/folder=\{officeFolder\} navigationKey=\{officeNavKey\} onFolderChange=\{setOfficeFolder\}/);
- assert.match(mail,/Back to brokerage mailbox/);assert.match(settings,/Open my personal mailbox/);assert.doesNotMatch(mail,/aria-label="Choose mailbox"/);
+ assert.match(mail,/My personal mail/);assert.match(mail,/Back to brokerage mailbox/);assert.match(settings,/Open my personal mailbox/);assert.doesNotMatch(mail,/aria-label="Choose mailbox"/);
  assert.match(office,/\{!embedded&&<nav className="rvms-office-tabs"/);
  assert.match(office,/\{!embedded&&<div className="rvms-office-summary"/);
  assert.match(settings,/<BrokerageMail[^>]*folder="settings"/);
@@ -54,3 +54,4 @@ test('shared draft CRUD uses authorized office scope, version checks and separat
  assert.match(office,/view==='drafts'/);assert.match(office,/Save draft/);assert.match(office,/files.length>0/);
  assert.match(office,/action:'deleteDraft',id:draft.id,updatedAt:draft.updated_at/);
 });
+

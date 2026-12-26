@@ -55,7 +55,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
   if(scope==='office'){const next=officeFolderFor(f);if(next){setOfficeFolder(next);setOfficeNavKey(v=>v+1);}return;}
   if(f==='Compose'){if(folder!=='Compose')compose();}else{setFolder(f);setSelected(null);setSearch('');}
  }
- function switchMailbox(next:'office'|'personal'){setMailboxChoice(next);setSettingsOpen(false);if(next==='office')setOfficeRefresh(v=>v+1);else void load();}
+ function switchMailbox(next:'office'|'personal'){setMailboxChoice(next);setSettingsOpen(false);if(next==='office'){setOfficeFolder('inbox');setOfficeNavKey(v=>v+1);setOfficeRefresh(v=>v+1);}else{setFolder('Inbox');setSelected(null);setSearch('');void load();}}
  function refreshOffice(){setOfficeRefresh(v=>v+1);}
  function settingsChanged(){refreshOffice();void load();}
 
@@ -63,7 +63,7 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
  const folderCount=(f:string)=>f==='Inbox'?data?.inbox.filter(m=>!m.trashed&&!m.read_at).length:undefined;
  const dateLabel=(m:Message)=>{const d=new Date(m.received_at||m.created_at||m.updated_at||'');return Number.isNaN(d.getTime())?'':d.toLocaleString();};
  return <section className={'rvmail182f1 panel'+(contact?' rvmail-embedded':'')} aria-label={contact?'Email '+contact.full_name:'RealVolt Mail'}>
-  <header className="rvm-header"><div><h2>{contact?'Email '+contact.full_name:'RealVolt Mail'}</h2>{scope==='personal'&&data?.testOnly&&<p>Mailbox created. During testing, send only to your verified login email. Scheduling and client delivery remain restricted.</p>}{scope==='office'?<p>Shared brokerage mailbox{officeSender&&<> · <strong>{officeSender}</strong></>}</p>:data&&<p>{data.sender.display_name} <span>&lt;{data.sender.email}&gt;</span></p>}</div><div className="rvm-mailbox-controls">{canUseOffice&&scope==='personal'&&<button type="button" className="btn" onClick={()=>switchMailbox('office')}><Building2 size={16}/> Back to brokerage mailbox</button>}<button type="button" className="btn rvm-refresh" disabled={scope==='personal'&&busy} onClick={()=>scope==='office'?refreshOffice():void load()}><RefreshCw size={16}/> Refresh</button></div></header>
+  <header className="rvm-header"><div><h2>{contact?'Email '+contact.full_name:'RealVolt Mail'}</h2>{scope==='personal'&&data?.testOnly&&<p>Mailbox created. During testing, send only to your verified login email. Scheduling and client delivery remain restricted.</p>}{scope==='office'?<p>Shared brokerage mailbox{officeSender&&<> · <strong>{officeSender}</strong></>}</p>:data&&<p>{data.sender.display_name} <span>&lt;{data.sender.email}&gt;</span>{data.baseSender&&data.baseSender.email!==data.sender.email&&<> · RealVolt address: {data.baseSender.email}</>}</p>}</div><div className="rvm-mailbox-controls">{canUseOffice&&scope==='office'&&<button type="button" className="btn" onClick={()=>switchMailbox('personal')}><Mail size={16}/> My personal mail{(folderCount('Inbox')||0)>0&&<small className="rvms-count">{folderCount('Inbox')}</small>}</button>}{canUseOffice&&scope==='personal'&&<button type="button" className="btn" onClick={()=>switchMailbox('office')}><Building2 size={16}/> Back to brokerage mailbox</button>}<button type="button" className="btn rvm-refresh" disabled={scope==='personal'&&busy} onClick={()=>scope==='office'?refreshOffice():void load()}><RefreshCw size={16}/> Refresh</button></div></header>
   {scope==='personal'&&error&&<div className="rvm-alert" role="alert">{error}</div>}{scope==='personal'&&data?.senderUnavailable&&<div className="rvm-alert" role="alert">Outgoing email is unavailable. Check Email Settings. Your Inbox, Sent and Drafts are still accessible.</div>}
   <div className="rvm-layout">
    <nav className="rvm-nav" aria-label="Mail folders">{folders.map(f=>{const Icon=icons[f as keyof typeof icons];const count=scope==='personal'?folderCount(f):undefined;return <button key={f} type="button" className={'rvm-nav-item'+(f==='Compose'?' rvm-compose-nav':'')+(currentFolder===f?' rvm-active':'')} aria-current={currentFolder===f?'page':undefined} onClick={()=>openFolder(f)}><Icon size={17}/><span>{f==='Settings'?'Email Settings':f}</span>{!!count&&<small>{count}</small>}</button>})}</nav>
@@ -87,5 +87,6 @@ export default function RealVoltMail({contact,notify,requireConsent=false,hideBr
   </div>
  </section>;
 }
+
 
 
