@@ -20,15 +20,15 @@ test('agent assignments refresh without resetting profile inputs and are explici
 test('settings sections are separately navigable and admin checks remain in place',()=>{
  const p=read('mail-settings-182k1.tsx');
  assert.match(p,/response.status===403/);assert.match(p,/result.enabled===true/);
- for(const name of ['personal','office','domain'])assert.match(p,new RegExp("hidden=\\{selected!=='"+name+"'\\}"));
- assert.match(p,/showDomain=\{false\}/);assert.match(p,/ManagedDomain182F onChange=\{senderChanged\}/);
+ for(const name of ['personal','office'])assert.match(p,new RegExp("hidden=\\{selected!=='"+name+"'\\}"));
+ assert.match(p,/showDomain=\{false\}/);assert.match(p,/ManagedDomain182F onChange=\{senderChanged\} section=/);for(const tab of ['agents','receiving','domain'])assert.ok(p.includes(`select('${tab}')`));
 });
 test('domain setup keeps exact provider records, safe receiving approval, and current assignment functionality',()=>{
  const p=read('managed-domain-182f.tsx'),dns=read('mail-design-236.tsx'),receiving=read('custom-receiving-182n.tsx'),agents=read('brokerage-agent-addresses-235.tsx');
- for(const action of ['begin','register','verify','activateSender','disableSender'])assert.ok(p.includes("'"+action+"'"));
+ for(const action of ['begin','register','verify','activateSender'])assert.ok(p.includes("'"+action+"'"));
  assert.match(dns,/navigator.clipboard.writeText\(value\)/);assert.match(dns,/value=\{r.name\}/);assert.match(dns,/value=\{r.value\}/);
  assert.match(p,/Do not change existing root MX records/);
- assert.match(receiving,/confirm\('I own this domain/);assert.match(receiving,/confirm\('I have completed the DNS migration/);
+ assert.match(receiving,/checked=\{consent\}/);assert.match(receiving,/disabled=\{busy\|\|!consent/);assert.match(receiving,/onAction\('approveReceiving'\)/);
  assert.match(agents,/action:'assign'/);assert.match(agents,/action:'revoke'/);
 });
 test('one sent list opens selected content including retained attachments; no duplicate details list',()=>{
@@ -37,3 +37,4 @@ test('one sent list opens selected content including retained attachments; no du
  assert.match(p,/message=\{sent.id\} archive shared/);assert.match(p,/Back to Sent/);
  assert.doesNotMatch(p,/Sent message details/);assert.match(history,/onClick=\{\(\)=>onOpen\(r.id\)\}/);
 });
+

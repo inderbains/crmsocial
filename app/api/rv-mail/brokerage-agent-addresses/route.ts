@@ -28,6 +28,8 @@ export async function POST(req:Request){
    if(r.error||r.data!==true)return reply({error:'Agent address could not be retired'},400);
    return reply({ok:true});
   }
+  const target=await s.from('brokerage_members').select('role').eq('brokerage_id',id).eq('user_id',member).maybeSingle();
+  if(target.error||target.data?.role!=='agent')return reply({error:'Select an agent, not a brokerage administrator.'},400);
   const local=String(body.local||'').trim().toLowerCase();
   if(!/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(local)||local.length>64)return reply({error:'Choose a valid individual mailbox name'},400);
   const limit=await s.rpc('rv_mail_connection_attempt',{p_user:u.id});if(limit.error)return reply({error:'Request limit reached; try again later'},429);
@@ -39,3 +41,4 @@ export async function POST(req:Request){
   return reply({ok:true});
  }catch{return reply({error:'Address operation unavailable. Confirm domain verification and brokerage administrator access.'},400);}
 }
+

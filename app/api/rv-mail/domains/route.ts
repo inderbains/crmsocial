@@ -31,8 +31,8 @@ export async function POST(req:Request){try{
  if(b.action==='begin'){const domain=String(b.domain||'').trim().toLowerCase();if(d||!domainOK(domain))return reply({error:'Enter a valid unused domain; only one domain per brokerage'},400);await check();const saved=await s.from('rv182f_domains').insert({brokerage_id:id,domain,ownership_token:'rv-'+random()});if(saved.error)return reply({error:'Domain unavailable or already registered'},409);return reply({ok:true});}
  if(!d)return reply({error:'Add a domain first'},400);
  if(b.action==='prepareReceiving'||b.action==='approveReceiving'){
-  await check();if(b.confirm!==true||d.state!=='verified'||!d.provider_id)throw new Error('Verify your domain and confirm receiving setup first');
-  const custom=await s.from('rv182k_custom_senders').select('status,provider_id').eq('brokerage_id',id).single();if(custom.error||custom.data?.status!=='ready'||custom.data.provider_id!==d.provider_id)throw new Error('Create the custom mailbox first');
+  await check();if(b.confirm!==true||d.state!=='verified'||!d.provider_id)return reply({error:'Verify the sending domain and confirm receiving setup first.'},409);
+  const custom=await s.from('rv182k_custom_senders').select('status,provider_id').eq('brokerage_id',id).single();if(custom.error||custom.data?.status!=='ready'||custom.data.provider_id!==d.provider_id)return reply({error:'Create the office custom address before activating incoming mail.'},409);
   if(b.action==='prepareReceiving')await prepareReceiving(d);else await approveReceiving(u.id,id,d);return reply({ok:true});
  }
  if(b.action==='activateSender'){await check();await configureCustomSender(u.id,id,String(b.local||'').trim().toLowerCase());return reply({ok:true});}
@@ -48,4 +48,5 @@ export async function POST(req:Request){try{
  if(b.action==='verify'&&d.provider_id){if(!await owns(d.domain,d.ownership_token))return reply({error:'Ownership TXT record missing'},400);await check();await remote(d.provider_id,d.domain);await provider('/domains/'+d.provider_id+'/verify','POST');const p=await remote(d.provider_id,d.domain);const saved=await s.from('rv182f_domains').update({state:p.status==='verified'?'verified':'registered'}).eq('brokerage_id',id).eq('provider_id',d.provider_id);if(saved.error)throw new Error('Status save failed');return reply({ok:true});}
  return reply({error:'Unsupported operation'},400);
  }catch(e){if(e instanceof ReceivingSetupError)return reply({error:e.message},409);return reply({error:'Domain operation unavailable. Verify configuration and authorization.'},400);}}
+
 
