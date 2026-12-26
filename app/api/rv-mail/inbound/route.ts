@@ -24,10 +24,36 @@ export async function POST(req:Request){try{
  if(!result.ok)return new Response('Retrieval unavailable',{status:503});
  const email=await result.json();if(email.id!==eid)return new Response('Message mismatch',{status:400});
  const recipients=intended.filter(x=>addresses(email.to).includes(x));if(!recipients.length)return new Response('Recipient mismatch',{status:400});
- const store=db();const custom=recipients.filter(x=>!x.endsWith('@realvolt.ca'));const approved:string[]=[];
- if(custom.length){const pending=await store.rpc('rv182n_pending_receive',{p_addresses:custom});if(pending.error||pending.data===true)return new Response('Receiving approval pending',{status:503});const q=await store.rpc('rv182n_custom_receive_candidates',{p_addresses:custom});if(q.error)return new Response('Domain registry unavailable',{status:503});
- for(const d of q.data||[]){await verifiedDomain({brokerage_id:d.owner_id,domain:d.domain,ownership_token:d.ownership_token,provider_id:d.provider_id,state:'verified'},true);approved.push(d.email);}}
- if(!recipients.some(x=>x.endsWith('@realvolt.ca'))&&!approved.length)return new Response('No assigned recipient');
- const saved=await store.rpc('rv182n_receive',{p_provider:eid,p_recipients:recipients.filter(x=>x.endsWith('@realvolt.ca')),p_custom:approved,p_sender:clean(email.from,500,'Unknown sender'),p_subject:clean(email.subject,500,'(No subject)'),p_body:clean(email.text,100000,'[HTML-only message: plain text not available]'),p_attachments:Math.min(1000,Array.isArray(email.attachments)?email.attachments.length:0)});
- if(saved.error)return new Response('Storage unavailable',{status:503});return new Response('OK');
- }catch{return new Response('Inbound processing unavailable',{status:503});}}
+ const store=db(),base=recipients.filter(x=>x.endsWith('@realvolt.ca')),custom=recipients.filter(x=>!x.endsWith('@realvolt.ca'));
+ const message={p_provider:eid,p_sender:clean(email.from,500,'Unknown sender'),p_subject:clean(email.subject,500,'(No subject)'),p_body:clean(email.text,100000,'[HTML-only message: plain text not available]'),p_attachments:Math.min(1000,Array.isArray(email.attachments)?email.attachments.length:0)};
+ // Preserve delivery to managed addresses even when custom receiving is pending.
+ // The receive RPC deduplicates by mailbox identity and provider message ID on retries.
+ async function save(p_recipients:string[],p_custom:string[]){
+  const saved=await store.rpc('rv182n_receive',{...message,p_recipients,p_custom});
+  if(saved.error)throw new Error('Storage unavailable');
+ }
+ if(base.length){try{await save(base,[]);}catch{console.warn('[rv-mail/inbound] managed storage unavailable');return new Response('Storage unavailable',{status:503});}}
+ if(!custom.length)return new Response('OK');
+ let retry=false;const approved:string[]=[];
+ // Pending approval is a reason to retry, not a reason to discard the recipients
+ // that are already verified. Never include unapproved addresses in the save RPC.
+ try{
+  const pending=await store.rpc('rv182n_pending_receive',{p_addresses:custom});
+  if(pending.error||pending.data===true){retry=true;console.warn('[rv-mail/inbound] custom receiving approval pending or unavailable');}
+  const q=await store.rpc('rv182n_custom_receive_candidates',{p_addresses:custom});
+  if(q.error){console.warn('[rv-mail/inbound] domain registry unavailable');return new Response('Domain registry unavailable',{status:503});}
+  // Verify once per exact domain/provider/ownership tuple, not once per recipient.
+  const checks=new Map<string,Promise<void>>();
+  for(const d of q.data||[]){
+   if(!custom.includes(d.email))continue;
+   const k=JSON.stringify([d.domain,d.provider_id,d.ownership_token]);
+   if(!checks.has(k))checks.set(k,verifiedDomain({brokerage_id:d.owner_id,domain:d.domain,ownership_token:d.ownership_token,provider_id:d.provider_id,state:'verified'},true));
+   try{await checks.get(k);approved.push(d.email);}catch{retry=true;console.warn('[rv-mail/inbound] custom domain receiving verification unavailable');}
+  }
+  if(approved.length)await save([], [...new Set(approved)]);
+ }catch{console.warn('[rv-mail/inbound] custom storage unavailable');return new Response('Custom receiving unavailable',{status:503});}
+ if(retry)return new Response('Receiving approval or verification pending',{status:503});
+ if(!base.length&&!approved.length)return new Response('No assigned recipient');
+ return new Response('OK');
+ }catch{console.warn('[rv-mail/inbound] processing unavailable');return new Response('Inbound processing unavailable',{status:503});}}
+
