@@ -24,14 +24,30 @@ export async function GET(req:Request){try{
  const {u,s,identity,independent}=await context(req);
  const q=await s.from(table).select('user_id,domain,ownership_token,provider_id,state,email,sender_state,enabled').eq('user_id',u.id).maybeSingle();if(q.error)throw new Error('Settings storage unavailable');
  const d=q.data as Domain|null;let records:object[]=[];let providerStatus='';
+ const agentDomain=independent?null:await s.rpc('rv235_agent_domain_settings',{p_user:u.id});if(agentDomain?.error)throw new Error('Agent address settings unavailable');
  if(independent&&d?.provider_id){try{const p=await remote(d);providerStatus=String(p.status);records=(Array.isArray(p.records)?p.records:[]).filter((r:any)=>['TXT','CNAME','MX'].includes(r.type)&&typeof r.name==='string'&&typeof r.value==='string'&&r.name!=='@'&&r.name!==d.domain&&r.name!==d.domain+'.'&&r.record!=='Receiving').map((r:any)=>({type:r.type,name:r.name,value:r.value,status:r.status,ttl:r.ttl,priority:r.priority}));}catch{providerStatus='Verification unavailable';}}
- return reply({identity,independent,canChoose:identity.email==='agent-'+u.id.replace(/-/g,'')+'@realvolt.ca',domain:independent&&d?{domain:d.domain,token:d.ownership_token,state:d.state,email:d.email,senderState:d.sender_state,enabled:d.enabled,records,providerStatus,receiving:d.provider_id?await receivingRecords({...d,brokerage_id:d.user_id,provider_id:d.provider_id}):null}:null});
+ return reply({identity,independent,agentDomain:agentDomain?.data??null,canChoose:identity.email==='agent-'+u.id.replace(/-/g,'')+'@realvolt.ca',domain:independent&&d?{domain:d.domain,token:d.ownership_token,state:d.state,email:d.email,senderState:d.sender_state,enabled:d.enabled,records,providerStatus,receiving:d.provider_id?await receivingRecords({...d,brokerage_id:d.user_id,provider_id:d.provider_id}):null}:null});
  }catch{return reply({error:'Personal email settings unavailable'},403);}}
 export async function POST(req:Request){try{
  const {u,s,identity,check}=await context(req);const raw=await req.text();if(raw.length>2048)return reply({error:'Request too large'},413);const b=JSON.parse(raw);
  const limit=await s.rpc('rv_mail_connection_attempt',{p_user:u.id});if(limit.error)return reply({error:'Request limit reached'},429);
  if(b.action==='profile'){
   const name=String(b.name||'').trim();const local=b.local==null?null:String(b.local).trim().toLowerCase();const r=await s.rpc('rv182k2_profile',{p_user:u.id,p_local:local,p_name:name});if(r.error)throw new Error('Address unavailable, reserved, already used or invalid display name');return reply({ok:true});
+ }
+ if(b.action==='enableBrokerageAddress'||b.action==='disableBrokerageAddress'){
+  const m=await s.from('brokerage_members').select('brokerage_id').eq('user_id',u.id).maybeSingle();
+  if(m.error||!m.data)throw new Error('Active brokerage membership required');
+  const enabled=b.action==='enableBrokerageAddress';
+  if(enabled){
+   const cfg=await s.rpc('rv235_agent_domain_settings',{p_user:u.id});
+   if(cfg.error||!cfg.data?.ready||!cfg.data?.email)throw new Error('Ask your brokerage administrator to assign your address first');
+   const domain=await s.from('rv182f_domains').select('brokerage_id,domain,provider_id,ownership_token,state').eq('brokerage_id',m.data.brokerage_id).eq('state','verified').maybeSingle();
+   if(domain.error||!domain.data?.provider_id)throw new Error('Brokerage domain unavailable');
+   await verifiedDomain(domain.data as Parameters<typeof verifiedDomain>[0]);
+  }
+  const result=await s.rpc('rv235_toggle_agent_mailbox',{p_user:u.id,p_enabled:enabled});
+  if(result.error||result.data!==true)throw new Error('Agent address unavailable; refresh settings');
+  return reply({ok:true});
  }
  if(!await check())return reply({error:'Personal custom domains are for independent accounts; brokerage domains are managed separately'},403);
  const q=await s.from(table).select('*').eq('user_id',u.id).maybeSingle();if(q.error)throw new Error('Domain registry unavailable');const d=q.data as Domain|null;
@@ -75,3 +91,4 @@ export async function POST(req:Request){try{
  }
  return reply({error:'Unsupported operation'},400);
  }catch(e){return reply({error:e instanceof Error?e.message:'Personal settings unavailable'},400);}}
+

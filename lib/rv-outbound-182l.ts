@@ -9,6 +9,23 @@ export async function personalOutbound(owner:string){
  const base=await personalSender(owner);
  if(!managedOutboundLive())return {identity:base,key:env('RESEND_API_KEY'),domain:'realvolt.ca'};
  const store=db();
+ // Brokerage domain mail uses the domain-scoped sending key, and never accepts
+ // a caller-supplied From address. Only an active member's exact assigned address
+ // can be selected. Recheck after the external DNS/provider verification.
+ const assigned=await store.rpc('rv235_agent_domain_route',{p_user:owner});
+ if(assigned.error)throw new Error('Agent address settings unavailable');
+ if(assigned.data){
+  const d=assigned.data;
+  if(!d.ready||typeof d.email!=='string'||typeof d.domain!=='string'||typeof d.provider_id!=='string'||typeof d.key_ciphertext!=='string'||typeof d.office_email!=='string'||d.email===d.office_email||d.email.split('@')[1]!==d.domain)throw new Error('Brokerage agent email unavailable; check Email Settings');
+  await verifiedDomain({brokerage_id:d.brokerage_id,domain:d.domain,ownership_token:d.ownership_token,provider_id:d.provider_id,state:d.state});
+  const fresh=await personalSender(owner);
+  const again=await store.rpc('rv235_agent_domain_route',{p_user:owner});
+  const current=again.data;
+  if(again.error||!current?.ready||['id','brokerage_id','email','domain','provider_id','key_ciphertext','office_email'].some(k=>current[k]!==d[k]))throw new Error('Agent address settings changed; refresh and retry');
+  const key=unseal(d.key_ciphertext,'rv182k:'+d.brokerage_id+':'+d.provider_id+':'+d.office_email);
+  if(!key.startsWith('re_'))throw new Error('Brokerage domain sending credential unavailable');
+  return {identity:{...fresh,email:d.email},key,domain:d.domain};
+ }
  const r=await store.from('rv182k2_personal_domains').select('user_id,domain,ownership_token,provider_id,state,email,key_ciphertext,sender_state,enabled').eq('user_id',owner).maybeSingle();
  if(r.error)throw new Error('Email settings unavailable');
  const d=r.data;
@@ -30,3 +47,4 @@ export async function personalOutboundIdentity(owner:string){
  if(!managedOutboundLive())return personalSender(owner);
  return (await personalOutbound(owner)).identity;
 }
+
