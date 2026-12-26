@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 import {PDFDocument} from 'pdf-lib';
-import {buyerGuideSections,createBuyerGuidePdf,validateBuyerGuide} from '../lib/rv-buyer-guide.mjs';
+import {buyerGuideSections,createBuyerGuidePdf,validateBuyerGuide,validateGuideBranding} from '../lib/rv-buyer-guide.mjs';
 import {defaultSteps,validateCampaignSteps,renderCampaignText,nextCampaignStep,stepTitles} from '../lib/rv-open-house-campaign-config.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('five-step schedule starts now, asks about property, sends guide then similar properties and final follow-up',()=>{
@@ -23,11 +23,11 @@ test('five-step schedule starts now, asks about property, sends guide then simil
  for(const bad of [{...defaultSteps[0],day:1},{...defaultSteps[0],enabled:false},{...defaultSteps[0],subject:'x\r\nBcc: foo'}])assert.throws(()=>validateCampaignSteps([bad,...defaultSteps.slice(1)]));
  assert.match(renderCampaignText(defaultSteps[1],{address:'11883 River Road'},{visitor_name:'Alex Client'}).text,/Hi Alex,[\s\S]*11883 River Road/);
 });
-test('editable guide renders the same five-page PDF for sample and actual delivery',async()=>{
+test('editable guide renders the same eight-page PDF for sample and actual delivery',async()=>{
  const edited=structuredClone(buyerGuideSections);edited[0].title='Your buying plan';
  const pdf=await createBuyerGuidePdf({brokerage:'Orange Realty',agentName:'Rabaab Bains',sections:edited});
  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
- const parsed=await PDFDocument.load(pdf);assert.equal(parsed.getPageCount(),5);assert.equal(parsed.getAuthor(),'Orange Realty');
+ const parsed=await PDFDocument.load(pdf);assert.equal(parsed.getPageCount(),8);assert.equal(parsed.getAuthor(),'Orange Realty');
  assert.throws(()=>validateBuyerGuide([{title:'Invalid'}]));
  edited[0].items[0][1]='x'.repeat(381);assert.throws(()=>validateBuyerGuide(edited));
 });
@@ -40,7 +40,7 @@ function setup({step=1,consent=true,reply=false,disabled=false,contactOK=true,cl
  // The realistic path/event identifiers are used in the simulated query.
  job.event_id=event.id;job.user_id=event.user_id;v.event_id=event.id;v.owner_user_id=event.user_id;
  const source=stripTypeScriptTypes(read('lib/rv-open-house-campaign.ts'),{mode:'transform'}).replace(/^import .*;\s*$/gm,'').replace(/\bexport /g,'')+'\nthis.run=processOpenHouseCampaigns;';
- const sandbox={Buffer,Date,Error,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://example.test'}},validateCampaignSteps,validateBuyerGuide,createBuyerGuidePdf,renderCampaignText,nextCampaignStep,stepTitles,documentPublicUrl:()=> 'https://example.test/public/MLS.pdf',OPEN_HOUSE_BUCKET:'realvolt-openhouse-public',loadOpenHouseBrand:async()=>null,renderOpenHouseThanks:()=>({}),marketingBody:async(_o,_r,_c,b)=>{if(!contactOK)throw Error('Marketing requires recorded contact opt-in');return b+'\n\nAgent\n123 Main St\nUnsubscribe from marketing emails: https://example.test/unsubscribe?t=abc';},sendMail:async(...args)=>{sent.push(args);if(fail)throw Error('provider timeout');return {status:'accepted',id:'mail'};}};
+ const sandbox={Buffer,Date,Error,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://example.test'}},validateCampaignSteps,validateBuyerGuide,validateGuideBranding,loadGuideAgentMedia:async()=>({}),createBuyerGuidePdf,renderCampaignText,nextCampaignStep,stepTitles,documentPublicUrl:()=> 'https://example.test/public/MLS.pdf',OPEN_HOUSE_BUCKET:'realvolt-openhouse-public',loadOpenHouseBrand:async()=>null,renderOpenHouseThanks:()=>({}),marketingBody:async(_o,_r,_c,b)=>{if(!contactOK)throw Error('Marketing requires recorded contact opt-in');return b+'\n\nAgent\n123 Main St\nUnsubscribe from marketing emails: https://example.test/unsubscribe?t=abc';},sendMail:async(...args)=>{sent.push(args);if(fail)throw Error('provider timeout');return {status:'accepted',id:'mail'};}};
  vm.runInNewContext(source,sandbox);
  return {sent,updates,run:()=>sandbox.run(store)};
 }
@@ -51,7 +51,7 @@ test('first email attaches MLS PDF; oversized public sheet uses link, not a fals
 test('third email contains generated buyer guide, other follow-ups do not attach it; last stops',async()=>{
  for(const step of [2,3,4,5]){
   const w=setup({step});await w.run();assert.equal(w.sent.length,1);assert.equal(w.sent[0][5].length,step===3?1:0);
-  if(step===3){const b=Buffer.from(w.sent[0][5][0].content,'base64');assert.equal((await PDFDocument.load(b)).getPageCount(),5);}
+  if(step===3){const b=Buffer.from(w.sent[0][5][0].content,'base64');assert.equal((await PDFDocument.load(b)).getPageCount(),8);}
   assert.equal(w.updates.at(-1).status,step===5?'completed':'queued');
  }
 });
