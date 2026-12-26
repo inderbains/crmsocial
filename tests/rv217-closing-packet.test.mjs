@@ -50,8 +50,12 @@ test('edge and bridge retain manual confirmation, authorization, narrow lookup a
  assert.match(edge,/select\('status,provider_id'\)/);
  assert.match(edge,/payload:closingPacketMetadata\(payload,path\)/);
  assert.match(edge,/existing.data\?\.status==='accepted'/);
- assert.match(edge,/assignment.data.admin_id!==auth.data.user.id/);
- assert.match(route,/admin.data!==true\|\|owner.error/);
+ assert.match(edge,/rpc\('rv230_can_prepare_closing',\{p_deal:d.id,p_actor:actorId\}\)/);
+ assert.match(edge,/authorized.error\)return reply\([^\n]+503\)/);
+ assert.match(edge,/authorized.data!==true\)return reply\([^\n]+403\)/);
+ assert.match(route,/rpc\('rv230_can_prepare_closing',\{p_deal:d.data.id,p_actor:u.id\}\)/);
+ assert.match(route,/admin.error\|\|authorized.error\)return reply\([^\n]+503\)/);
+ assert.match(route,/admin.data!==true\|\|authorized.data!==true\)return reply\([^\n]+403\)/);
  assert.match(route,/eq\('created_by',u.id\)/);
  assert.match(route,/readReviewedClosingPacket\(s,log.data,id,d.data.id\)/);
  assert.match(route,/prior.data.status==='accepted'/);
