@@ -11,7 +11,7 @@ import type {OfficeFolder} from '../lib/rv-mail-navigation-237';
 type Row={body?:string|null;id:string;recipient:string;subject:string;status:string;created_at:string;sender:string};
 type Draft={id:string;recipient:string;subject:string;body:string;updated_at:string};
 type Incoming={id:string;recipient:string;sender:string;subject:string;body:string;attachment_count:number;received_at:string};
-export default function BrokerageMail({notify,showDomain=true,refreshKey=0,folder,navigationKey=0,onFolderChange,onSenderChange,onSettingsChange}:{notify:(s:string)=>void;showDomain?:boolean;refreshKey?:number;folder?:OfficeFolder;navigationKey?:number;onFolderChange?:(folder:OfficeFolder)=>void;onSenderChange?:(email:string)=>void;onSettingsChange?:()=>void}){
+export default function BrokerageMail({notify,showDomain=true,refreshKey=0,folder,navigationKey=0,initialMessageId,onFolderChange,onSenderChange,onSettingsChange}:{notify:(s:string)=>void;showDomain?:boolean;refreshKey?:number;folder?:OfficeFolder;navigationKey?:number;initialMessageId?:string;onFolderChange?:(folder:OfficeFolder)=>void;onSenderChange?:(email:string)=>void;onSettingsChange?:()=>void}){
  const [internalView,setInternalView]=useState<OfficeFolder>('inbox');
  const embedded=folder!==undefined;
  const view=folder??internalView;
@@ -20,7 +20,7 @@ export default function BrokerageMail({notify,showDomain=true,refreshKey=0,folde
  const [drafts,setDrafts]=useState<Draft[]>([]),[draftsAvailable,setDraftsAvailable]=useState(false),[draft,setDraft]=useState<{id:string;updated_at:string}|null>(null);
  const [custom,setCustom]=useState<{email:string;status:string;enabled:boolean}|null>(null);
  const [managed,setManaged]=useState<{email:string;canChoose:boolean}|null>(null),[local,setLocal]=useState('');
- const [inbox,setInbox]=useState<Incoming[]>([]),[opened,setOpened]=useState<string|null>(null);
+ const [inbox,setInbox]=useState<Incoming[]>([]),[opened,setOpened]=useState<string|null>(null),[openedMessage,setOpenedMessage]=useState<Incoming|null>(null);
  const [history,setHistory]=useState<Row[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(true),[sender,setSender]=useState(''),[sending,setSending]=useState(false);
  async function load(){setBusy(true);try{const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');const r=await fetch('/api/rv-mail/brokerage/',{headers:{Authorization:'Bearer '+session.access_token}});if(!r.ok)throw new Error('Brokerage history unavailable');const d=await r.json();setHistory(d.history||[]);setInbox(d.inbox||[]);setDrafts(d.drafts||[]);setDraftsAvailable(d.draftsAvailable===true);setSender(d.connection?.email||'');onSenderChange?.(d.connection?.email||'');setManaged(d.managedAddress||null);setCustom(d.customAddress||null);setLocal(d.managedAddress?.canChoose?'':(d.managedAddress?.email||'').split('@')[0]);setError('');}catch(e){setHistory([]);setInbox([]);setDrafts([]);setDraftsAvailable(false);setSender('');onSenderChange?.('');setManaged(null);setCustom(null);setError((e as Error).message);}finally{setBusy(false);}}
  async function provision(){setSending(true);try{const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');const r=await fetch('/api/rv-mail/brokerage/',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'provision'})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Mailbox setup failed');await load();onSettingsChange?.();}catch(e){setError((e as Error).message);}finally{setSending(false);}}
@@ -47,7 +47,19 @@ export default function BrokerageMail({notify,showDomain=true,refreshKey=0,folde
  function editDraft(d:Draft){setDraft({id:d.id,updated_at:d.updated_at});setTo(d.recipient);setSubject(d.subject);setBody(d.body);setFiles([]);setView('compose');}
  useEffect(()=>{void load()},[refreshKey]);
  useEffect(()=>{setOpened(null);setSentOpen(null);},[view,navigationKey]);
- const incoming=inbox.find(m=>m.id===opened),sent=history.find(m=>m.id===sentOpen);
+ useEffect(()=>{if(initialMessageId)setOpened(initialMessageId);},[initialMessageId]);
+ useEffect(()=>{
+  if(!opened||view!=='inbox')return;
+  let active=true;
+  void (async()=>{try{
+   const session=(await getSupabase()?.auth.getSession())?.data.session;if(!session)throw new Error('Sign in again');
+   const r=await fetch('/api/rv-mail/brokerage/',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'read',id:opened})});
+   const data=await r.json();if(!r.ok||data.message?.id!==opened)throw new Error('Message unavailable');
+   if(active)setOpenedMessage(data.message);
+  }catch(e){if(active)setError((e as Error).message);}})();
+  return()=>{active=false;};
+ },[opened,view]);
+ const incoming=inbox.find(m=>m.id===opened)||(openedMessage?.id===opened?openedMessage:null),sent=history.find(m=>m.id===sentOpen);
  const sections=[{id:'inbox' as const,label:'Inbox',icon:Inbox},{id:'sent' as const,label:'Sent',icon:Send},{id:'drafts' as const,label:'Drafts',icon:FileText},{id:'settings' as const,label:'Mailbox settings',icon:Settings}];
  function openCompose(){setView('compose');}
  return <div className="rvms-office">
