@@ -8,12 +8,17 @@ test('deal stages only move on linked owner-confirmed milestones',()=>{
  assert.match(sql,/Stage updates|v_next:='Closed'/);
  assert.ok(!/DROP TABLE\s+public\.crm_contacts/i.test(sql));
 });
-test('cron follow-ups are service role only, never send outbound messages',()=>{
+test('stale lead follow-ups are service role only and separately gated from automatic email',()=>{
  const sql=text('../supabase/031_deal_milestones_followups.sql');
  const api=text('../app/api/rv-automation/run/route.ts');
  assert.match(sql,/auth\.role\(\) IS DISTINCT FROM 'service_role'/);
  assert.match(sql,/NOT EXISTS\s*\(SELECT 1 FROM public\.crm_tasks/i);
- assert.match(api,/rvcrm_schedule_followups/);
+ const worker=text('../lib/rv-crm-automation-worker.ts');
+ assert.match(api,/return runAutomationBatch\(\)/);
+ assert.match(worker,/includeNudges&&process\.env\.REALVOLT_ENABLE_STALE_LEAD_NUDGES==='true'/);
+ const nudge=worker.slice(worker.indexOf('if(nudgesEnabled)'));
+ assert.match(nudge,/rvcrm_schedule_followups/);
+ assert.doesNotMatch(nudge,/sendAutomatedEmail|send_email|send_sms|fetch\(/);
  assert.match(api,/REALVOLT_AUTOMATION_CRON_SECRET/);
  assert.ok(!/send_email|send_sms|sendgrid/.test(api));
 });
