@@ -1,9 +1,19 @@
-export function calculateClosing(d){
- const cents=v=>{const n=Number(v);if(!Number.isFinite(n)||n<0||n>9999999999999)throw new Error('Invalid commission or deposit amount');return Math.round((n+Number.EPSILON)*100)};
- const listing=cents(d.listing_commission),selling=cents(d.selling_commission),deposit=cents(d.deposit_amount);
- const rate=Number(d.gst_rate);if(!Number.isFinite(rate)||rate<0||rate>100)throw new Error('Invalid GST rate');
+// Standard taxable BC brokerage commissions and fees. Agent-registration rules remain separate.
+export const BC_GST_RATE = 5;
+const cents=v=>{const n=Number(v);if(!Number.isFinite(n)||n<0||n>9999999999999)throw new Error('Invalid commission or deposit amount');return Math.round((n+Number.EPSILON)*100)};
+export function commissionBreakdown(listingValue,sellingValue,gstRate=BC_GST_RATE){
+ const listing=cents(listingValue),selling=cents(sellingValue);
+ const rate=Number(gstRate);if(!Number.isFinite(rate)||rate<0||rate>100)throw new Error('Invalid GST rate');
  const listingGST=Math.round(listing*rate/100),sellingGST=Math.round(selling*rate/100);
  const commission=listing+selling,gst=listingGST+sellingGST,total=commission+gst;
+ return {listing,selling,listingGST,sellingGST,commission,gst,total};
+}
+export function isBrokerageFee(category,description=''){
+ return category==='Office fee'||/(deal|transaction)[ _-]*fee/i.test(category+' '+description);
+}
+export function brokerageFeeGST(amount){return Math.round(cents(amount)*BC_GST_RATE/100)}
+export function calculateClosing(d){
+ const {listing,selling,listingGST,sellingGST,commission,gst,total}=commissionBreakdown(d.listing_commission,d.selling_commission,Number(d.gst_rate)),deposit=cents(d.deposit_amount);
  const held=d.deposit_holder==='our_brokerage'?deposit:0;
  const ownCommission=d.representation==='listing'?listing+listingGST:selling+sellingGST;
  if(d.deposit_holder==='other_brokerage'&&!d.deposit_brokerage?.trim())throw new Error('Enter the brokerage holding the deposit');
@@ -32,4 +42,5 @@ export function packetTexts(d,brokerage,side,extra=''){
  const external=c.external?'\nThe deposit is held by the other brokerage named above. It is not held by us and is not included in funds available for remittance by our brokerage. Coordinate commission payment and any deposit release with that holder.':'\nThe figures above are proposed completion instructions, not proof of release. Before remitting excess deposit, obtain written directions from both parties or their conveyancers and the receiving conveyancer’s stakeholder undertaking. Confirm any separate brokerage entitlements. Retain our commission in Trust until legal completion and lawful withdrawal.';
  return {cir:'COMMISSION INSTRUCTION REPORT\n\n'+common+summary+external+(brokerage.cir_footer?'\n\n'+brokerage.cir_footer:'')+(extra?'\n\nBack-office instructions:\n'+extra:''),letter:'LETTER TO COMPLETE\n\n'+common+'\nDear '+lawyer.name+',\n\nPlease arrange completion of the transaction identified above on the completion date. The enclosed Commission Instruction Report sets out the brokerage commission, GST, deposit holder and proposed remittance figures.\n'+summary+external+'\n'+otherContact+'\n'+(extra||brokerage.letter_footer||'Please confirm receipt and advise our office of any missing information required to complete.')+'\n\nKind regards,\n'+(brokerage.manager_name?brokerage.manager_name+'\nBrokerage Administration\n':'Brokerage Administration\n')+brokerage.name};
 }
+
 
