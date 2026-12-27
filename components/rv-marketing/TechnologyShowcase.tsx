@@ -3,6 +3,7 @@
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import {ArrowLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ChevronRight, FileCheck2, Home, Menu, Pause, PenLine, Play, Users, X} from 'lucide-react';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
+import RealVoltFooter from '@/components/rv-brand/RealVoltFooter';
 import {technologyProducts, type TechnologyProduct, type TechnologySlug} from './technology-content';
 import styles from './TechnologyShowcase.module.css';
 
@@ -271,12 +272,12 @@ export function TechnologyDetail({product}: {product: TechnologyProduct}) {
   const [open,setOpen]=useState(false);
   const related=technologyProducts.filter(p=>p.slug!==product.slug);
   const Icon=icons[product.slug];
-  return <div className={styles.detailSite} data-rv-scroll-root>
+  return <div className={styles.detailSite} id="top" data-rv-scroll-root>
     <ScrollMotion/>
     <header className={styles.detailHeader}><div className={styles.detailNav}><a href="/" aria-label="RealVolt homepage"><RealVoltLogo/></a><nav className={styles.detailDesktopNav} aria-label="Platform navigation"><a href="/#platform">Platform</a><a href="/#solutions">Solutions</a><a href="/#pricing">Plans</a></nav><div className={styles.detailDesktopNav}><a href="/login/">Log in</a><a className={styles.detailAction} href={'/register/?plan='+product.plan}>Get started <ArrowUpRight size={16}/></a></div><button className={styles.detailMenu} type="button" aria-expanded={open} aria-label="Toggle menu" onClick={()=>setOpen(value=>!value)}>{open?<X/>:<Menu/>}</button></div>{open&&<nav className={styles.detailMobileNav} aria-label="Mobile navigation"><a href="/#platform">Platform</a><a href="/#solutions">Solutions</a><a href="/#pricing">Plans</a><a href="/login/">Log in</a><a href={'/register/?plan='+product.plan}>Get started</a></nav>}<div className={styles.progress} data-rv-page-progress/></header>
     <main className={styles.detailMain}><section className={styles.detailHero}><div className={styles.detailCopy}><a className={styles.backLink} href={'/#'+product.slug}><ArrowLeft size={16}/> Back to platform</a><span className={styles.productLabel}><Icon size={18}/>{product.name}</span><h1>{product.heading}</h1><p>{product.description}</p><a className={styles.detailAction} href={'/register/?plan='+product.plan}>Get started <ArrowRight size={18}/></a></div><ProductScene slug={product.slug} priority/></section>
     <section className={styles.detailBenefits}><h2>{product.eyebrow}</h2><p>{product.detail}</p><div>{product.benefits.map(item=><article key={item}><CheckCircle2 size={23}/><h3>{item}</h3></article>)}</div></section>
     <section className={styles.detailRelated}><h2>Explore the connected platform.</h2><div>{related.map(p=>{const ProductIcon=icons[p.slug];return <a key={p.slug} href={'/technology/'+p.slug+'/'}><ProductIcon size={23}/><span>{p.name}</span><ChevronRight size={18}/></a>;})}</div></section></main>
-    <footer className={styles.detailFooter}><a href="/"><RealVoltLogo onDark size="small"/></a><a href="/#pricing">View plans</a><a href="/login/">Log in</a></footer>
+    <RealVoltFooter variant="public"/>
   </div>;
 }
