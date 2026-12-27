@@ -6,7 +6,7 @@
   margin-inline: auto;
   padding-inline: clamp(20px, 4vw, 64px);
 }
-.rv-app-header .rv-header-start, .rv-app-header .rv-header-actions { flex-wrap: wrap; }
+.rv-app-header .rv-header-start { flex-wrap: wrap; }
 .rv-app-brand {
   border: 0;
   background: transparent;
@@ -15,17 +15,14 @@
   display: inline-flex;
   align-items: center;
 }
-.rv-app-header .rv-profile-link, .rv-app-header .rv-workspace-back { display: inline-flex; align-items: center; gap: 7px; }
+.rv-app-header .rv-workspace-back { display: inline-flex; align-items: center; gap: 7px; }
 .rv-app-header .rv-header-actions > .btn { display: inline-flex; align-items: center; gap: 7px; }
-.rv-workspace-launcher .hub-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; }
+.rv-workspace-launcher .hub-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .rv-workspace-launcher .module-card { min-height: 205px; padding: 22px; }
 .rv-workspace-launcher .module-card h2 { margin-top: 16px; }
 .rv-workspace-launcher .module-card p { margin: 9px 0 16px; }
 .rv-workspace-launcher .module-open { margin-top: auto; }
 .rv-workspace-launcher .module-icon { width: 44px; height: 44px; }
-@media (max-width: 1250px) {
-  .rv-workspace-launcher .hub-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
-}
 @media (max-width: 940px) {
   .rv-workspace-launcher .hub-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -41,4 +38,61 @@
 }
 @media (max-width: 380px) {
   .rv-workspace-launcher .hub-grid { grid-template-columns: 1fr!important; }
+}
+
+/* Account controls: official wordmark at the left, brokerage then avatar at the right. */
+.rv-app-header .rv-header-actions { flex-wrap: nowrap; justify-content: flex-end; }
+.rv-header-brokerage {
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 1 auto; min-width: 0; max-width: 150px;
+  min-height: 36px; color: var(--rv-ui-text, #193e32);
+}
+.rv-header-brokerage img { display: block; max-width: 140px; width: auto; max-height: 42px; object-fit: contain; }
+.rv-header-brokerage span { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rv-header-account { position: relative; flex: none; }
+.rv-profile-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 3px 6px; border: 1px solid transparent; border-radius: 24px;
+  color: var(--rv-ui-text, #193e32); background: transparent; cursor: pointer;
+}
+.rv-profile-trigger:hover, .rv-profile-trigger[aria-expanded="true"] {
+  border-color: var(--rv-ui-line, #d5e1d9); background: var(--rv-ui-soft, #e9f1e9);
+}
+.rv-profile-trigger:focus-visible, .rv-profile-action:focus-visible, .rv-app-brand:focus-visible {
+  outline: 2px solid var(--green, #193e32); outline-offset: 3px;
+}
+.rv-header-avatar {
+  display: grid; place-items: center; overflow: hidden; flex: none;
+  width: 36px; height: 36px; border-radius: 50%; background: var(--rv-ui-soft, #e9f1e9);
+  color: var(--rv-ui-text, #193e32); font-size: 12px; font-weight: 800; line-height: 1;
+}
+.rv-header-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.rv-profile-dropdown {
+  position: absolute; z-index: 45; top: calc(100% + 8px); right: 0;
+  width: 226px; max-width: calc(100vw - 28px); padding: 6px;
+  border: 1px solid var(--rv-ui-line, #d5e1d9); border-radius: 12px;
+  background: #fff; color: var(--rv-ui-text, #193e32); box-shadow: 0 10px 28px #193e3220;
+}
+.rv-profile-dropdown[hidden] { display: none; }
+.rv-account-name {
+  padding: 10px 10px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--rv-ui-line, #d5e1d9);
+  font-size: 12px; font-weight: 700; overflow-wrap: anywhere;
+}
+.rv-profile-action {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px;
+  border: 0; border-radius: 7px; background: transparent; color: inherit;
+  padding: 10px; text-align: left; font: inherit; font-size: 13px; cursor: pointer;
+}
+.rv-profile-action:hover { background: var(--rv-ui-soft, #e9f1e9); }
+.rv-profile-action.rv-logout-action { color: #a02c22; }
+@media (max-width: 760px) {
+  .rv-workspace-launcher .rv-app-header { flex-wrap: nowrap; align-items: center; }
+  .rv-workspace-launcher .rv-header-start { flex: 0 1 auto; }
+  .rv-workspace-launcher .rv-header-actions { width: auto; flex: 0 1 auto; gap: 6px; }
+  .rv-header-brokerage { max-width: 95px; }
+  .rv-header-brokerage img { max-width: 95px; max-height: 34px; }
+}
+@media (max-width: 380px) {
+  .rv-header-brokerage { max-width: 72px; }
+  .rv-header-brokerage img { max-width: 72px; }
 }

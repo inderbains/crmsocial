@@ -27,7 +27,7 @@ test('every module gets only its existing navigation, not the Social Studio fall
  assert.deepEqual(nav('Email Centre'),[]);
  assert.deepEqual(nav('Email & Alerts'),['Email Centre','Email & Alerts']);
  assert.deepEqual(nav('Overview'),socialPages);
- assert.deepEqual(nav('My profile & billing'),['My profile & billing','Appearance & Theme']);
+ assert.deepEqual(nav('My profile & billing'),['My profile & billing','Connected Email Accounts','Appearance & Theme']);
 });
 test('same-named CRM and signing sections do not navigate away to a Social Studio page',()=>{
  const pageNav=w.match(/const pageNav=(.*?);\n/)[1];
