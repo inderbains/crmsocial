@@ -32,7 +32,7 @@ test('download filename safe and formatted',()=>{
  assert.equal(exportFilename(d),'realvolt-123-main-st-surrey-portrait.png');
 });
 test('editor has file upload, branding, crop sizes, photo guards and maintains agent role controls',()=>{
- const page=readFileSync(resolve(base,'app/page.tsx'),'utf8');
+ const page=readFileSync(resolve(base,'app/realvolt-workspace.tsx'),'utf8');
  const css=readFileSync(resolve(base,'app/globals.css'),'utf8');
  const canvas=readFileSync(resolve(base,'app/design-canvas.tsx'),'utf8');
  for(const token of ['uploadDesignAsset','designFormats','photoGallery','photoSource','agentPhoto','brokerageLogo','exportFilename','showAgent','showPrice','copyCaption']) assert.ok(page.includes(token),`Missing ${token}`);
