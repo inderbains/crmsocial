@@ -119,12 +119,12 @@ CREATE OR REPLACE FUNCTION public.lock_office_period(period_day date)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ declare b uuid:=public.current_brokerage(); r record;begin
+AS $function$ declare b uuid:=public.current_brokerage(); evidence_row record;begin
  if not public.is_brokerage_admin(b) then raise exception 'Admin access required';end if;
  perform 1 from public.office_bank_accounts where brokerage_id=b and active and opening_date<=period_day for update;
  if not exists(select 1 from public.office_bank_accounts where brokerage_id=b and active and opening_date<=period_day) or exists(select 1 from public.office_bank_accounts a where a.brokerage_id=b and a.active and a.opening_date<=period_day and not exists(select 1 from public.office_reconciliations r where r.account_id=a.id and r.period_end=period_day)) then raise exception 'Reconcile every active bank account at this date before locking';end if;
- for r in select a.id account_id,v.rv248_statement_id,v.statement_balance from public.office_bank_accounts a left join public.office_reconciliation_reviews v on v.account_id=a.id and v.period_end=period_day and v.status='Approved' where a.brokerage_id=b and a.active and a.opening_date<=period_day loop
-  perform public.rv248_assert_statement_evidence(r.rv248_statement_id,r.account_id,b,period_day,r.statement_balance);
+ for evidence_row in select a.id account_id,v.rv248_statement_id,v.statement_balance from public.office_bank_accounts a left join public.office_reconciliation_reviews v on v.account_id=a.id and v.period_end=period_day and v.status='Approved' where a.brokerage_id=b and a.active and a.opening_date<=period_day loop
+  perform public.rv248_assert_statement_evidence(evidence_row.rv248_statement_id,evidence_row.account_id,b,period_day,evidence_row.statement_balance);
  end loop;
  insert into public.office_periods(brokerage_id,period_end,locked) values(b,period_day,true) on conflict(brokerage_id,period_end) do update set locked=true;end $function$;
 
