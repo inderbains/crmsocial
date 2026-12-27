@@ -28,4 +28,10 @@ This checklist separates code verification from live configuration and acceptanc
 - Commercial billing needs sandbox credentials installed server-side by the owner, tested webhook endpoints, and explicit approval before live mode. Never paste credentials into tickets, repository files or chat.
 - No live data, payment, automation, permission, database schema or hosting changes are made by this CI update.
 
+## Owner-approved pilot decisions (Dec 26, 2026)
+
+- Free brokerage pilot first. Keep the SaaS Stripe subscription checkout in test mode; public paid launch requires separate commercial billing verification.
+- Retain the existing explicit brokerage-admin confirmation before sharing uploaded confidential or unverified documents with a lawyer. Generated internal records remain blocked. Confirmation is recipient-specific, resets when selections change, and is enforced again by the server on send. Authorization to share specific documents remains the brokerage's responsibility.
+- The dashboard keeps three tabs. Completed personal reminders are accessible inside Reminder Dates without increasing the outstanding-reminder count.
+
 Mark each gate passed only when the corresponding evidence is recorded. Leave the current pilot access mode in place until the owner approves launch.
