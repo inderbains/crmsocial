@@ -9,11 +9,14 @@ import {newDraft} from '../lib/designs.ts';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 test('Hostinger Calendar build fix preserves the strict social Draft type',()=>{
- const src=read('app/page.tsx');assert.match(src,/const payload:Omit<Draft,'_id'>/);
- assert.match(src,/scheduleStatus:rest\.date/);
+ const src=read('app/realvolt-workspace.tsx'),calendar=read('app/content-calendar.tsx');
+ assert.match(src,/updateCalendarDraft\(next:Draft\):Promise<boolean>/);
+ assert.match(src,/const \{_id,\.\.\.payload\}=next;const r=await db\.from\('social_drafts'\)\.update\(\{payload\}\)\.eq\('id',_id\)\.eq\('user_id',user\.id\)/);
+ assert.match(calendar,/onSave:\(d:Draft\)=>Promise<boolean>/);
+ assert.match(calendar,/onSave\(\{\.\.\.chosen,date:planDate,platform:targets\[0\],channels:targets,scheduleStatus:planStatus,scheduleTimezone:tz\}\)/);
 });
 test('agent marketing and office reporting are routed separately',()=>{
- const src=read('app/page.tsx');assert.match(src,/sectionView==='Office Marketing Dashboard'/);
+ const src=read('app/realvolt-workspace.tsx');assert.match(src,/sectionView==='Office Marketing Dashboard'/);
  assert.match(src,/isBrokerageAdmin&&sectionView==='Office Marketing Dashboard'/);
  assert.match(src,/sectionView==='Post-Sale Follow-Ups'/);
  assert.match(src,/initialScope="brokerage"/);
@@ -47,7 +50,8 @@ test('post-sale workflow does not send mail and cannot duplicate follow-up sets'
  assert.doesNotMatch(sql,/http_post\(|send_email\(/);
 });
 test('included DDF and Meta APIs do not automatically spend or publish',()=>{
- const src=read('app/meta-ads.tsx');assert.match(src,/Planning mode only/);
+ const src=read('app/meta-ads.tsx');assert.match(src,/Campaign planning — no publishing or advertising charges/);
+ assert.doesNotMatch(src,/\bfetch\(|\.functions\.invoke\(|\.rpc\(/);
  assert.match(src,/No ad was launched or charged/);
  const meta=read('supabase/018_meta_social_ads_connections.sql');assert.match(meta,/rv_meta_secret_tokens/);
  assert.match(meta,/revoke all on public\.rv_meta_secret_tokens from public,anon,authenticated/);

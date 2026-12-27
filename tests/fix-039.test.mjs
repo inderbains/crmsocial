@@ -6,16 +6,22 @@ import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const dash=read('app/back-office-dashboard.tsx');
+const workspace=read('app/realvolt-workspace.tsx');
+const office=read('app/back-office.tsx');
+const menu=JSON.parse(workspace.match(/const backOfficeMenus=(\[[^;]+\]);/)[1].replaceAll("'",'"'));
 const finance=read('app/office-financial-compliance.tsx');
 const inbox=read('app/SmartInbox037.tsx');
-test('restores all 20 original Back Office application modules',()=>{
+test('all 20 original Back Office application modules remain in the grouped navigation',()=>{
  const original=['Review queue','Changes requested','Approved','Agents & profiles','New agent setup','Plans & monthly fees','Cheque printing','Agent payments','Payroll & salaries','EFT payments','Trust & bank','Bank reconciliation','Reports','Audit & controls','Brokerage Control','Brokerage settings','Office DDF & Listings','Office Meta Accounts','Office Lead Routing','Office Marketing Dashboard'];
- for(const mod of original)assert.ok(dash.includes(`name:'${mod}'`),mod);
+ for(const mod of original)assert.ok(menu.includes(mod),mod);
 });
-test('new Accounting, Reporting and Compliance cards use same full-size module layout',()=>{
- for(const mod of ['Accounting','Reporting','Compliance'])assert.ok(dash.includes(`name:'${mod}'`),mod);
+test('consolidated Accounting, Reporting and Compliance cards keep full-size module layout',()=>{
+ for(const mod of ['Accounting & Trust','Reports','Compliance & Audit'])assert.ok(dash.includes(`name:'${mod}'`),mod);
+ assert.match(dash,/name:'Accounting & Trust',route:'Trust & bank'/);
+ assert.match(dash,/name:'Compliance & Audit',route:'Audit & controls'/);
+ for(const tab of ['Accounting','Reporting','Compliance'])assert.ok(office.includes(`financeJump('${tab}')`),tab);
  assert.ok(dash.includes('className="bo-module-card"'));
- assert.ok(dash.includes('className="bo-module-grid"'));
+ assert.ok(dash.includes('bo-module-grid'));
  assert.ok(!dash.includes('boMiniModules'));
 });
 test('only one compact office dashboard inbox and no duplicated sections',()=>{
@@ -45,7 +51,9 @@ test('firm sales and financial oversight existing data logic retained',()=>{
 });
 test('notification items navigate to individual files, without email or payment side effects',()=>{
  assert.ok(dash.includes("realvolt:open-transaction"));
- assert.ok(dash.includes("'new',label:'New files'"));
+ assert.match(dash,/reviewTabItems=\[\.\.\.reviewAlerts/);
+ assert.match(dash,/workflowTabItems=\[\.\.\.workflowAlerts/);
+ assert.match(dash,/onOpen:\(\)=>void openNotice\(n\)/);
  assert.ok(dash.includes("'review',label:'Review'"));
  assert.ok(!dash.includes('post_office_entry'));
 });

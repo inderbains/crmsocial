@@ -7,6 +7,18 @@ on:
 permissions:
   contents: read
 jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run all application regression tests
+        run: node --experimental-strip-types --test tests/*.test.mjs tests/source-checks.cjs
   login-build:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -38,6 +50,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/rv214-next.log"' EXIT
           for i in $(seq 1 30); do if curl --silent --fail http://127.0.0.1:3099/sign/ > /dev/null; then break; fi; sleep 1; done
           node tests/rv214-mobile-browser.mjs
+          node tests/rv246-public-browser.mjs
   agreement-db:
     runs-on: ubuntu-latest
     timeout-minutes: 5

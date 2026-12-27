@@ -14,8 +14,11 @@ test('open house has five selectable poster styles',()=>{
 });
 
 test('a single local event date uses from/to fields and respects time zone',()=>{
- assert.equal(openHouseDateTimeToIso('2026-11-15','13:00','America/Vancouver'),'2026-11-15T21:00:00.000Z');
- assert.deepEqual(openHouseLocalParts('2026-11-15T21:00:00.000Z','America/Vancouver'),{date:'2026-11-15',time:'13:00'});
+ // B.C. adopted year-round UTC-07:00 after March 8, 2026. Keep the historical winter offset covered, too.
+ assert.equal(openHouseDateTimeToIso('2025-11-15','13:00','America/Vancouver'),'2025-11-15T21:00:00.000Z');
+ assert.equal(openHouseDateTimeToIso('2026-11-15','13:00','America/Vancouver'),'2026-11-15T20:00:00.000Z');
+ assert.deepEqual(openHouseLocalParts('2026-11-15T20:00:00.000Z','America/Vancouver'),{date:'2026-11-15',time:'13:00'});
+ assert.equal(openHouseDateTimeToIso('2027-01-15','13:00','America/Vancouver'),'2027-01-15T20:00:00.000Z');
  assert.equal(openHouseDateTimeToIso('2026-07-15','13:00','America/Vancouver'),'2026-07-15T20:00:00.000Z');
  assert.throws(()=>openHouseDateTimeToIso('2026-03-08','02:30','America/Vancouver'));
  assert.throws(()=>openHouseDateTimeToIso('2026-02-30','11:00','America/Vancouver'));

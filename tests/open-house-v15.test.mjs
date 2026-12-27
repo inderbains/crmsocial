@@ -15,7 +15,7 @@ test('QR generator creates a full code for an open house URL',()=>{
  assert.equal(qr.isDark(0,0),true);assert.ok(qr.modules.every(row=>row.length===size));
 });
 test('app routes Open Houses from agent workspace and keeps brokerage controls separate',()=>{
- const p=read('app/page.tsx'),home=read('app/workspace-home.tsx');
+ const p=read('app/realvolt-workspace.tsx'),home=read('app/workspace-home.tsx');
  assert.match(p,/page==='Open Houses'&&<OpenHouseManager/);
  assert.match(p,/onOpenHouses=\{\(\)=>navigate\('Open Houses'\)\}/);
  assert.match(home,/m\.name==='Open Houses'\?onOpenHouses\(\)/);

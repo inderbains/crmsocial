@@ -72,3 +72,50 @@ test('CRM cron invokes the worker only after a valid configured bearer secret',a
  assert.equal((await run('Bearer wrong')).status,401);assert.equal(runs,0);
  assert.equal((await run('Bearer '+secret)).status,200);assert.equal(runs,1);
 });
+
+
+// Exercise the actual scheduled worker without touching a database or email provider.
+function workerSetup({action='create_task',workflowEnabled=true,contactOwner='owner',stepOwner='owner',contactConsent='Opted in',stage='New',claimed=true,nudges=false,includeNudges=true,emailStatus='accepted',credentials=true}={}){
+ const calls=[],writes=[],emails=[];
+ const owner='owner',job={id:'job',user_id:owner,run_id:'run',step_id:'step',status:'processing'};
+ const run={id:'run',user_id:owner,workflow_id:'workflow',contact_id:'contact',trigger_type:'contact_created',status:'running'};
+ const step={id:'step',user_id:stepOwner,workflow_id:'workflow',action_type:action,config:{subject:'Hi {{first_name}}',body:'Buyer in {{preferred_area}}',title:'Follow up with {{first_name}}',priority:'High'},position:1};
+ const workflow={id:'workflow',user_id:owner,enabled:workflowEnabled};
+ const contact={id:'contact',user_id:contactOwner,full_name:'Alex Client',contact_type:'Buyer',preferred_area:'Surrey',stage,communication_consent:contactConsent,email:'client@example.test'};
+ const rows={rv_auto_jobs:job,rv_auto_runs:run,rv_auto_steps:step,rv_auto_workflows:workflow,crm_contacts:contact};
+ const db={rpc:async(name,args)=>{calls.push({name,args});if(name==='rv_auto_claim_due_jobs')return {data:claimed?[{job_id:'job'}]:[],error:null};if(name==='rvcrm_schedule_followups')return {data:2,error:null};if(['rv_auto_finish_job','rv_auto_abort_job'].includes(name))return {data:true,error:null};throw Error('Unexpected RPC '+name)},
+   from:table=>{let id;const q={select:()=>q,eq:(k,v)=>{assert.equal(k,'id');id=v;return q},single:async()=>{assert.equal(rows[table]?.id,id);return {data:rows[table],error:null}},upsert:async(data,options)=>{writes.push({table,data,options});return {error:null}}};return q}};
+ const env={...(credentials?{NEXT_PUBLIC_SUPABASE_URL:'https://test.example.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-only'}:{}),REALVOLT_ENABLE_STALE_LEAD_NUDGES:nudges?'true':'false'};
+ const sandbox={process:{env},Date,Error,console,NextResponse:{json:(data,options)=>Response.json(data,options)},fillTemplate,createClient:(url,key)=>{assert.equal(url,'https://test.example.invalid');assert.equal(key,'test-only');return db;},sendAutomatedEmail:async(id,c,config)=>{emails.push({id,c,config});return {status:emailStatus,message:'Test delivery '+emailStatus};}};
+ vm.runInNewContext(withoutModules('lib/rv-crm-automation-worker.ts')+'\nthis.run=runAutomationBatch;',sandbox);
+ return {run:()=>sandbox.run(10,includeNudges),calls,writes,emails};
+}
+test('Worker fails closed when private server credentials are missing',async()=>{
+ const x=workerSetup({credentials:false});assert.equal((await x.run()).status,503);assert.equal(x.calls.length,0);assert.equal(x.emails.length,0);
+});
+test('Stale-lead nudges default off and enabled nudges only schedule internal tasks',async()=>{
+ for(const [nudges,includeNudges,expected] of [[false,true,false],[true,false,false],[true,true,true]]){
+  const x=workerSetup({claimed:false,nudges,includeNudges});const response=await x.run();assert.equal(response.status,200);const result=await response.json();assert.equal(result.staleLeadNudgesEnabled,expected);assert.equal(result.followupsCreated,expected?2:0);assert.equal(x.calls.some(c=>c.name==='rvcrm_schedule_followups'),expected);assert.equal(x.emails.length,0);assert.equal(x.writes.length,0);
+ }
+});
+test('Worker rejects cross-owner contacts and steps before any private write or outbound send',async()=>{
+ for(const opts of [{contactOwner:'other-agent'},{stepOwner:'other-agent'}]){
+  const x=workerSetup({...opts,action:'send_email'});const result=await (await x.run()).json();assert.equal(result.retryScheduled,1);assert.equal(x.emails.length,0);assert.equal(x.writes.length,0);assert.match(x.calls.find(c=>c.name==='rv_auto_abort_job').args.p_reason,/ownership mismatch/);
+ }
+});
+test('Paused workflow or lost contact cannot send email or create tasks',async()=>{
+ for(const opts of [{workflowEnabled:false},{stage:'Lost'},{stage:'Closed'}]){
+  const x=workerSetup({...opts,action:'send_email'});const result=await (await x.run()).json();assert.equal(result.stopped,1);assert.equal(x.emails.length,0);assert.equal(x.writes.length,0);assert.equal(x.calls.find(c=>c.name==='rv_auto_abort_job').args.p_permanent,true);
+ }
+});
+test('Worker makes follow-ups idempotent and never emails for task, note or draft actions',async()=>{
+ for(const [action,table,onConflict] of [['create_task','crm_tasks','rv_auto_job_id'],['add_note','crm_notes','rv_auto_job_id'],['draft_email','rv_auto_email_drafts','job_id']]){
+  const x=workerSetup({action});const result=await (await x.run()).json();assert.equal(result.completed,1);assert.equal(x.writes.length,1);assert.equal(x.writes[0].table,table);assert.equal(x.writes[0].data.user_id,'owner');assert.equal(x.writes[0].options.onConflict,onConflict);assert.equal(x.writes[0].options.ignoreDuplicates,true);assert.equal(x.emails.length,0);
+ }
+ const optedOut=workerSetup({action:'draft_email',contactConsent:'Opted out'});assert.equal((await (await optedOut.run()).json()).completed,1);assert.equal(optedOut.writes.length,0);assert.equal(optedOut.emails.length,0);
+});
+test('Automatic email step stops when consent-gated sender blocks or cannot confirm delivery',async()=>{
+ for(const emailStatus of ['blocked','unknown','accepted']){
+  const x=workerSetup({action:'send_email',emailStatus});const result=await (await x.run()).json();assert.equal(x.emails.length,1);assert.equal(result.completed,emailStatus==='accepted'?1:0);assert.equal(result.stopped,emailStatus==='accepted'?0:1);assert.equal(x.writes.length,0);if(emailStatus!=='accepted')assert.equal(x.calls.find(c=>c.name==='rv_auto_abort_job').args.p_permanent,true);
+ }
+});

@@ -13,7 +13,11 @@ test('campaign plans link verified ad account and Page',()=>{
  const ui=read('app/meta-ads.tsx');
  assert.match(ui,/meta_ad_account_id/);assert.match(ui,/meta_page_id/);
  assert.match(ui,/special_ad_category:'HOUSING'/);
- assert.match(ui,/ads_management/);
+ const server=read('supabase/functions/meta-ads-manage/index.ts');
+ assert.match(ui,/!!editing\.meta_connection_id&&!!editing\.meta_ad_account_id&&!!editing\.meta_page_id/);
+ assert.match(server,/\.eq\('owner_user_id',user\.id\)\.eq\('connection_scope','agent'\)/);
+ assert.match(server,/!c\.granted_scopes\.includes\('ads_management'\)\|\|b\.confirm!==true/);
+ assert.match(server,/status:'PAUSED',special_ad_categories:JSON.stringify\(\['HOUSING'\]\)/);
 });
 test('read-only asset lists and server-only Meta credentials are enforced',()=>{
  const sql=read('supabase/018_meta_social_ads_connections.sql');

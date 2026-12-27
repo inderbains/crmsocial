@@ -239,10 +239,11 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
     onOpen:()=>openReminderTask(x)} as InboxItem
   })),
  ].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.item);
+ const completedReminderItems:InboxItem[]=entries.filter(x=>x.completed).sort((a,b)=>b.event_date.localeCompare(a.event_date)).map(x=>({id:'completed-date-'+x.id,title:x.title,detail:'Completed reminder · '+dateLabel(x.event_date),onOpen:()=>setEditing({...x})}));
  const tabs:InboxTab[]=[
   {key:'new',label:'Notifications',count:notificationCount,items:notificationItems,unreadCount:notificationCount,empty:'You are all caught up.'},
   {key:'upcoming',label:'Upcoming Dates',count:upcomingItems.length,items:upcomingItems,empty:independentAgent?'No upcoming dates.':'No upcoming transaction dates.'},
-  {key:'reminders',label:'Reminder Dates',count:reminderItems.length,items:reminderItems,empty:'No outstanding reminders.'},
+  {key:'reminders',label:'Reminder Dates',count:reminderItems.length,items:reminderItems,empty:'No outstanding reminders.',history:{label:'Completed reminders',items:completedReminderItems,empty:'No completed reminders.'}},
  ];
  return <><section className={styles.personalCard} aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
   <div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>

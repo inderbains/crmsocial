@@ -38,7 +38,7 @@ test('planned list sorts and excludes archived, unscheduled posts',()=>{
  assert.deepEqual(calendar.calendarStats([a,b,{...x,date:''},{...x,scheduleStatus:'archived'}]),{drafts:1,planned:2,ready:0,archived:1});
 });
 test('calendar is agent scoped and has no live publishing action',()=>{
- const page=readFileSync(resolve(root,'app/page.tsx'),'utf8');
+ const page=readFileSync(resolve(root,'app/realvolt-workspace.tsx'),'utf8');
  const app=readFileSync(resolve(root,'app/content-calendar.tsx'),'utf8');
  const css=readFileSync(resolve(root,'app/globals.css'),'utf8');
  assert.ok(page.includes('onSave={updateCalendarDraft}'));

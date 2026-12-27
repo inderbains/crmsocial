@@ -2,21 +2,32 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const code=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('compact transaction flow renders each complex section in one selected step',()=>{
+test('transaction workflow has mutually exclusive agent, approved firm sale and completed office actions',()=>{
  const s=code('app/transactions.tsx');
- for(const name of ['TransactionActions','PostFirmDetails','DealAdmin','ComplianceClosingPanel','ClosingPanel']){
-  assert.equal((s.match(new RegExp('<'+name+'\\b','g'))||[]).length,1,`Expected one ${name}`);
- }
- for(const step of ['actions','documents','compliance','commission','closing'])assert.ok(s.includes(`'${step}'`));
+ assert.equal((s.match(/<TransactionActions\b/g)||[]).length,3);
+ assert.match(s,/!backOffice&&active\.rv_stage!=='Archived'&&!statusError&&<TransactionActions/);
+ assert.match(s,/backOffice&&active\.kind==='Sale'&&active\.rv_stage==='Sold'&&active\.review_status==='Approved'&&\s*<section aria-label="Legal completion step"[\s\S]*?<TransactionActions/);
+ assert.match(s,/backOffice&&active\.rv_stage==='Completed'&&<section aria-label="Closing transaction actions"[\s\S]*?<TransactionActions/);
+ assert.match(s,/backOffice&&active\.kind==='Sale'&&active\.rv_stage==='Sold'&&active\.review_status==='Approved'&&\s*<section aria-label="CIR and lawyer email step"[\s\S]*?<ClosingPanel/);
+ assert.match(s,/backOffice&&active\.review_status==='Submitted'&&\s*<div aria-label="Back Office document compliance review"[\s\S]*?<DirectFileReview/);
+ assert.match(s,/backOffice&&active\.rv_stage==='Completed'&&<TransactionCommissionPayout/);
 });
 test('office keeps read-only closed files distinct from approved queue',()=>{
- const s=code('app/realvolt-workspace.tsx'),t=code('app/transactions.tsx');
- assert.ok(s.includes("'Closed files'"));assert.ok(t.includes("view==='Closed files'?d.rv_stage==='Archived'"));
- assert.ok(t.includes("rv_close_compliant_file"));
+ const s=code('app/realvolt-workspace.tsx'),t=code('app/transactions.tsx'),a=code('app/transaction-actions.tsx');
+ assert.ok(s.includes("'Closed Files'"));
+ assert.ok(t.includes("if(view==='Closed Files'||view==='Closed files')return d.kind==='Sale'&&d.rv_stage==='Archived'"));
+ assert.ok(t.includes("if(view==='Approved')return d.review_status==='Approved'&&d.rv_stage!=='Archived'"));
+ assert.match(t,/Closed file — read only/);
+ assert.match(a,/rv_close_compliant_file/);
 });
-test('payout leads to cheque, only issue triggers return to closing',()=>{
- const a=code('app/deal-admin.tsx'),b=code('app/office-cheques.tsx');
- assert.ok(a.includes('Continue to Agent Payments'));
+test('recording payout or cheque release remains explicit within the completed-sale commission workflow',()=>{
+ const a=code('app/transaction-commission-payout.tsx'),b=code('app/office-cheques.tsx');
+ assert.match(a,/authorize_agent_payout/);
+ assert.match(a,/gate\?\.approved/);
+ assert.match(a,/checked=\{payConfirmed\}/);
+ assert.match(a,/!payConfirmed\|\|!validDate\(payDay,deal\.rv_completed_date\)/);
+ assert.match(a,/rv108_record_agent_payment/);
+ assert.match(a,/phase==='before'\?'Trust deposit — balance to lawyer'/);
  assert.ok(b.includes("await rpc('issue_office_cheque'"));
  assert.ok(b.includes('onIssued?.(dealId)'));
  assert.ok(!b.slice(b.indexOf('async function prepare'),b.indexOf('return <><section')).includes('onIssued?.'));
