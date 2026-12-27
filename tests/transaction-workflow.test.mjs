@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {deriveWorkflow} from '../lib/transaction-workflow.mjs';
-const base={id:'deal1',transaction_number:22,address:'123 Main',kind:'Sale',review_status:'Draft',completion_date:'2026-11-01',deposit_holder:'other_brokerage'};
+const base={id:'deal1',transaction_number:22,address:'123 Main',kind:'Sale',review_status:'Draft',completion_date:'2026-11-01',deposit_holder:'other_brokerage',rv_stage:'Completed',rv_completed_date:'2026-11-01',rv_funds_verified:true};
 const ctx={today:'2026-11-17',deliveries:[{deal_id:'deal1',status:'accepted'}],allocations:[{deal_id:'deal1'}],payouts:[],ledger:[],accounts:[],matches:[],requirements:[]};
 test('submission routes file to broker review automatically',()=>{assert.equal(deriveWorkflow({...base,review_status:'Submitted'},ctx).nextModule,'Review queue')});
 test('changes requested routes back to agent',()=>{const s=deriveWorkflow({...base,review_status:'Changes requested',review_notes:'Fix signature'},ctx);assert.equal(s.owner,'Agent');assert.deepEqual(s.blockers,['Fix signature'])});
@@ -10,3 +10,8 @@ test('matched payment reaches final review',()=>{const s=deriveWorkflow({...base
 test('approved listing does not trigger commission',()=>{const s=deriveWorkflow({...base,kind:'Listing',review_status:'Approved'},ctx);assert.equal(s.stage,'Approved listing')});
 
 test('valid prior receipt is not lost after a later authorized trust release',()=>{const s=deriveWorkflow({...base,review_status:'Approved',deposit_holder:'our_brokerage',deposit_amount:10000},{...ctx,accounts:[{id:'trust1',kind:'Trust'}],ledger:[{deal_id:'deal1',account_id:'trust1',amount:10000},{deal_id:'deal1',account_id:'trust1',amount:-10000}]});assert.notEqual(s.nextModule,'Trust & bank')});
+
+// An approved file is not automatically a completed sale or a verified receipt.
+test('unconfirmed and sold files cannot enter payout processing',()=>{const approved={...base,review_status:'Approved'};assert.equal(deriveWorkflow({...approved,rv_stage:null},ctx).stage,'Confirmation needed');assert.equal(deriveWorkflow({...approved,rv_stage:'Sold',rv_completed_date:null},ctx).stage,'Waiting for completion');assert.equal(deriveWorkflow({...approved,rv_funds_verified:false},ctx).stage,'Commission receipt pending')});
+test('paid positive or unknown-net payout without a ledger entry cannot be archive-ready',()=>{for(const net of [100,'100.00',undefined,null]){const s=deriveWorkflow({...base,review_status:'Approved'},{...ctx,payouts:[{deal_id:'deal1',status:'Paid',net,ledger_id:null}]});assert.equal(s.nextModule,'Bank reconciliation');assert.ok(s.percent<100);assert.equal(s.stage,'Payout evidence missing')}});
+test('a zero-net paid payout does not require a nonexistent bank entry',()=>{const s=deriveWorkflow({...base,review_status:'Approved'},{...ctx,payouts:[{deal_id:'deal1',status:'Paid',net:'0.00',ledger_id:null}]});assert.equal(s.percent,100);assert.equal(s.nextModule,'Audit & controls')});

@@ -34,7 +34,7 @@ try{
   await page.getByRole('heading',{name:'Contact Support',exact:true}).waitFor();
   assert.equal(await page.locator('main a[href^="mailto:info@realvolt.ca"]').count(),4);
   await page.locator('main #privacy').getByText('An approved platform Privacy Policy has not yet been published on this website.',{exact:true}).waitFor();
-  await page.locator('main #terms').getByText('Approved platform Terms of Service have not yet been published on this website.',{exact:true}).waitFor();
+  await page.locator('main #terms').getByText('Approved platform Terms of Service have not yet been published on this website. This page does not replace any agreement you have already accepted.',{exact:true}).waitFor();
   assert.equal((await page.goto(origin+'/technology/crm/',{waitUntil:'domcontentloaded'})).status(),200);
   await checkFooter(page,width);
   assert.deepEqual(errors,[],errors.join('\n'));
