@@ -5,7 +5,8 @@ import {join} from 'node:path';
 const root=new URL('../',import.meta.url).pathname;
 const sql=readFileSync(join(root,'supabase/033_brokerage_sales_leaderboard.sql'),'utf8');
 const page=readFileSync(join(root,'app/agent-leaderboard.tsx'),'utf8');
-const workspace=readFileSync(join(root,'app/workspace-home.tsx'),'utf8');
+const workspace=readFileSync(join(root,'app/realvolt-workspace.tsx'),'utf8');
+const home=readFileSync(join(root,'app/workspace-home.tsx'),'utf8');
 
 test('leaderboard tenant isolation is derived from the signed-in user, not a client brokerage ID',()=>{
   assert.match(sql,/FROM public\.brokerage_members m\s+WHERE m\.user_id = auth\.uid\(\)/i);
@@ -34,14 +35,16 @@ test('month and year in Vancouver and database decides sort order',()=>{
   assert.match(sql,/row_number\(\) OVER/);
 });
 
-test('workspace displays compact leaderboard with both period and rank controls',()=>{
+test('dedicated brokerage leaderboard has both period and rank controls',()=>{
   assert.match(workspace,/import AgentLeaderboard from '\.\/agent-leaderboard';/);
-  assert.match(workspace,/<AgentLeaderboard userId=\{userId\}\/>/);
+  assert.match(workspace,/page==='Leaderboard'&&hasBrokerage&&<AgentLeaderboard userId=\{user\.id\}/);
+  assert.match(home,/name:'Leaderboard'/);
+  assert.match(home,/!independentAgent\|\|!\['Transactions','Leaderboard'\]\.includes\(m\.name\)/);
   assert.match(page,/Monthly/);
   assert.match(page,/Yearly/);
   assert.match(page,/Volume/);
   assert.match(page,/Sales/);
-  assert.match(page,/qualifiedRows\.slice\(0,5\)/);
+  assert.match(page,/const visible=qualifiedRows/);
   assert.match(page,/getSupabase\(\)/);
   assert.match(page,/\.rpc\('rv_brokerage_sales_leaderboard'/);
 });

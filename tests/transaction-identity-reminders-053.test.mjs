@@ -5,7 +5,9 @@ const root = new URL('../', import.meta.url);
 const file = name=>readFileSync(new URL(name,root),'utf8');
 test('opened transaction identifies its assigned Realtor from central profile',()=>{
  const src=file('app/transactions.tsx');
- assert.match(src,/Assigned Realtor:/);
+ assert.match(src,/Realtor identity throughout transaction/);
+ assert.match(src,/Realtor: \{fileOwnerName/);
+ assert.match(src,/profileQuery=db\.from\('office_agents'\)\.select\('full_name'\)\.eq\('user_id',owner\)/);
  assert.match(src,/from\('office_agents'\)/);
  assert.match(src,/setFileOwnerName\(profile\.data\.full_name\.trim\(\)\)/);
 });

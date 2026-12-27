@@ -11,7 +11,7 @@ const sql=read('supabase/045_agent_and_brokerage_home.sql');
 
 test('editable quote has no motivation heading and reminder button is renamed',()=>{
  assert.match(personal,/quoteEditing\?<form/);
- assert.match(personal,/Edit your dashboard quote/);
+ assert.match(personal,/Edit the displayed quote directly/);
  assert.doesNotMatch(personal,/My motivation/);
  assert.match(personal,/\+ Add reminder/);
  assert.doesNotMatch(personal,/\+ Add date/);
@@ -29,10 +29,17 @@ test('brokerage goal uses existing secure brokerage leaderboard',()=>{
  assert.match(home,/brokerageHome=\{isBrokerageAdmin\}/);
  assert.match(home,/brokerageId=\{brokerageId\}/);
 });
-test('five categories include completed reminders and stay collapsed by default',()=>{
- for(const s of ['Reminders','Upcoming','Activity','Clients','Completed'])assert.match(personal,new RegExp(`label:'${s}'`));
+test('three dashboard tabs keep completed reminders accessible without adding a fourth category',()=>{
+ for(const label of ['Notifications','Upcoming Dates','Reminder Dates'])assert.ok(personal.includes("label:'"+label+"'"));
+ assert.match(personal,/entries\.filter\(x=>!x\.completed\)/);
+ assert.match(personal,/completedReminderItems:InboxItem\[\]=entries\.filter\(x=>x\.completed\)/);
+ assert.match(personal,/history:\{label:'Completed reminders',items:completedReminderItems/);
+ assert.match(personal,/count:reminderItems\.length,items:reminderItems/);
+ assert.match(personal,/completed:!editing\.completed/);
+ assert.match(personal,/editing\.completed\?'Reopen reminder':'Mark completed'/);
  assert.match(inbox,/useState<InboxKey\|null>\(null\)/);
- assert.match(inbox,/\|'completed';/);
+ assert.match(inbox,/setShowHistory\(false\)/);
+ assert.match(inbox,/historyActive\?'Back to outstanding reminders'/);
 });
 test('preferences tables have brokerage admin RLS and private agent settings',()=>{
  assert.match(sql,/CREATE TABLE IF NOT EXISTS public\.rv_agent_dashboard_preferences/);
