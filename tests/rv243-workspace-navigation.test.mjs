@@ -22,17 +22,18 @@ test('every module gets only its existing navigation, not the Social Studio fall
  assert.ok(nav('SignVolt').includes('Drafts'));
  assert.ok(!nav('SignVolt').includes('Meta Ads'));
  assert.ok(nav('Transactions').includes('Yearly GST report'));
+ assert.equal(nav('Transactions')[nav('Transactions').indexOf('Yearly GST report')-1],'Agent earnings & fees');
  assert.deepEqual(nav('Open Houses'),['Open Houses']);
  assert.deepEqual(nav('My DDF & Listings'),['My DDF & Listings']);
  assert.deepEqual(nav('Email Centre'),[]);
  assert.deepEqual(nav('Email & Alerts'),['Email Centre','Email & Alerts']);
  assert.deepEqual(nav('Overview'),socialPages);
- assert.deepEqual(nav('My profile & billing'),['My profile & billing','Connected Email Accounts','Appearance & Theme']);
+ assert.deepEqual(nav('My profile & billing'),['My profile & billing','Appearance & Theme']);
 });
 test('same-named CRM and signing sections do not navigate away to a Social Studio page',()=>{
  const pageNav=w.match(/const pageNav=(.*?);\n/)[1];
  const open=w.match(/function openAppNav\(item:string\)\{([\s\S]*?)\n \}/)[1];
- for(const [page,section] of [['CRM','Overview'],['CRM','Automations'],['SignVolt','Drafts'],['Transactions','Listings'],['Overview','Design Studio'],['Email & Alerts','Email Centre']]){
+ for(const [page,section] of [['CRM','Overview'],['CRM','Automations'],['SignVolt','Drafts'],['Transactions','Listings'],['Transactions','Agent earnings & fees'],['Overview','Design Studio'],['Email & Alerts','Email Centre']]){
   const calls=[];
   const f=new Function('page','inSocial','item','navigate','navigateSection','const pageNav='+pageNav+';'+open.replace(' as Page',''));
   f(page,socialPages.includes(page),section,x=>calls.push(['page',x]),x=>calls.push(['section',x]));
