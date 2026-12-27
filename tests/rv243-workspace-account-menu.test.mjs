@@ -31,12 +31,13 @@ test('profile menu invokes exactly the existing navigation and sign-out callback
   assert.match(header, /document.addEventListener\('pointerdown', outside\)/);
 });
 
-test('connected accounts link uses the existing Email Centre route; social connections remain accessible', () => {
-  const pageNav = workspace.match(/const pageNav=(.*?);\n/)[1];
-  const open = workspace.match(/function openAppNav\(item:string\)\{([\s\S]*?)\n \}/)[1];
-  const actions = [];
-  new Function('page','inSocial','item','navigate','navigateSection','const pageNav='+pageNav+';'+open.replace(' as Page',''))('My profile & billing',false,'Connected Email Accounts',x=>actions.push(x),()=>{throw Error('must use existing route')});
-  assert.deepEqual(actions, ['Email Centre']);
+test('email connections are in Email Centre; social connections remain in Social Studio', () => {
+  assert.match(workspace, /page==='My profile & billing'\?\['My profile & billing','Appearance & Theme'\]/);
+  assert.doesNotMatch(workspace, /Connected Email Accounts/);
+  assert.match(workspace, /page==='Email Centre'&&<>[\s\S]*?<RealVoltMail/);
+  const mail = read('app/rv-mail.tsx');
+  assert.match(mail, /f==='Settings'\?'Email Settings':f/);
+  assert.match(mail, /<MailSettings182K1/);
   assert.match(workspace, /const pages=\[[^\n]*'Connections'/);
   assert.match(workspace, /page==='Connections'&&<MetaConnections/);
 });
