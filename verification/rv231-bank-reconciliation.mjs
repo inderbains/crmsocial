@@ -95,6 +95,69 @@ try{
  assert.deepEqual(Object.values(signed),['Approved',X,'XY','Managing broker','Sole administrator','Sole administrator performed review']);pass('sole managing-broker review audited with actor initials capacity and reason');
  assert.equal(Number(await val("select count(*) from public.office_reconciliations where account_id=$1",[soloAccount])),1);pass('sole admin approval locks reconciliation');
  await reject('duplicate approval prohibited',()=>q("select public.rv231_approve_office_reconciliation($1,'XY','Managing broker',true,'Sole administrator')",[soloReview]),/Prepared reconciliation/);
+ // Install the prospective safeguards only after exercising the original regression suite.
+ await db.exec('RESET ROLE');
+ // The disposable legacy schema predates the live Clerk-aware identity helper.
+ await db.exec("DO $$ BEGIN IF to_regprocedure('public.rv_policy_user_uuid()') IS NULL THEN EXECUTE 'CREATE FUNCTION public.rv_policy_user_uuid() RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT auth.uid() $f$'; END IF; END $$;");
+ await db.exec(read('supabase/248_statement_evidence_and_archive.sql'));
+ await db.exec(read('supabase/248_statement_evidence_and_archive.sql')); // retry-safe
+ const newAdmin='10000000-0000-0000-0000-000000000048',newOffice='20000000-0000-0000-0000-000000000048';
+ await q("insert into auth.users(id,email) values($1,'synthetic-248@example.test')",[newAdmin]);
+ await q("insert into public.brokerages(id,name) values($1,'Synthetic evidence brokerage')",[newOffice]);
+ await q("insert into public.brokerage_members(user_id,brokerage_id,role) values($1,$2,'admin')",[newAdmin,newOffice]);
+ await act(newAdmin);
+ const evAccount=await val("insert into public.office_bank_accounts(brokerage_id,name,kind,opening_date) values($1,'Evidence general','Operating',current_date-30) returning id",[newOffice]);
+ const evTrust=await val("insert into public.office_bank_accounts(brokerage_id,name,kind,opening_date) values($1,'Evidence trust','Trust',current_date-30) returning id",[newOffice]);
+ const evPath=newOffice+'/'+evAccount+'/original.pdf',trustPath=newOffice+'/'+evTrust+'/original.pdf';
+ const evId=await val("insert into public.office_bank_statements(brokerage_id,account_id,period_end,storage_path,filename) values($1,$2,current_date-1,$3,'original.pdf') returning id",[newOffice,evAccount,evPath]);
+ const prepare=(acct,balance,stmtId,confirm)=>val("select public.rv248_prepare_office_reconciliation($1,current_date-1,$2,$3,$4,'Synthetic evidence test')",[acct,balance,stmtId,confirm]);
+ await reject('old preparation cannot bypass evidence',()=>q("select public.prepare_office_reconciliation($1,current_date-1,0,'')",[evAccount]),/permission denied/);
+ const eLedger=await ledger(evAccount,null,500,'Synthetic deposit');const eBank=await bank(evAccount,500,'Synthetic bank deposit');await match(eBank,eLedger);
+ await reject('missing statement object blocks preparation',()=>prepare(evAccount,500,evId,true),/original PDF bank statement/);
+ await q("insert into storage.objects(bucket_id,name) values('office-bank-statements',$1)",[evPath]);
+ assert.equal(Number(await val("select count(*) from storage.objects where bucket_id='office-bank-statements' and name=$1",[evPath])),1);pass('own brokerage can retain and view original PDF');
+ await reject('explicit ending balance confirmation required',()=>prepare(evAccount,500,evId,false),/Confirm the ending balance/);
+ await reject('foreign account evidence cannot be substituted',()=>prepare(evTrust,0,evId,true),/original PDF bank statement/);
+ await reject('bank statement and ledger must balance',()=>prepare(evAccount,499,evId,true),/differs from ledger/);
+ await act(X);
+ assert.equal(Number(await val("select count(*) from storage.objects where bucket_id='office-bank-statements' and name=$1",[evPath])),0);pass('foreign brokerage cannot view bank statement despite legacy permissive policy');
+ await reject('foreign brokerage cannot upload into private statement path',()=>q("insert into storage.objects(bucket_id,name) values('office-bank-statements',$1)",[newOffice+'/'+evAccount+'/foreign.pdf']),/row-level security/);
+ await reject('foreign brokerage cannot prepare statement review',()=>prepare(evAccount,500,evId,true),/Brokerage admin/);
+ await act(newAdmin);
+ const er=await prepare(evAccount,500,evId,true);
+ assert.equal(await val("select rv248_statement_id from public.office_reconciliation_reviews where id=$1",[er]),evId);pass('prepared review links the original statement and confirmed balance');
+ await reject('old approval cannot bypass reviewer attestation',()=>q("select public.approve_office_reconciliation($1)",[er]),/permission denied/);
+ await q("select public.rv231_approve_office_reconciliation($1,'QA','Managing broker',true,'Synthetic sole reviewer only')",[er]);pass('confirmed evidence allows authorized broker approval');
+ await reject('cannot lock until every active account is approved',()=>q("select public.lock_office_period(current_date-1)"),/Reconcile every active/);
+ await q("insert into storage.objects(bucket_id,name) values('office-bank-statements',$1)",[trustPath]);
+ const zeroStmt=await val("insert into public.office_bank_statements(brokerage_id,account_id,period_end,storage_path,filename) values($1,$2,current_date-1,$3,'zero-activity.pdf') returning id",[newOffice,evTrust,trustPath]);
+ const zr=await prepare(evTrust,0,zeroStmt,true);
+ await q("select public.rv231_approve_office_reconciliation($1,'QA','Managing broker',true,'Synthetic sole reviewer only')",[zr]);pass('genuine zero-activity statement approved with original PDF');
+ await q("select public.lock_office_period(current_date-1)");
+ assert.equal(await val("select locked from public.office_periods where brokerage_id=$1 and period_end=current_date-1",[newOffice]),true);pass('period locks with every original statement linked');
+ // Update only a synthetic external-deposit sale to demonstrate the archive gate.
+ await act(A);
+ const external='40000000-0000-0000-0000-000000000001';
+ await reject('unpaid external sale cannot archive',()=>q("select public.rv_tx_action($1,'archive',null,null,'')",[external]),/Verify final documents and record agent payment first/);
+ await db.exec("RESET ROLE; SET session_replication_role=replica;");
+ const ep='90000000-0000-0000-0000-000000000048',lp='80000000-0000-0000-0000-000000000048';
+ await q("insert into public.office_ledger(id,brokerage_id,account_id,deal_id,entry_date,description,amount,reference) values($1,$2,'30000000-0000-0000-0000-000000000002',$3,current_date-1,'Synthetic external commission payout',-16000,'QA')",[lp,office,external]);
+ await q("insert into public.agent_payouts(id,brokerage_id,profile_id,deal_id,gross,gst,deductions,net,snapshot,status,authorized_by,paid_date,ledger_id) values($1,$2,'50000000-0000-0000-0000-000000000001',$3,16000,0,0,16000,'{}','Paid',$4,current_date-1,$5)",[ep,office,external,A,lp]);
+ await q("insert into public.deal_requirements(deal_id,label,rv_phase,rv_required,verified) values($1,'Closing addendum (if applicable)','completion',false,false) on conflict(deal_id,label) do nothing",[external]);
+ await db.exec("SET session_replication_role=origin");
+ await act(A);
+ await reject('unverified mandatory document still blocks archiving',()=>q("select public.rv_tx_action($1,'archive',null,null,'')",[external]),/Verify final documents and record agent payment first/);
+ await db.exec("RESET ROLE; SET session_replication_role=replica;");
+ await q("update public.deal_requirements set verified=true,document_id='70000000-0000-0000-0000-000000000001' where deal_id=$1 and rv_required and not rv_waived",[external]);
+ const finalPath='rv-system/'+external+'/completion/commission-'+ep+'.pdf';
+ await q("insert into public.deal_documents(deal_id,name,path) values($1,'Synthetic commission statement.pdf',$2)",[external,finalPath]);
+ await q("insert into storage.objects(bucket_id,name) values('transaction-files',$1)",[finalPath]);
+ await db.exec("SET session_replication_role=origin");
+ await act(A);
+ await q("select public.rv_tx_action($1,'archive',null,null,'')",[external]);
+ assert.equal(await val("select rv_stage from public.deal_files where id=$1",[external]),'Archived');
+ assert.equal(Number(await val("select count(*) from public.deal_requirements where deal_id=$1 and label='Closing addendum (if applicable)' and not verified and document_id is null",[external])),1);pass('paid external sale archives with optional missing addendum');
  console.log('SUCCESS '+passed+' new database checks');
 }catch(e){console.error('FAILED',e.message,e.detail||'',e.where||'');process.exitCode=1}
 finally{await db.close()}
+
