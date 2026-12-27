@@ -1,0 +1,23 @@
+.page { min-height: 100vh; background: #f5f7f2; color: #193e32; }
+.header, .main { width: min(920px,calc(100% - 40px)); margin: 0 auto; }
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; height: auto; min-height: 76px; padding: 15px 0; border-bottom: 1px solid #d8e1d8;
+}
+.header a, .main a { color: #193e32; font-weight: 650; text-underline-offset: 3px; }
+.main { padding: 40px 0 56px; }
+.main h1 { margin: 0 0 26px; font-size: clamp(30px,5vw,44px); line-height: 1.15; letter-spacing: -.04em; }
+.section {
+  margin: 0 0 15px; padding: clamp(18px,3vw,27px); background: white;
+  border: 1px solid #dce4db; border-radius: 14px; scroll-margin-top: 20px;
+}
+.section h2 { margin: 0 0 14px; font-size: 20px; color: #193e32; }
+.section p, .answers dd { margin: 0 0 12px; color: #53695c; font-size: 15px; line-height: 1.65; }
+.section p:last-child, .answers dd:last-child { margin-bottom: 0; }
+.answers { margin: 0; }
+.answers dt { font-weight: 700; font-size: 15px; margin: 16px 0 5px; }
+.answers dt:first-child { margin-top: 0; }
+@media (max-width: 540px) {
+  .header,.main { width: calc(100% - 28px); }
+  .main { padding-top: 26px; }
+}

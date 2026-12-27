@@ -8,6 +8,7 @@ import {
 import {getSupabase} from '@/lib/supabase';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
+import RealVoltFooter from '@/components/rv-brand/RealVoltFooter';
 import {HomepageShowcase, ProductScene, ScrollMotion} from './TechnologyShowcase';
 
 type AuthMode = 'login' | 'signup' | 'reset';
@@ -283,13 +284,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
           </div>
         </section>
       </main>
-      <footer className={styles.footer}>
-        <div className={styles.maxWidth}>
-          <div className={styles.footerBrand}><RealVoltLogo size="small" onDark/></div>
-          <span className={styles.footerLinks}><a href="#platform">Platform</a><a href="#solutions">Solutions</a><a href="#pricing">Plans</a><a href="/login/">Log in</a></span>
-          <a href="#top">Back to top ↑</a>
-        </div>
-      </footer>
+      <RealVoltFooter variant="public"/>
       </div>
 
       {authDialog}
