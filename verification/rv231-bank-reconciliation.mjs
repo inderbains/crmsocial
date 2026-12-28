@@ -157,6 +157,31 @@ try{
  await q("select public.rv_tx_action($1,'archive',null,null,'')",[external]);
  assert.equal(await val("select rv_stage from public.deal_files where id=$1",[external]),'Archived');
  assert.equal(Number(await val("select count(*) from public.deal_requirements where deal_id=$1 and label='Closing addendum (if applicable)' and not verified and document_id is null",[external])),1);pass('paid external sale archives with optional missing addendum');
+ // Regressions for #249: keep references and require explicit release approval on external payouts.
+ await db.exec('RESET ROLE');
+ await db.exec(read('supabase/249_external_payout_release_and_bank_references.sql'));
+ await db.exec(read('supabase/249_external_payout_release_and_bank_references.sql'));
+ await act(A);
+ const refAccount=await val("insert into public.office_bank_accounts(brokerage_id,name,kind,opening_date) values($1,'Reference test','Operating',current_date-30) returning id",[office]);
+ const manualLine=await val("select public.add_office_bank_line($1,current_date-1,'Reference manual',25,'QA-MANUAL-249')",[refAccount]);
+ assert.equal(await val("select reference from public.office_bank_lines where id=$1",[manualLine]),'QA-MANUAL-249');pass('manual bank reference retained');
+ const refStatement=await val("insert into public.office_bank_statements(brokerage_id,account_id,period_end,storage_path,filename) values($1,$2,current_date-1,$3,'reference.pdf') returning id",[office,refAccount,office+'/'+refAccount+'/reference.pdf']);
+ const refRows=JSON.stringify([{source_index:0,date,amount:75,description:'Reference PDF',reference:'QA-PDF-249'}]);
+ assert.equal(await val("select public.import_office_statement_rows($1,$2::jsonb)",[refStatement,refRows]),1);
+ assert.equal(await val("select reference from public.office_bank_lines where account_id=$1 and amount=75",[refAccount]),'QA-PDF-249');
+ assert.equal(await val("select public.import_office_statement_rows($1,$2::jsonb)",[refStatement,refRows]),0);pass('PDF reference retained without duplicating rows');
+ // Re-seed only the synthetic completed sale and payout from the #248 fixture.
+ await db.exec("RESET ROLE; SET session_replication_role=replica;");
+ await q("update public.deal_files set rv_stage='Completed' where id=$1",[external]);
+ await q("update public.agent_payouts set status='Authorized',paid_date=null,ledger_id=null where id=$1",[ep]);
+ await q("delete from public.rv_commission_release_approvals where payout_id=$1",[ep]);
+ await db.exec("SET session_replication_role=origin");
+ await act(A);
+ await reject('external payout cannot become paid without document release approval',()=>q("select public.mark_agent_payout_paid($1,'30000000-0000-0000-0000-000000000002',current_date,'QA249')",[ep]),/Review and approve all required compliance documents before commission release/);
+ assert.equal(await val("select status from public.agent_payouts where id=$1",[ep]),'Authorized');pass('failed external payout stays authorized');
+ await q("select public.rv_approve_commission_release($1)",[ep]);
+ await q("select public.mark_agent_payout_paid($1,'30000000-0000-0000-0000-000000000002',current_date,'QA249')",[ep]);
+ assert.equal(await val("select status from public.agent_payouts where id=$1",[ep]),'Paid');pass('approved external payout can be paid normally');
  console.log('SUCCESS '+passed+' new database checks');
 }catch(e){console.error('FAILED',e.message,e.detail||'',e.where||'');process.exitCode=1}
 finally{await db.close()}
