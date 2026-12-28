@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('external deposit payout release guard is a database trigger with no historical rewrite',()=>{const sql=read('supabase/249_external_payout_release_and_bank_references.sql');assert.match(sql,/CREATE TRIGGER rv249_external_payout_release BEFORE INSERT OR UPDATE OF status/);assert.match(sql,/deposit_holder='other_brokerage'/);assert.match(sql,/public\.rv_release_gate_status\(OLD\.id\)->>'approved'/);assert.match(sql,/OLD\.status IS DISTINCT FROM 'Authorized'/);assert.doesNotMatch(sql,/UPDATE public\.agent_payouts SET/);});
+test('bank references are stored without changing existing duplicate fingerprints',()=>{const sql=read('supabase/249_external_payout_release_and_bank_references.sql'),ui=read('app/back-office.tsx');assert.match(sql,/ADD COLUMN IF NOT EXISTS reference text NOT NULL DEFAULT ''/);assert.match(sql,/v_fingerprint,v_ref\)/);assert.match(sql,/'manual:'\|\|gen_random_uuid\(\)::text,trim\(coalesce\(p_reference,''\)\)/);assert.match(ui,/reference:v\.reference\|\|'',fingerprint/);assert.match(ui,/JSON\.stringify\(\[v\.date,v\.description,Number\(v\.amount\),v\.reference\|\|''\]\)/);});
