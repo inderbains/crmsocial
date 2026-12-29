@@ -30,8 +30,18 @@ export default function HelpPage() {
           <dd>Brokerage agents can open Transactions for Agent earnings & fees and the Yearly GST report. Independent agents keep billing in their profile.</dd>
         </dl>
       </section>
+      <section className={styles.section} aria-labelledby="tutorials">
+        <h2 id="tutorials">Getting started guides</h2>
+        <div className={styles.guides}>
+          <article><h3>Set up your workspace</h3><ol><li>Open My workspace and follow the getting started checklist.</li><li>Open My profile &amp; billing to complete your details and branding.</li><li>Brokerage administrators can invite agents from Back Office → Agent Management.</li></ol></article>
+          <article><h3>Build your CRM</h3><ol><li>Open CRM and select All Contacts.</li><li>Add a new contact and set their stage.</li><li>Use Follow-ups to schedule the next action.</li></ol><video controls preload="none" poster="/realvolt-workspace-poster.webp" aria-label="CRM product overview video" src="/realvolt-crm-motion.mp4"/><p>CRM product overview</p></article>
+          <article><h3>Manage a transaction</h3><ol><li>Open Transactions and create a listing or sale.</li><li>Complete required dates and upload the relevant documents.</li><li>Submit the completed package to your brokerage for review. Upcoming milestones appear in your workspace.</li></ol><video controls preload="none" aria-label="Transactions product overview video" src="/realvolt-transactions-motion.mp4"/><p>Transactions product overview</p></article>
+          <article><h3>Request a signature</h3><ol><li>Open SignVolt and prepare a document.</li><li>Add signers and place signature fields.</li><li>Send the signing request and track its status.</li></ol><video controls preload="none" aria-label="SignVolt product overview video" src="/realvolt-signvolt-motion.mp4"/><p>SignVolt product overview</p></article>
+        </div>
+      </section>
       <section className={styles.section} id="contact">
         <h2>Contact Support</h2>
+        <p>Signed-in users can open My workspace → Help &amp; Support → Support tickets to report a problem, ask a question or track a response.</p>
         <p>Email <a href={realVoltSupportLink('RealVolt support request')}>{realVoltSupportEmail}</a> for platform support. Do not send passwords, verification codes or client documents by email.</p>
         <p>For brokerage-managed account invitations, office access or transaction approvals, contact your brokerage administrator.</p>
       </section>

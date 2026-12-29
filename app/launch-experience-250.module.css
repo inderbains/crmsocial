@@ -1,0 +1,23 @@
+.wrap { display:grid; gap:12px; margin:22px 0; }
+.head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+.head h2 { margin:0 0 5px; font-size:20px; }
+.head p, .muted { margin:0; color:inherit; opacity:.76; font-size:13px; line-height:1.5; }
+.progress { height:7px; overflow:hidden; border-radius:20px; background:#a2a2a233; margin:12px 0; }
+.progress span { display:block; height:100%; background:#22825e; }
+.steps { display:grid; gap:8px; }
+.step { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #a2a2a233; flex-wrap:wrap; }
+.step > div { flex:1; min-width:145px; }
+.step strong { font-size:14px; }
+.step p { margin:3px 0 0; font-size:13px; opacity:.78; }
+.check { color:#22825e; font-size:19px; min-width:26px; text-align:center; }
+.form { display:grid; gap:12px; margin-top:16px; }
+.form label { display:grid; gap:6px; font-size:13px; font-weight:650; }
+.form input,.form textarea,.form select { width:100%; font:inherit; color:inherit; background:transparent; border:1px solid #8888; border-radius:8px; padding:10px; }
+.form select option { color:#222; background:#fff; }
+.form textarea { resize:vertical; min-height:100px; }
+.tickets { display:grid; gap:10px; margin-top:14px; }
+.ticket { border:1px solid #8884; border-radius:10px; padding:12px; overflow-wrap:anywhere; }
+.ticket h3 { margin:0 0 7px; font-size:16px; }
+.ticket p { white-space:pre-wrap; font-size:14px; }
+.error { color:#bd3b32; font-size:14px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }

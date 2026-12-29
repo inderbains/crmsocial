@@ -3,6 +3,7 @@ import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {brokerageDay} from '../lib/listing-status';
+import {partitionDealReminders,reminderKey,type DealReminder} from '../lib/rv250-deal-reminders';
 import SmartInbox037,{type InboxTab,type InboxItem} from './SmartInbox037';
 import styles from './SmartInbox037.module.css';
 
@@ -24,6 +25,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
 
  const db=database??getSupabase()!;
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
+ const [dealReminders,setDealReminders]=useState<DealReminder[]>([]),[dealReminderError,setDealReminderError]=useState('');
  const [signNotices,setSignNotices]=useState<SignNotice[]>([]),[unreadSignCount,setUnreadSignCount]=useState(0);
  const [mailNotices,setMailNotices]=useState<MailNotice[]>([]),[unreadMailCount,setUnreadMailCount]=useState(0);
  const [noticeDeals,setNoticeDeals]=useState<Record<string,NoticeDeal>>({});
@@ -100,18 +102,20 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   // Agents see their own dates; brokerage admins see their brokerage's dates.
   const txDateQuery=db.from('rv_tx_summary').select('id,address,kind,display_status,next_date')
     .not('next_date','is',null).neq('review_status','Draft').order('next_date').limit(80);
-  const [p,t,n,task]=await Promise.all([
+  const [p,t,n,task,milestones]=await Promise.all([
    db.from('agent_personal_dates').select('id,title,event_date,notes,completed').eq('user_id',userId).order('event_date').limit(100),
    brokerageHome&&brokerageId?txDateQuery.eq('brokerage_id',brokerageId):txDateQuery.eq('user_id',userId),
    db.from('rv_transaction_notifications').select('id,deal_id,message,created_at,read_at')
     .eq('recipient_id',userId).is('read_at',null).order('created_at',{ascending:false}).limit(100),
    db.from('crm_tasks').select('id,contact_id,title,due_date,completed').eq('user_id',userId)
     .eq('completed',false).not('due_date','is',null).order('due_date').limit(80),
+   independentAgent||database?Promise.resolve({data:[],error:null}):db.rpc('rv250_deal_reminders'),
   ]);
   if(p.error)setError('Personal reminders unavailable. Check your workspace setup.');
   else {setEntries((p.data||[]) as Entry[]);setError('')}
   if(!t.error)setDates((t.data||[]) as TxDate[]);
   if(!task.error)setTasks((task.data||[]) as Task[]);
+  if(milestones.error){setDealReminders([]);setDealReminderError('Automatic deal reminders unavailable.');}else{setDealReminders((milestones.data||[]) as DealReminder[]);setDealReminderError('')}
   if(!n.error){
    const rows=(n.data||[]) as Notice[];
    setNotices(rows);
@@ -121,7 +125,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
     if(!a.error)setNoticeDeals(Object.fromEntries(((a.data||[]) as NoticeDeal[]).map(x=>[x.id,x])));
    }else setNoticeDeals({});
   }
- },[db,userId,brokerageHome,brokerageId]);
+ },[db,userId,brokerageHome,brokerageId,independentAgent,database]);
  useEffect(()=>{void load();const tick=setInterval(()=>{setToday(brokerageDay());void load()},15000);const focus=()=>void load();window.addEventListener('focus',focus);
   const subscription=database?null:db.channel(`rv037-agent-notices-${userId}`).on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},()=>void load()).subscribe();
   return()=>{clearInterval(tick);window.removeEventListener('focus',focus);if(subscription)void db.removeChannel(subscription)};
@@ -224,13 +228,17 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  notificationItems.sort((a,b)=>Date.parse(b.occurredAt||'1970-01-01')-Date.parse(a.occurredAt||'1970-01-01'));
  const notificationCount=notificationItems.length+(mailEnabled?Math.max(0,unreadMailCount-emailItems.length):0)+(signEnabled?Math.max(0,unreadSignCount-signingItems.length):0);
  // Dates in Upcoming are property and transaction deadlines, not reminder tasks.
- const upcomingItems:InboxItem[]=(independentAgent?[]:dates).filter(x=>x.next_date&&x.next_date>=today).map(x=>({
-  id:'tx-'+x.id,title:`${nextDateTitle(x)} · ${dateLabel(x.next_date!)}`,
-  detail:x.address,onOpen:()=>openDeal(x.id)
+ const {originalKeys:ownMilestoneKeys,reminders:autoReminders,upcoming:autoUpcoming}=partitionDealReminders(independentAgent?[]:dealReminders,today);
+ const openOwnDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:false}}));
+ const labelMilestone=(x:DealReminder)=>({id:'milestone-'+x.deal_id+'-'+x.milestone,title:x.milestone,detail:x.address+(x.due_on?' · '+(x.due_on<today?'Overdue — ':'')+dateLabel(x.due_on):' · '+x.missing_count+' missing'),onOpen:()=>openOwnDeal(x.deal_id)} as InboxItem);
+ const upcomingTxItems=(independentAgent?[]:dates).filter(x=>x.next_date&&x.next_date>=today&&!ownMilestoneKeys.has(reminderKey(x.id,x.next_date!,nextDateTitle(x)))).map(x=>({
+  date:x.next_date!,item:{id:'tx-'+x.id,title:`${nextDateTitle(x)} · ${dateLabel(x.next_date!)}`,detail:x.address,onOpen:()=>openDeal(x.id)} as InboxItem
  }));
+ const upcomingItems:InboxItem[]=[...upcomingTxItems,...autoUpcoming.map(x=>({date:x.due_on!,item:labelMilestone(x)}))].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.item);
  // All unfinished personal reminders and dated CRM follow-ups stay here,
  // including overdue dates. They are not repeated in Upcoming.
  const reminderItems:InboxItem[]=[
+  ...autoReminders.map(x=>({date:x.due_on||today,item:labelMilestone(x)})),
   ...entries.filter(x=>!x.completed).map(x=>({
    date:x.event_date,item:{id:'date-'+x.id,title:x.title,detail:`${x.event_date<today?'Overdue · ':''}Reminder · ${dateLabel(x.event_date)}`,onOpen:()=>setEditing({...x})} as InboxItem
   })),
@@ -246,6 +254,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   {key:'reminders',label:'Reminder Dates',count:reminderItems.length,items:reminderItems,empty:'No outstanding reminders.',history:{label:'Completed reminders',items:completedReminderItems,empty:'No completed reminders.'}},
  ];
  return <><section className={styles.personalCard} aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
+  {dealReminderError&&<p className="hint" role="status">{dealReminderError}</p>}
   <div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>
   <div className={styles.personalMain}>
    <div className={styles.personalLeft}>
