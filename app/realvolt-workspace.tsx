@@ -95,7 +95,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
  if(params.has('brokerageMail')&&authorizedAdmin){setPage('Back Office');setSectionView('Brokerage Mailbox');notify(params.get('brokerageMail')==='connected'?'Brokerage mailbox connected.':'Brokerage connection failed.');}
  else if(params.has('mail')){setPage('Email Centre');notify(params.get('mail')==='failed'?'Mailbox connection failed. Try again.':'Connect or review your email account.');}
  else if(params.has('onboard'))setPage('My profile & billing');
- else if(params.has('meta')){setPage('Connections');notify(params.get('meta')==='connected'?'Meta authorization returned. Verify your available accounts below.':'Meta authorization did not complete. Review your connection settings.');}
+ else if(params.has('meta')||params.has('google_ads')){const office=params.has('meta')&&params.get('meta_scope')==='brokerage'&&authorizedAdmin;setPage(office?'Back Office':'Connections');setSectionView(office?'Office Meta Accounts':'Overview');}
  setReady(true);};
  db.auth.getSession().then(({data,error})=>{if(!mounted)return;if(error){setAuthError(error.message);setReady(true)}else void sync(data.session?.user||null)});
  const {data}=db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY')setRecovery(true);if(event==='SIGNED_OUT'||(session&&session.user.id!==currentUser.current)){void sync(session?.user||null);}});return()=>{mounted=false;generation.current++;data.subscription.unsubscribe()};
@@ -162,6 +162,17 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
   const saved=window.history.state?.realvoltWorkspace as {userId?:string;page?:Page;section?:string}|undefined;
   const callback=new URLSearchParams(window.location.search);
   if(callback.has('mail')||callback.has('brokerageMail')){const target:Page=callback.has('brokerageMail')&&isBrokerageAdmin?'Back Office':'Email Centre';const section=target==='Back Office'?'Brokerage Mailbox':'Overview';setPage(target);setSectionView(section);callback.delete('mail');callback.delete('brokerageMail');const url=window.location.pathname+(callback.size?'?'+callback.toString():'')+window.location.hash;window.history.replaceState({...window.history.state,realvoltWorkspace:{userId:user.id,page:target,section}},'',url);}
+  else if(callback.has('meta')||callback.has('google_ads')){
+   const meta=callback.has('meta'),office=meta&&callback.get('meta_scope')==='brokerage'&&isBrokerageAdmin;
+   const status=callback.get(meta?'meta':'google_ads');const provider=meta?'Meta':'Google Ads';
+   const target:Page=office?'Back Office':'Connections',section=office?'Office Meta Accounts':'Overview';
+   setPage(target);setSectionView(section);
+   notify(status==='connected'?`${provider} authorization returned. Verify your available accounts below.`:`${provider} authorization did not complete. Review your connection settings.`);
+   callback.delete('meta');callback.delete('meta_scope');callback.delete('google_ads');
+   const hash=window.location.hash==='#_=_'?'':window.location.hash;
+   const url=window.location.pathname+(callback.size?'?'+callback.toString():'')+hash;
+   window.history.replaceState({...window.history.state,realvoltWorkspace:{userId:user.id,page:target,section}},'',url);
+  }
   else if(saved?.userId===user.id&&saved.page){
    const permitted=!(saved.page==='Back Office'&&!isBrokerageAdmin)&&!(!hasBrokerage&&['Transactions','Leaderboard'].includes(saved.page));
    setPage(permitted?saved.page:'My workspace');
