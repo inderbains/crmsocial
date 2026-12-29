@@ -27,8 +27,11 @@ const cors={
  'Cache-Control':'no-store',
 };
 const json=(payload:unknown,status=200)=>new Response(JSON.stringify(payload),{status,headers:cors});
-const safeUrl=(param:string)=>{const u=new URL(appUrl);u.searchParams.set('meta',param);return u.toString()};
-const redirect=(status:string)=>Response.redirect(safeUrl(status),302);
+const redirect=(status:string,scope?:'agent'|'brokerage')=>{
+ const u=new URL('/workspace/',siteOrigin());u.searchParams.set('meta',status);
+ if(scope==='brokerage')u.searchParams.set('meta_scope','brokerage');
+ return new Response(null,{status:303,headers:{Location:u.toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+};
 const graphBase=`https://graph.facebook.com/${apiVersion}`;
 async function graph(path:string,token:string,params:Record<string,string>={}){
  const u=new URL(`${graphBase}/${path.replace(/^\//,'')}`);
@@ -123,8 +126,8 @@ async function callback(req:Request){
  // Single-use state; consume before Meta exchange.
  const {data:state,error:stateErr}=await db.from('rv_meta_oauth_states').delete().eq('state_hash',stateHash).select('owner_user_id,connection_scope,brokerage_id,expires_at').maybeSingle();
  if(stateErr||!state||new Date(state.expires_at).getTime()<Date.now())return redirect('expired');
- if(!await activeUser(state.owner_user_id))return redirect('unauthorized');
- if(state.connection_scope==='brokerage'&&(!state.brokerage_id||!await officeAllowed(state.owner_user_id,state.brokerage_id)))return redirect('unauthorized');
+ if(!await activeUser(state.owner_user_id))return redirect('unauthorized',state.connection_scope);
+ if(state.connection_scope==='brokerage'&&(!state.brokerage_id||!await officeAllowed(state.owner_user_id,state.brokerage_id)))return redirect('unauthorized',state.connection_scope);
  try{
   const exchange=new URL(`${graphBase}/oauth/access_token`);
   exchange.search=new URLSearchParams({client_id:appId,client_secret:appSecret,redirect_uri:callbackUrl,code:url.searchParams.get('code')!}).toString();
@@ -162,8 +165,8 @@ async function callback(req:Request){
    p_expiry:new Date(Date.now()+expires*1000).toISOString(),p_assets:assets
   });
   if(saveError)throw Error('Could not save Meta connection');
-  return redirect('connected');
- }catch(e){console.error('Meta connection failed');return redirect('failed')}
+  return redirect('connected',state.connection_scope);
+ }catch(e){console.error('Meta connection failed');return redirect('failed',state.connection_scope)}
 }
 Deno.serve(async req=>{
  try{
