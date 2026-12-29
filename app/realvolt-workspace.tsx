@@ -11,6 +11,7 @@ import DesignCanvas from './design-canvas';
 import PropertyMarketing172 from './property-marketing-172';
 import MetaPublish162,{ScheduledMetaPosts} from './meta-publish-162';
 import WorkspaceHome,{ModuleOverview,type ModuleName} from './workspace-home';
+import LaunchExperience from './launch-experience-250';
 import AgentLeaderboard from './agent-leaderboard';
 import PropertyPages from './property-pages';
 import OpenHouseManager from './open-house-manager';
@@ -272,7 +273,7 @@ export default function Workspace({finishClerkLogout,membershipPilot=false}:{fin
    </div>
   </header>
  {page==='Back Office'&&isBrokerageAdmin&&sectionView!=='Dashboard'&&<div className="actions no-print" style={{margin:'12px 0 16px'}}><button className="btn smallbtn" type="button" onClick={()=>navigateSection('Dashboard')}>← Back to Back Office dashboard</button></div>}
-  {page==='My workspace'&&<WorkspaceHome userId={user.id} onMail={()=>navigate('Email Centre')} onSocial={()=>navigate('Overview')} onDdf={()=>navigate('My DDF & Listings')} onOpenHouses={()=>navigate('Open Houses')} onModule={navigate} isBrokerageAdmin={isBrokerageAdmin} independentAgent={independentAgent} onOpenMail={openNotificationMail} onOpenSignVolt={openNotificationSignVolt} notify={notify}/>}
+  {page==='My workspace'&&<WorkspaceHome userId={user.id} onMail={()=>navigate('Email Centre')} onSocial={()=>navigate('Overview')} onDdf={()=>navigate('My DDF & Listings')} onOpenHouses={()=>navigate('Open Houses')} onModule={navigate} isBrokerageAdmin={isBrokerageAdmin} independentAgent={independentAgent} onOpenMail={openNotificationMail} onOpenSignVolt={openNotificationSignVolt} notify={notify} launchExperience={<LaunchExperience key={user.id} userId={user.id} independentAgent={independentAgent} isBrokerageAdmin={isBrokerageAdmin} onProfile={()=>navigate('My profile & billing')} onCrm={()=>navigate('CRM')} onTransactions={()=>navigate('Transactions')} onBackOffice={()=>navigate('Back Office')} notify={notify}/>}/>}
  {page==='Leaderboard'&&hasBrokerage&&<AgentLeaderboard userId={user.id} onBack={()=>navigate('My workspace')}/>}
  {page==='SignVolt'&&<SignVolt key={user.id} userId={user.id} initialEnvelopeId={notificationSign} view={sectionView} notify={notify}/>}
  {page==='CRM'&&sectionView==='Meta Leads'&&<MetaLeadImport userId={user.id} notify={notify}/>}

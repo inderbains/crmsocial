@@ -21,3 +21,11 @@
   .header,.main { width: calc(100% - 28px); }
   .main { padding-top: 26px; }
 }
+
+.guides { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.guides article { border:1px solid #dce4db; border-radius:12px; padding:14px; min-width:0; }
+.guides h3 { margin:0 0 8px; font-size:16px; }
+.guides ol { padding-left:20px; color:#53695c; font-size:14px; line-height:1.65; }
+.guides video { width:100%; display:block; aspect-ratio:16/9; object-fit:contain; background:#eff3ef; border-radius:8px; }
+.guides video + p { font-size:13px; margin-top:8px; }
+@media(max-width:620px){.guides{grid-template-columns:1fr}}

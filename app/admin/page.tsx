@@ -5,6 +5,7 @@ import styles from './platform.module.css';
 import ManagementPanel from './management-panel';
 import RegistrationApprovals from './registration-approvals';
 import AccountDirectory,{type DirectoryPerson} from './account-directory';
+import LaunchOperations from './launch-operations-250';
 
 type Account = {id:string;email:string|null;account_name:string;brokerage:string|null;brokerage_role:string|null;created_at:string;last_sign_in_at:string|null;verified:boolean;banned:boolean;platform_owner:boolean};
 type Overview = {generated_at:string; stats:Record<string,number>;matching_accounts:number;accounts:Account[];recent_admin_activity:{id:number;action:string;occurred_at:string}[]};
@@ -86,6 +87,7 @@ export default function PlatformAdmin(){
  {phase==='verify'&&<form className={styles.auth} onSubmit={verify}><h1>Check your email</h1><p>Enter the six-digit code sent to your registered platform owner email. It expires after 10 minutes.</p><label>Six-digit email code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/></label><button disabled={busy}>{busy?'Verifying…':'Verify & open dashboard'}</button><button type="button" disabled={busy} onClick={()=>void resend()}>Resend code</button></form>}
  {phase==='dashboard'&&<><div className={styles.heading}><div><h1>Platform overview</h1><p>Account directory and aggregated usage. Private customer content is not available here.</p></div><button disabled={busy} onClick={()=>void refresh()}>Refresh</button></div>
  {data&&<><p className={styles.updated}>Updated {date(data.generated_at)} · Recent sign-ins are not a live online-user count.</p><div className={styles.grid}>{Object.entries(data.stats).map(([k,v])=><div className={styles.stat} key={k}><p>{labels[k]||k}</p><strong>{v.toLocaleString()}</strong></div>)}</div></>}
+ {data&&<LaunchOperations sb={getClient()} refreshKey={data.generated_at}/>}
  {data&&<RegistrationApprovals sb={getClient()} onChange={()=>void refresh(0,'')}/>}
  {data&&<AccountDirectory sb={getClient()} onManage={a=>{setFocused(a);window.requestAnimationFrame(()=>document.getElementById('rv-account-management')?.scrollIntoView({behavior:'smooth',block:'start'}));}} onChange={()=>{setFocused(null);void refresh(0,'');}}/>}
  {data&&<div id="rv-account-management"><ManagementPanel sb={getClient()} accounts={focused?[focused,...data.accounts.filter(a=>a.id!==focused.id)]:data.accounts} focusId={focused?.id}/></div>}
