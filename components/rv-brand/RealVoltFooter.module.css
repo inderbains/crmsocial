@@ -64,3 +64,7 @@
 @media (max-width: 360px) {
   .columns { grid-template-columns: 1fr; }
 }
+
+.workspaceFooter nav button { appearance:none; display:inline-block; border:0; padding:5px 0; margin:0; background:none; color:var(--rv-ui-text,#193e32); font:inherit; cursor:pointer; }
+.workspaceFooter nav button:hover { text-decoration:underline; text-underline-offset:3px; }
+.workspaceFooter nav button:focus-visible { outline:2px solid var(--rv-ui-text,#193e32); outline-offset:3px; border-radius:2px; }
