@@ -4,10 +4,15 @@ import {Facebook,Instagram,Megaphone,Link2,ShieldCheck,RefreshCw,AlertTriangle,C
 import GoogleAds164 from './google-ads-164';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
+import styles from './connections-257.module.css';
 
 type Connection={id:string;owner_user_id:string;connection_scope:'agent'|'brokerage';brokerage_id:string|null;meta_user_name:string;meta_user_id:string;connection_status:string;granted_scopes:string[];connected_at:string};
 type Asset={id:string;connection_id:string;asset_type:'facebook_page'|'instagram_account'|'ad_account';meta_asset_id:string;asset_name:string;status:string;is_default:boolean;extra:Record<string,string>};
-const assetLabels={facebook_page:'Facebook Page',instagram_account:'Instagram professional',ad_account:'Meta Ad Account'};
+const platforms=[
+ {type:'facebook_page',label:'Facebook',description:'Pages for posts',Icon:Facebook,tone:'facebook'},
+ {type:'instagram_account',label:'Instagram',description:'Professional accounts',Icon:Instagram,tone:'instagram'},
+ {type:'ad_account',label:'Meta Ads',description:'Advertising accounts',Icon:Megaphone,tone:'ads'}
+] as const;
 const requiredScopes={facebook_page:'pages_manage_posts',instagram_account:'instagram_content_publish',ad_account:'ads_management'};
 export default function MetaConnections({userId,notify,onOpenAds,initialScope='agent',database,pilotReadOnly=false}:{userId:string;notify:(s:string)=>void;onOpenAds:()=>void;initialScope?:'agent'|'brokerage';database?:SupabaseClient;pilotReadOnly?:boolean}){
  const db=database??getSupabase();
@@ -52,40 +57,71 @@ export default function MetaConnections({userId,notify,onOpenAds,initialScope='a
  async function disconnect(c:Connection){if(!confirm(`Disconnect ${c.meta_user_name||'Meta account'}? This will remove access for connected Pages and ad accounts.`))return;
   await run('disconnect',{connection_id:c.id});}
  const filtered=connections.filter(c=>scope==='agent'?c.connection_scope==='agent'&&c.owner_user_id===userId:c.connection_scope==='brokerage'&&c.brokerage_id===officeId);
- const accountAssets=filtered.flatMap(c=>assets.filter(a=>a.connection_id===c.id&&a.status==='available'));
- if(scope==='brokerage'&&!loading&&!officeId)return <section className="panel"><h2>Brokerage administrator access required</h2><p>This area is available only through Back Office to an authorized brokerage administrator.</p></section>;
- return <>
-  <div className="headrow"><div><h1>Meta Social & Ads Connections</h1><p>One secure connection for Facebook publishing, Instagram publishing, and Meta paid advertising.</p></div><button className="btn" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={16}/> Refresh</button></div>
-  <section className="panel" style={{marginBottom:16}}>
-   <div className="rv-inline" style={{alignItems:'center',justifyContent:'space-between'}}><div><h2>Connection owner</h2><p className="muted">An agent's personal channels and the brokerage's office channels stay separate.</p></div><span className="badge">{scope==='agent'?<><UserCircle2 size={16}/> My Accounts</>:<><Building2 size={16}/> {officeName} — Office Accounts</>}</span></div>
-   <div className="rv-inline" style={{gap:14,marginTop:14,flexWrap:'wrap'}}><span className="badge"><Facebook size={14}/> Facebook Pages</span><span className="badge"><Instagram size={14}/> Instagram Professional</span><span className="badge"><Megaphone size={14}/> Meta Ads Accounts</span></div>
-   <div className="notice" style={{marginTop:16}}><ShieldCheck size={19}/><div><b>Official Meta authorization—no passwords shared.</b><p>RealVolt only discovers assets that Meta grants to this user. Access tokens stay server-side. Manual organic publishing is available as a pilot after setup. Paid campaigns remain disabled.</p></div></div>
-   {error&&<p role="alert" className="notice"><AlertTriangle size={16}/> {error}</p>}
-   <button className="btn primary" disabled={pilotReadOnly||!!busy||!!error||loading||(scope==='brokerage'&&!officeId)} onClick={()=>void run('start',{scope,...(scope==='brokerage'&&officeId?{brokerage_id:officeId}:{})})} style={{marginTop:14}}><Link2 size={17}/>{busy==='start'?'Opening Meta…':`Authorize ${scope==='agent'?'my':'brokerage'} Meta accounts`}</button>
-   <p className="hint">Use authorization to connect or refresh your accounts. No advertising money is spent during connection.</p>
+ const connected=filtered.filter(c=>c.connection_status==='connected');
+ const needsReconnect=filtered.some(c=>c.connection_status!=='connected');
+ const status=loading?'Checking…':error?'Check connection':needsReconnect?'Reconnect needed':connected.length?'Authorized':'Not connected';
+ const statusStyle=loading?styles.neutral:error||needsReconnect?styles.warning:connected.length?styles.success:styles.neutral;
+ if(scope==='brokerage'&&!loading&&!officeId)return <section className="panel"><h2>Brokerage administrator access required</h2><p>This area is available only through Back Office to an authorized brokerage administrator.</p>{error&&<p role="alert">{error}</p>}<button className="btn" onClick={()=>void refresh()}>Try again</button></section>;
+ return <div className={styles.page} data-rv-connections="257">
+  <header className={styles.pageHead}>
+   <div><h1>Connections</h1><p>Manage the social and advertising accounts you use for marketing.</p></div>
+   <button type="button" className={styles.secondary} onClick={()=>void refresh()} disabled={loading||!!busy}><RefreshCw size={16} className={loading?styles.spin:undefined}/> {loading?'Refreshing…':'Refresh Meta'}</button>
+  </header>
+  <div className={styles.scope}>
+   <span className={styles.scopeIcon}>{scope==='agent'?<UserCircle2 size={21}/>:<Building2 size={21}/>}</span>
+   <div><strong>{scope==='agent'?'My accounts':officeName+' — Office accounts'}</strong><p>{scope==='agent'?'Your personal marketing workspace.':'Shared brokerage marketing workspace.'} Agent and office connections are kept separate.</p></div>
+   <span className={styles.scopeTag}>{scope==='agent'?'Personal':'Brokerage'}</span>
+  </div>
+  <section className={styles.panel} aria-labelledby="rv257-meta-title" aria-busy={loading}>
+   <div className={styles.providerHead}>
+    <div className={styles.providerTitle}>
+     <span className={styles.providerIcon+' '+styles.metaMark}><Link2 size={25}/></span>
+     <div><div className={styles.titleLine}><h2 id="rv257-meta-title">Meta accounts</h2><span className={styles.status+' '+statusStyle}>{status}</span></div><p>One connection for Facebook, Instagram and Meta Ads.</p></div>
+    </div>
+    <button type="button" className={styles.primary} disabled={pilotReadOnly||!!busy||!!error||loading||(scope==='brokerage'&&!officeId)} aria-label={`Authorize ${scope==='agent'?'my':'brokerage'} Meta accounts`} onClick={()=>void run('start',{scope,...(scope==='brokerage'&&officeId?{brokerage_id:officeId}:{})})}><Link2 size={17}/>{busy==='start'?'Opening Meta…':filtered.length?'Reconnect Meta':'Connect Meta'}</button>
+   </div>
+   {error&&<div className={styles.alert} role="alert"><AlertTriangle size={18}/><div>{error}<p>Refresh Meta above and try again.</p></div></div>}
+   {pilotReadOnly&&<p className={styles.help}>This workspace is read-only. Authorization and account changes are unavailable.</p>}
+   {loading?<p role="status" className={styles.loading}>Checking your Meta accounts…</p>:filtered.length===0?<div className={styles.channelGrid}>
+    {platforms.map(({type,label,description,Icon,tone})=><div className={styles.channel} key={type}>
+     <div className={styles.channelHead}><span className={styles.channelIcon+' '+styles[tone]}><Icon size={22}/></span><div><h3>{label}</h3><p>{description}</p></div></div>
+     <span className={styles.status+' '+(error?styles.warning:styles.neutral)}>{error?'Check connection':'Not connected'}</span>
+    </div>)}
+   </div>:filtered.map(c=>{
+    const active=c.connection_status==='connected';
+    return <article key={c.id} className={styles.identity}>
+     <div className={styles.identityHead}>
+      <div className={styles.identityTitle}><span className={styles.avatar}>{(c.meta_user_name||'M').slice(0,1).toUpperCase()}</span><div><h3>{c.meta_user_name||'Meta Business account'}</h3><p>{active?'Authorized':'Reconnect required'} · {new Date(c.connected_at).toLocaleDateString()}</p></div></div>
+      <button type="button" className={styles.danger} disabled={pilotReadOnly||!!busy} onClick={()=>void disconnect(c)}><Unplug size={15}/> Disconnect</button>
+     </div>
+     <div className={styles.channelGrid}>
+      {platforms.map(({type,label,description,Icon,tone})=>{
+       const rows=assets.filter(a=>a.connection_id===c.id&&a.asset_type===type);
+       const available=active?rows.filter(a=>a.status==='available'):[];
+       const missingPermission=active&&available.length>0&&!c.granted_scopes.includes(requiredScopes[type]);
+       return <div className={styles.channel} key={type}>
+        <div className={styles.channelHead}><span className={styles.channelIcon+' '+styles[tone]}><Icon size={22}/></span><div><h3>{label}</h3><p>{description}</p></div></div>
+        <span className={styles.status+' '+(!active||missingPermission?styles.warning:available.length?styles.success:styles.neutral)}>{!active?'Reconnect required':missingPermission?'Permission needed':available.length?`${available.length} available`:'No access'}</span>
+        <div className={styles.assetList}>
+         {rows.length===0?<p className={styles.help}>No accounts authorized for this channel.</p>:rows.map(a=><div key={a.id} className={styles.asset}>
+          <div className={styles.assetName}><strong>{a.asset_name||a.meta_asset_id}</strong><span>{a.meta_asset_id}</span></div>
+          <div className={styles.assetControls}>
+           {active&&a.status==='available'?a.is_default?<span className={styles.default}><CheckCircle2 size={14}/> Default</span>:<button type="button" className={styles.smallButton} disabled={pilotReadOnly||!!busy} onClick={()=>void run('default',{connection_id:c.id,asset_id:a.id})}>Set default</button>:<span className={styles.status+' '+styles.warning}>{active?(a.status==='restricted'?'Restricted':'Inactive'):'Reconnect'}</span>}
+          </div>
+         </div>)}
+        </div>
+        {missingPermission&&<p className={styles.help}>{type==='ad_account'?'Ad management':'Publishing'} permission requires Meta approval or reauthorization.</p>}
+       </div>
+      })}
+     </div>
+    </article>
+   })}
+   <div className={styles.panelFoot}>
+    <p><ShieldCheck size={17}/> Secure Meta authorization; passwords are never shared. Connecting does not spend money.</p>
+    <button type="button" className={styles.secondary} onClick={onOpenAds}><Megaphone size={16}/> {scope==='brokerage'?'Personal Ads Manager':'Ads Manager'} <ArrowUpRight size={14}/></button>
+   </div>
+   <details className={styles.details}><summary>Connection help & permissions</summary><div><p>Log in as the person who manages the intended Facebook Page, then select the Pages, Instagram profiles and ad accounts to authorize. Use Reconnect Meta to update access.</p><p>Publishing and ad management depend on Meta permissions. During development, only approved app-role users can test. Organic posting is a pilot; paid campaign activation remains disabled in RealVolt.</p><p>Choose a default account for future campaigns. Disconnect removes this RealVolt connection.</p></div></details>
   </section>
-  <div className="rv-metric-grid" style={{marginBottom:16}}>{([
-   ['Facebook Pages',accountAssets.filter(a=>a.asset_type==='facebook_page').length],
-   ['Instagram Accounts',accountAssets.filter(a=>a.asset_type==='instagram_account').length],
-   ['Advertising Accounts',accountAssets.filter(a=>a.asset_type==='ad_account').length],
-  ] as [string,number][]).map(([label,count])=><div className="panel" key={label}><strong>{count}</strong><p>{label}</p></div>)}</div>
-  <section className="panel"><div className="sectionhead"><div><h2>Authorized Meta accounts</h2><p className="muted">Facebook Page, Instagram and Ad Account permissions are independent.</p></div><button className="btn" onClick={onOpenAds}><Megaphone size={15}/> Open Ads Manager <ArrowUpRight size={14}/></button></div>
-  {loading?<p>Loading connections…</p>:filtered.length===0?<div className="empty"><h3>No {scope==='agent'?'personal':'brokerage'} Meta connection yet</h3><p>Connect once to review your available Pages, Instagram accounts and advertising accounts. A Facebook login alone does not guarantee access to paid ads.</p></div>:filtered.map(c=><div key={c.id} className="panel" style={{marginBottom:12}}>
-   <div className="rv-inline" style={{alignItems:'center',justifyContent:'space-between'}}><div><h3>{c.meta_user_name||'Meta Business account'}</h3><p className="muted">{c.connection_scope==='brokerage'?'Office connection':'Agent connection'} · {c.connection_status==='connected'?'Authorized':'Reauthorization required'} · {new Date(c.connected_at).toLocaleDateString()}</p></div><button className="btn smallbtn" disabled={pilotReadOnly||!!busy} onClick={()=>void disconnect(c)}><Unplug size={14}/> Disconnect</button></div>
-   <div className="rv-template-grid" style={{marginTop:15}}>{(['facebook_page','instagram_account','ad_account'] as const).map(type=>{
-    const rows=assets.filter(a=>a.connection_id===c.id&&a.asset_type===type);
-    return <div className="rv-template-card" key={type}><b>{assetLabels[type]}</b><p>{rows.length?'Select a default for future campaigns':'Not authorized or not found'}</p>{rows.map(a=><div key={a.id} style={{marginTop:9,borderTop:'1px solid var(--line,#e0e6db)',paddingTop:9}}>
-      <div className="rv-inline" style={{alignItems:'center',justifyContent:'space-between'}}><div><b style={{fontSize:13}}>{a.asset_name}</b><p className="hint">{a.meta_asset_id} · {a.status}</p></div>{a.is_default&&<CheckCircle2 size={16} color="#277052"/>}</div>
-      {!a.is_default&&a.status==='available'&&<button className="btn smallbtn" disabled={pilotReadOnly||!!busy} onClick={()=>void run('default',{connection_id:c.id,asset_id:a.id})}>Set default</button>}
-     </div>)}
-     {rows.length>0&&!c.granted_scopes.includes(requiredScopes[type])&&<p className="hint">Publishing permission may still need Meta approval or reauthorization.</p>}
-    </div>})}</div>
-  </div>)}</section>
-  <section className="panel" style={{marginTop:16}}><h2>What this connection enables after approval</h2><div className="rv-template-grid">
-   <div className="rv-template-card"><b>Organic posting</b><p>Auto-created Just Listed / Just Sold content, and scheduled agent posts using approved Facebook Pages and Instagram professional accounts.</p></div>
-   <div className="rv-template-card"><b>Meta Ads Manager</b><p>Choose a verified Ad Account, assign a Page and Instagram identity, select Housing category, plan budget and review campaigns before launch.</p></div>
-   <div className="rv-template-card"><b>Lead generation</b><p>Meta Lead Ads and landing-page leads can be attributed to the correct agent and imported into the CRM when lead retrieval is enabled.</p></div>
-  </div></section>
-  {scope==='agent'&&pilotReadOnly&&<p className="hint">Google Ads authorization is not enabled in this Clerk pilot.</p>}{scope==='agent'&&!pilotReadOnly&&<GoogleAds164 userId={userId}/>}
- </>;
+  {scope==='agent'&&pilotReadOnly&&<p className={styles.help}>Google Ads authorization is not enabled in this Clerk pilot.</p>}{scope==='agent'&&!pilotReadOnly&&<GoogleAds164 userId={userId}/>}
+ </div>;
 }
