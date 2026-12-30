@@ -1,7 +1,8 @@
 'use client';
-import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react';
 import type {SupabaseClient,RealtimeChannel} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
+import {claimDashboardPanel} from '../lib/rv253-dashboard-owner';
 import {brokerageDay} from '../lib/listing-status';
 import {partitionDealReminders,reminderKey,type DealReminder} from '../lib/rv250-deal-reminders';
 import SmartInbox037,{type InboxTab,type InboxItem} from './SmartInbox037';
@@ -24,6 +25,9 @@ const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_st
 export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail,onOpenSignVolt}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;onOpenSignVolt?:(id:string)=>boolean;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
  const db=database??getSupabase()!;
+ const panelRef=useRef<HTMLElement>(null),loadSequence=useRef(0);
+ const isPanelActive=useCallback(()=>Boolean(panelRef.current?.hasAttribute('data-rv-dashboard-active')),[]);
+ useLayoutEffect(()=>{const root=panelRef.current;if(root)return claimDashboardPanel(root)},[]);
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
  const [dealReminders,setDealReminders]=useState<DealReminder[]>([]),[dealReminderError,setDealReminderError]=useState('');
  const [signNotices,setSignNotices]=useState<SignNotice[]>([]),[unreadSignCount,setUnreadSignCount]=useState(0);
@@ -61,9 +65,10 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const monthStart=today.slice(0,7)+'-01';
   if(brokerageHome&&!brokerageId){setSalesCount(0);return()=>{active=false};}
   async function refreshSales(){
+   if(!isPanelActive())return;
    if(brokerageHome){
     const r=await db.rpc('rv_brokerage_sales_leaderboard',{p_period:'month',p_sort:'sales'});
-    if(!active)return;
+    if(!active||!isPanelActive())return;
     if(r.error){setSalesError('Office sales unavailable. Check your leaderboard setup.');return;}
     const rows=Array.isArray(r.data)?r.data:[];
     setSalesCount(rows.reduce((acc:number,row:{sales_count?:number|string})=>acc+Math.max(0,Number(row.sales_count)||0),0));
@@ -71,7 +76,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
     const r=await db.from('deal_files').select('id',{count:'exact',head:true})
      .eq('user_id',userId).eq('kind','Sale').in('rv_stage',['Sold','Completed','Archived'])
      .gte('rv_firm_date',monthStart).lte('rv_firm_date',today).gt('sale_price',0);
-    if(!active)return;
+    if(!active||!isPanelActive())return;
     if(r.error){setSalesError('Firm sales unavailable. Check transaction setup.');return;}
     setSalesCount(r.count||0);
    }
@@ -81,7 +86,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const timer=setInterval(()=>void refreshSales(),15000);
   const focus=()=>void refreshSales();window.addEventListener('focus',focus);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus)};
- },[db,brokerageHome,brokerageId,userId,today]);
+ },[db,brokerageHome,brokerageId,userId,today,isPanelActive]);
  async function savePref(kind:'quote'|'goal',e:FormEvent){
   e.preventDefault();
   if(pilotPrivateActions&&brokerageHome){notify("Brokerage-wide preferences remain read-only in this pilot.");return;}
@@ -98,6 +103,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  }
 
  const load=useCallback(async()=>{
+  if(!isPanelActive())return;const sequence=++loadSequence.current;
   // Home is an inbox and calendar, not a duplicate transaction filing system.
   // Agents see their own dates; brokerage admins see their brokerage's dates.
   const txDateQuery=db.from('rv_tx_summary').select('id,address,kind,display_status,next_date')
@@ -111,6 +117,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
     .eq('completed',false).not('due_date','is',null).order('due_date').limit(80),
    independentAgent||database?Promise.resolve({data:[],error:null}):db.rpc('rv250_deal_reminders'),
   ]);
+  if(sequence!==loadSequence.current||!isPanelActive())return;
   if(p.error)setError('Personal reminders unavailable. Check your workspace setup.');
   else {setEntries((p.data||[]) as Entry[]);setError('')}
   if(!t.error)setDates((t.data||[]) as TxDate[]);
@@ -122,13 +129,13 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
    const ids=[...new Set(rows.map(x=>x.deal_id))];
    if(ids.length){
     const a=await db.from('deal_files').select('id,address,kind,rv_stage,review_status').in('id',ids);
-    if(!a.error)setNoticeDeals(Object.fromEntries(((a.data||[]) as NoticeDeal[]).map(x=>[x.id,x])));
+    if(sequence===loadSequence.current&&isPanelActive()&&!a.error)setNoticeDeals(Object.fromEntries(((a.data||[]) as NoticeDeal[]).map(x=>[x.id,x])));
    }else setNoticeDeals({});
   }
- },[db,userId,brokerageHome,brokerageId,independentAgent,database]);
+ },[db,userId,brokerageHome,brokerageId,independentAgent,database,isPanelActive]);
  useEffect(()=>{
-  let live=true;
-  const refresh=()=>{if(live)void load()};
+  let live=true,refreshing=false;
+  const refresh=()=>{if(!live||refreshing)return;refreshing=true;void load().catch(()=>{/* Keep the next scheduled refresh available. */}).finally(()=>{refreshing=false})};
   refresh();const tick=setInterval(()=>{setToday(brokerageDay());refresh()},15000);
   window.addEventListener('focus',refresh);
   // A topic belongs to this effect instance, not the user for the lifetime of the app.
@@ -136,7 +143,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   // Reusing the user-only topic during a remount or brokerage-id update can throw in .on().
   let subscription:RealtimeChannel|null=null;
   const release=()=>{if(subscription){const channel=subscription;subscription=null;void db.removeChannel(channel).catch(()=>{/* polling remains available */})}};
-  if(!database){
+  if(!database&&isPanelActive()){
    try{
     subscription=db.channel(`rv037-agent-notices-${userId}-${crypto.randomUUID()}`);
     subscription.on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},refresh).subscribe();
@@ -153,7 +160,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   if(!mailEnabled)return;
   let active=true,loading=false;
   async function refreshMail(){
-   if(loading||!active)return;
+   if(loading||!active||!isPanelActive())return;
    loading=true;
    try{
     const session=(await db.auth.getSession()).data.session;
@@ -169,7 +176,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const timer=setInterval(()=>void refreshMail(),15000);
   const focus=()=>void refreshMail();window.addEventListener('focus',focus);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus);};
- },[db,userId,mailEnabled,brokerageHome]);
+ },[db,userId,mailEnabled,brokerageHome,isPanelActive]);
  // All signing requests belong to their individual sender, even on a brokerage home.
  const signEnabled=!database&&Boolean(onOpenSignVolt);
  useEffect(()=>{
@@ -177,7 +184,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   if(!signEnabled)return;
   let active=true,loading=false;
   async function refreshSign(){
-   if(!active||loading)return;
+   if(!active||loading||!isPanelActive())return;
    loading=true;
    try{
     const result=await db.from('rv_signvolt_notifications').select('id,envelope_id,event_type,title,signer_name,created_at',{count:'exact'})
@@ -190,7 +197,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   const timer=setInterval(()=>void refreshSign(),15000);
   const focus=()=>void refreshSign();window.addEventListener('focus',focus);
   return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus)};
- },[db,userId,signEnabled]);
+ },[db,userId,signEnabled,isPanelActive]);
  async function openSignNotice(n:SignNotice){
   if(!onOpenSignVolt||!signEnabled)return;
   const found=await db.from('sign_envelopes').select('id').eq('id',n.envelope_id).eq('user_id',userId).maybeSingle();
@@ -267,7 +274,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   {key:'upcoming',label:'Upcoming Dates',count:upcomingItems.length,items:upcomingItems,empty:independentAgent?'No upcoming dates.':'No upcoming transaction dates.'},
   {key:'reminders',label:'Reminder Dates',count:reminderItems.length,items:reminderItems,empty:'No outstanding reminders.',history:{label:'Completed reminders',items:completedReminderItems,empty:'No completed reminders.'}},
  ];
- return <><section className={styles.personalCard} aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
+ return <section className={styles.personalCard} ref={panelRef} data-rv-dashboard-panel="" aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
   {dealReminderError&&<p className="hint" role="status">{dealReminderError}</p>}
   <div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>
   <div className={styles.personalMain}>
@@ -290,7 +297,6 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
    </div>
    <div className={styles.personalRight}><SmartInbox037 tabs={tabs} autoOpenUnread preferredUnreadTab={notificationItems.length?'new':undefined} ariaLabel={brokerageHome?'Brokerage workspace updates':'Agent workspace updates'}/></div>
   </div>
- </section>
  {editing&&<div className={styles.reminderOverlay} onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setEditing(null)}}>
   <section className={styles.reminderModal} role="dialog" aria-modal="true" aria-labelledby="rv-reminder-dialog-title">
    <div className={styles.reminderModalHead}>
@@ -311,6 +317,5 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
    </form>
   </section>
  </div>}
- </>;
+ </section>;
 }
-
