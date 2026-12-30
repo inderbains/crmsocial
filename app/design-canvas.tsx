@@ -54,9 +54,40 @@ export default function DesignCanvas({draft,brand,onError}:{draft:Draft;brand:Br
   function circleImage(img:HTMLImageElement,x:number,y:number,r:number){
    if(!img)return;ctx!.save();ctx!.beginPath();ctx!.arc(x,y,r,0,Math.PI*2);ctx!.clip();photoCover(img,{x:x-r,y:y-r,w:r*2,h:r*2});ctx!.restore();
   }
+  function drawPaid(img:HTMLImageElement|null,agent:HTMLImageElement|null,logo:HTMLImageElement|null){
+   // Bold performance-ad composition, distinct from editorial organic posts.
+   const c=ctx!,panelStyle=style==='paid-panel',heroH=Math.min(Math.round(H*.48),H-620),footer=draft.showAgent!==false?116:22;
+   c.fillStyle=panelStyle?'#182626':'#ffffff';c.fillRect(0,0,W,H);
+   photoCover(img,{x:0,y:0,w:W,h:heroH});
+   c.fillStyle=accent;c.fillRect(0,heroH,W,12);
+   let y=heroH+70;
+   c.fillStyle=panelStyle?'#ffffff':'#162b29';
+   const lines=wrapped(draft.title||template.title,960,64,2,'Arial');
+   lines.forEach((line,i)=>{c.font='bold 64px Arial';c.fillText(line,60,y+i*70);});
+   y+=lines.length*70+2;
+   if(draft.listingAddress){c.font='bold 30px Arial';c.fillText(fit(draft.listingAddress,955,30),60,y);y+=38;}
+   const specs=[draft.beds&&draft.beds+' BD',draft.baths&&draft.baths+' BA',draft.propertyArea&&draft.propertyArea+' SQ FT'].filter(Boolean).join('  ·  ');
+   if(specs){c.font='25px Arial';c.fillText(fit(specs,955,25,'normal'),60,y);y+=35;}
+   const ctaY=H-footer-104;
+   if(draft.showPrice!==false&&draft.listingPrice){c.font='bold 36px Arial';c.fillText(fit(draft.listingPrice,390,36),60,ctaY+57);}
+   if(draft.callToAction){const label=fit(draft.callToAction.toUpperCase(),485,28),w=Math.max(310,c.measureText(label).width+70);
+    c.fillStyle=panelStyle?'#ffffff':accent;c.beginPath();c.roundRect(W-w-60,ctaY,w,82,12);c.fill();
+    c.fillStyle=panelStyle?'#182626':'#ffffff';c.textAlign='center';c.font='bold 28px Arial';c.fillText(label,W-w/2-60,ctaY+51);c.textAlign='left';
+   }
+   if(draft.showAgent!==false){const fy=H-116;c.fillStyle=panelStyle?'#243837':'#f0f3f1';c.fillRect(0,fy,W,116);
+    c.fillStyle=panelStyle?'#ffffff':'#162b29';let left=60;
+    if(agent){circleImage(agent,100,fy+58,38);left=158;}
+    c.font='bold 29px Arial';c.fillText(fit(draft.agentName||brand.name,500,29),left,fy+45);
+    c.font='23px Arial';c.fillText(fit(draft.brokerageName||brand.website,500,23,'normal'),left,fy+79);
+    c.textAlign='right';c.font='bold 23px Arial';c.fillText(fit(draft.agentPhone||draft.agentEmail||'',340,23),W-60,fy+65);c.textAlign='left';
+   }
+   if(logo){const f=Math.min(185/logo.naturalWidth,75/logo.naturalHeight,1.5),w=logo.naturalWidth*f,h=logo.naturalHeight*f;c.fillStyle='#ffffff';c.fillRect(W-w-78,28,w+28,h+22);c.drawImage(logo,W-w-64,39,w,h);}
+   canvas!.dataset.ready=img?'true':'false';
+  }
   function draw(img:HTMLImageElement|null,agent:HTMLImageElement|null,logo:HTMLImageElement|null,secondary:HTMLImageElement|null=null,third:HTMLImageElement|null=null){
    if(disposed||!canvas||!ctx)return;
    ctx.clearRect(0,0,W,H);
+   if(style.startsWith('paid-')){drawPaid(img,agent,logo);return;}
    ctx.fillStyle=signature||luxury||editorial?CREAM:accent;ctx.fillRect(0,0,W,H);
    photoCover(img,photoBox);
    if(gallery&&secondary){const w=290;photoCover(img,{...photoBox,w:photoBox.w-w-10});photoCover(secondary,{x:photoBox.x+photoBox.w-w,y:photoBox.y,w,h:third?(photoBox.h-10)/2:photoBox.h});if(third)photoCover(third,{x:photoBox.x+photoBox.w-w,y:photoBox.y+(photoBox.h+10)/2,w,h:(photoBox.h-10)/2});}
@@ -112,3 +143,4 @@ export default function DesignCanvas({draft,brand,onError}:{draft:Draft;brand:Br
  },[draft,brand,dimensions.height,dimensions.width,onError]);
  return <canvas ref={canvasRef} width={dimensions.width} height={dimensions.height} style={{display:'block',width:'100%',height:'auto',maxHeight:'65dvh',objectFit:'contain',background:'#edf1ea'}} role="img" aria-label={`${templates[draft.template]?.name||'RealVolt design'}: ${draft.title}`}/>;
 }
+
