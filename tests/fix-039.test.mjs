@@ -11,9 +11,10 @@ const office=read('app/back-office.tsx');
 const menu=JSON.parse(workspace.match(/const backOfficeMenus=(\[[^;]+\]);/)[1].replaceAll("'",'"'));
 const finance=read('app/office-financial-compliance.tsx');
 const inbox=read('app/SmartInbox037.tsx');
-test('all 20 original Back Office application modules remain in the grouped navigation',()=>{
- const original=['Review queue','Changes requested','Approved','Agents & profiles','New agent setup','Plans & monthly fees','Cheque printing','Agent payments','Payroll & salaries','EFT payments','Trust & bank','Bank reconciliation','Reports','Audit & controls','Brokerage Control','Brokerage settings','Office DDF & Listings','Office Meta Accounts','Office Lead Routing','Office Marketing Dashboard'];
+test('all 19 Phase 1 Back Office application modules remain in the grouped navigation',()=>{
+ const original=['Review queue','Changes requested','Approved','Agents & profiles','New agent setup','Plans & monthly fees','Cheque printing','Agent payments','Payroll & salaries','EFT payments','Trust & bank','Bank reconciliation','Reports','Audit & controls','Brokerage Control','Brokerage settings','Office Meta Accounts','Office Lead Routing','Office Marketing Dashboard'];
  for(const mod of original)assert.ok(menu.includes(mod),mod);
+ assert.ok(!menu.includes('Office DDF & Listings'));
 });
 test('consolidated Accounting, Reporting and Compliance cards keep full-size module layout',()=>{
  for(const mod of ['Accounting & Trust','Reports','Compliance & Audit'])assert.ok(dash.includes(`name:'${mod}'`),mod);
