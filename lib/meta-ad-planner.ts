@@ -33,6 +33,7 @@ export function readinessIssues(p:{campaign_name:string;headline:string;descript
  if(p.campaign_goal==='website_visits'&&!validHttpsDestination(p.destination_url))issues.push('Add an HTTPS landing-page URL');
  if(p.campaign_goal==='instant_leads')issues.push('Meta instant form is pending authorization — keep as draft');
  if(p.planned_start&&p.planned_end&&p.planned_end<p.planned_start)issues.push('End date cannot be before start date');
- if(!authorizedCreative(creative))issues.push('Choose an authorized property image from Design Studio');
+ if(!authorizedCreative(creative))issues.push('Choose an authorized property image from Ad Creative Drafts');
  return issues;
 }
+
