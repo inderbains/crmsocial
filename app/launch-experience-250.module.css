@@ -25,3 +25,19 @@
 .dialog::backdrop { background:#10282070; }
 .dialogActions { display:flex; justify-content:flex-end; margin-top:20px; }
 @media(max-width:480px){.dialog{padding:18px;max-height:calc(100dvh - 32px)}.dialogActions button{width:100%}}
+
+.profileDialog { width:min(510px,calc(100% - 32px)); background:var(--bg,#fff); }
+.profileDialog .head h2 { font-size:25px; line-height:1.2; letter-spacing:-.4px; margin:5px 0 8px; }
+.profileDialog .profileEyebrow { color:var(--green,#193e32); font-size:12px; font-weight:750; opacity:1; }
+.profileDialog .form { margin-top:22px; gap:15px; }
+.profileDialog .form input { background:var(--bg,#fff); border-color:var(--rv-ui-line,#d5e1d9); border-radius:10px; min-height:43px; }
+.profileDialog .form input:focus { outline:2px solid var(--green,#193e32); outline-offset:1px; }
+.profileActions { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; padding-top:7px; }
+.remindButton,.saveProfileButton { appearance:none; border-radius:10px; padding:11px 19px; min-height:44px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; transition:background .15s,border-color .15s; }
+.remindButton { border:1px solid var(--rv-ui-line,#cbd8d0); background:transparent; color:var(--rv-ui-text,#193e32); }
+.remindButton:hover { background:var(--theme-soft,#e7eddf); border-color:var(--green,#193e32); }
+.saveProfileButton { border:1px solid var(--green,#193e32); background:var(--green,#193e32); color:var(--primary-ink,#fff); }
+.saveProfileButton:hover { filter:brightness(.92); }
+.remindButton:focus-visible,.saveProfileButton:focus-visible { outline:2px solid var(--green,#193e32); outline-offset:3px; }
+.remindButton:disabled,.saveProfileButton:disabled { opacity:.55; cursor:wait; }
+@media(max-width:440px){.profileActions{display:grid;grid-template-columns:1fr}.saveProfileButton{grid-row:1}}
