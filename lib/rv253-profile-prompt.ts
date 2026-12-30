@@ -1,7 +1,7 @@
 export type ProfileDetails={full_name:string;public_email:string;public_phone:string};
 export const emptyDetails:ProfileDetails={full_name:'',public_email:'',public_phone:''};
 export function profileComplete(profile:Partial<ProfileDetails>|null|undefined){
- return Boolean(profile?.full_name?.trim()&&profile.public_email?.trim()&&profile.public_phone?.trim());
+ return Boolean(profile?.full_name?.trim()&&(profile.public_email?.trim()||profile.public_phone?.trim()));
 }
 export function profilePromptVisible(loaded:boolean,complete:boolean,deferred:boolean){
  return loaded&&!complete&&!deferred;
@@ -16,11 +16,12 @@ export function loginSessionId(token:string|undefined){
   return typeof payload.session_id==='string'&&payload.session_id.length<=100?payload.session_id:'';
  }catch{return ''}
 }
-export function deferredThisLogin(storage:Pick<Storage,'getItem'>,userId:string,sessionId:string){
+const promptKey=(userId:string,scope:'profile'|'setup')=>(scope==='profile'?'rv253:profile-prompt:':'rv255:setup-prompt:')+userId;
+export function deferredThisLogin(storage:Pick<Storage,'getItem'>,userId:string,sessionId:string,scope:'profile'|'setup'='profile'){
  if(!sessionId)return false;
- try{return storage.getItem('rv253:profile-prompt:'+userId)===sessionId}catch{return false}
+ try{return storage.getItem(promptKey(userId,scope))===sessionId}catch{return false}
 }
-export function deferThisLogin(storage:Pick<Storage,'setItem'>,userId:string,sessionId:string){
+export function deferThisLogin(storage:Pick<Storage,'setItem'>,userId:string,sessionId:string,scope:'profile'|'setup'='profile'){
  if(!sessionId)return;
- try{storage.setItem('rv253:profile-prompt:'+userId,sessionId)}catch{/* component state still dismisses the dialog */}
+ try{storage.setItem(promptKey(userId,scope),sessionId)}catch{/* component state still dismisses the dialog */}
 }

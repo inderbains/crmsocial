@@ -6,7 +6,7 @@ import ts from 'typescript';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const mod={exports:{}};
 vm.runInNewContext(ts.transpileModule(read('lib/rv252-onboarding.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:mod,exports:mod.exports});
-const {initialProgress,setupComplete}=mod.exports;
+const {initialProgress,setupComplete,shouldShowGettingStarted}=mod.exports;
 const now=Date.parse('2026-12-30T02:30:00Z')+1000;
 test('completion is persistent, even if a previously completed step becomes incomplete',()=>{
  assert.equal(setupComplete(initialProgress,[{done:true},{done:false}]),false);
@@ -17,9 +17,9 @@ test('completion is persistent, even if a previously completed step becomes inco
 test('welcome and support are native dialogs, not inline dashboard panels; Help Desk is in footer',()=>{
  const g=read('app/launch-experience-250.tsx'),h=read('app/workspace-home.tsx'),w=read('app/realvolt-workspace.tsx');
  assert.match(g,/<dialog ref=\{setupDialog\}/);assert.match(g,/Remind me later/);
- assert.match(g,/const popupOpen=loaded&&!complete&&manualOpen/);
+ assert.match(g,/const popupOpen=shouldShowGettingStarted/);
  assert.match(g,/saveProgress\(\{completed_at:/);
- assert.match(g,/loaded&&!complete&&<button[^\n]*>Finish setup/);
+ assert.match(g,/loaded&&!complete&&<button[^\n]*>Getting Started/);
  assert.match(g,/<dialog ref=\{supportDialog\}/);
  assert.match(g,/<RealVoltFooter variant="workspace" workspaceActions=/);
  assert.match(g,/onClick=\{\(\)=>setSupportOpen\(true\)\}>Help Desk/);
@@ -57,4 +57,22 @@ test('office subscriptions use unique instance topics and safely release both ch
  vm.runInNewContext(compiled,ctx);const first=[...channels.values()];assert.equal(first.length,2);assert.equal(first[0].filter.filter,'recipient_id=eq.agent');assert.equal(first[1].filter.filter,'brokerage_id=eq.office');first[0].callback();assert.equal(loads,1);cleanup();
  vm.runInNewContext(compiled,ctx);assert.equal(channels.size,4);first[0].callback();assert.equal(loads,1);cleanup();
  failSecond=true;assert.doesNotThrow(()=>vm.runInNewContext(compiled,ctx));cleanup();assert.equal(new Set(removed).size,6);
+});
+
+test('incomplete setup opens each login only after the profile prompt settles; completed setups stay closed',()=>{
+ const eligible={loaded:true,complete:false,manual:false,profileSettled:true,deferred:false};
+ assert.equal(shouldShowGettingStarted(eligible),true);
+ assert.equal(shouldShowGettingStarted({...eligible,loaded:false}),false);
+ assert.equal(shouldShowGettingStarted({...eligible,profileSettled:false}),false);
+ assert.equal(shouldShowGettingStarted({...eligible,profileSettled:false,manual:true}),false);
+ assert.equal(shouldShowGettingStarted({...eligible,deferred:true}),false);
+ assert.equal(shouldShowGettingStarted({...eligible,deferred:true,manual:true}),true);
+ assert.equal(shouldShowGettingStarted({...eligible,complete:true,manual:true}),false);
+ assert.equal(shouldShowGettingStarted({...eligible,complete:setupComplete({...initialProgress,dismissed:true,remind_after:'2099-01-01'},[{done:false}])}),true);
+ const src=read('app/launch-experience-250.tsx');
+ assert.match(src,/deferral.checked&&deferral.sessionId===sessionId/);
+ assert.match(src,/deferred:deferredThisMount\|\|deferral.deferred/);
+ assert.match(src,/setManualOpen\(false\);onDeferSetup\(\)/);
+ assert.match(src,/deferThisLogin\(sessionStorage,userId,sessionId,'setup'\)/);
+ assert.match(src,/remindLater\(\);step.open\(\)/);
 });
