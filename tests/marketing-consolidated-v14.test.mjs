@@ -20,7 +20,8 @@ test('agent marketing and office reporting are routed separately',()=>{
  assert.match(src,/isBrokerageAdmin&&sectionView==='Office Marketing Dashboard'/);
  assert.match(src,/sectionView==='Post-Sale Follow-Ups'/);
  assert.match(src,/initialScope="brokerage"/);
- assert.match(src,/initialScope="agent"|<MetaConnections userId=/);
+ assert.match(src,/<MetaConnections\b[^>]*\bsurface="organic"[^>]*\buserId=\{user\.id\}/);
+ assert.match(src,/<MetaConnections\b[^>]*\bsurface="ads"[^>]*\buserId=\{user\.id\}/);
 });
 test('budget estimates count inclusive dates and reject impossible range',()=>{
  assert.equal(estimatedBudget(20,'2026-11-18','2026-11-20'),60);
