@@ -5,7 +5,8 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('both membership cards expose a real no-charge email registration form without an admin flag',()=>{
  const s=read('app/register/subscription-picker-190.tsx');
  assert.match(s,/selected\?<form className=\{styles.emailForm\} onSubmit=\{register\}/);
- assert.match(s,/Continue with email/);
+ assert.match(s,/Send secure signup link/);
+ assert.match(s,/continue with Google or create a password for that same email address/i);
  assert.match(s,/fetch\('\/api\/rv-registration\/self-service\/'/);
  assert.match(s,/JSON\.stringify\(\{email,plan:selected.code,interval,acknowledged:ack,fullName,phone,/);
  assert.match(s,/No card required, no payment, and no automatic conversion/);
@@ -37,5 +38,17 @@ test('database keeps bounded requests, no forged owner approvals and no activati
  assert.match(s,/rv190_public_offers/);
  assert.match(s,/preferred_interval/);
  assert.doesNotMatch(s,/GRANT.*TO authenticated|DELETE FROM auth\.users|stripe\\.checkout|rv_clerk_enroll_186\(/i);
+});
+
+
+test('open signup has no fixed deadline or lifetime cap, while retaining server safeguards',()=>{
+ const migration=read('supabase/260_open_self_service_registration.sql');
+ assert.match(migration,/ALTER COLUMN max_requests DROP NOT NULL/);
+ assert.match(migration,/enabled=true, closes_at='infinity'::timestamptz, max_requests=NULL/);
+ const s=read('supabase/202_automatic_registration.sql');
+ assert.match(s,/NOT w.enabled OR w.closes_at<=now\(\)/);
+ assert.match(s,/last_attempt_at>now\(\)-interval '1 hour'\)>=5/);
+ assert.doesNotMatch(read('app/register/subscription-picker-190.tsx'),/Limited early-access registration/);
+ assert.doesNotMatch(read('app/api/rv-registration/self-service/route.ts'),/limited free-trial registration window/);
 });
 

@@ -12,3 +12,12 @@ export function validOffer(v:unknown):v is SubscriptionOffer{
  if(!['agent','brokerage'].includes(x.code)||typeof x.name!=='string'||!x.name.trim()||!Number.isInteger(x.trial_days)||x.trial_days<0||x.trial_days>90)return false;
  try{return x.annual_cents===annualPrice(x.monthly_cents,x.annual_free_months)}catch{return false}
 }
+
+// Estimator only. Actual billable seats are determined by the server.
+export function brokerageTotal(offer:SubscriptionOffer,seats:number,interval:BillingInterval):number{
+ if(offer.code!=='brokerage'||!Number.isSafeInteger(seats)||seats<1||seats>9999)throw Error('Invalid seat count');
+ return seats*(interval==='year'?offer.annual_cents:offer.monthly_cents);
+}
+export function registrationHref(plan:PlanCode,interval:BillingInterval,account:boolean,seats:number=10):string{
+ return '/register/?plan='+plan+'&interval='+interval+(account?'&step=account':'')+(plan==='brokerage'?'&seats='+seats:'');
+}

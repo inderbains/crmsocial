@@ -23,7 +23,7 @@ export async function POST(req:Request){
   const reserved=await store.rpc('rv205_reserve_registration',{p_email:email,p_plan:plan,p_interval:interval,p_acknowledged:true,p_full_name:profile.fullName,p_phone:profile.phone,p_brokerage_name:profile.brokerageName,p_office_address:profile.officeAddress});
   if(reserved.error||!reserved.data)return respond({error:'Self-service registration is not configured yet. Please try again later.'},503);
   const claim=reserved.data;
-  if(claim.state==='closed'||claim.state==='unavailable')return respond({error:'The limited free-trial registration window is currently closed.'},409);
+  if(claim.state==='closed'||claim.state==='unavailable')return respond({error:'New registrations are temporarily unavailable. Please try again later.'},409);
   if(claim.state==='retry_later')return respond({error:'Please wait before requesting another email.'},429);
   // Generic acknowledgement avoids exposing account existence or previously sent invitations.
   if(claim.state==='existing')return respond({status:'accepted'});
