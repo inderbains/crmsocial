@@ -64,9 +64,10 @@ test('campaign manager selects paid artwork only and separates campaign planning
   if(name==='lucide-react')return new Proxy({}, {get:()=>icon});
   if(name.endsWith('.module.css'))return new Proxy({}, {get:(_,key)=>key==='__esModule'?false:String(key)});
   if(name==='../lib/supabase')return {getSupabase:()=>null};
-  if(name==='../lib/designs')return {templates,newDraft,newAdDraft,isAdDraft,adCreativeChoices};
+  if(name==='../lib/designs')return {templates,newDraft,newAdDraft,isAdDraft,adCreativeChoices,defaultBrand:{name:"Test",website:"example.com",color:"#123456"}};
   if(name==='../lib/marketing')return require('../lib/marketing.ts');
   if(name==='../lib/meta-ad-planner')return require('../lib/meta-ad-planner.ts');
+  if(name==='./campaign-builder-258')return {BillingPayments:()=>React.createElement('div',null,'Billing view'),SubmissionHistory:()=>null,CampaignPreview:()=>null,HousingAudience:()=>null,LeadFormChoice:()=>null};
   if(name==='./ads-analytics-171')return {default:()=>React.createElement('div',null,'Analytics view content'),__esModule:true};
   if(name==='./meta-ads-live-169')return {default:()=>React.createElement('div',null,'Live campaigns view content'),__esModule:true};
   return require(name);
