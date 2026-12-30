@@ -10,6 +10,7 @@ export function exportFilename(draft:Draft){const subject=(draft.listingAddress|
 
 /** All new fields are optional to keep old social_drafts payloads readable. */
 export type Draft={
+  purpose?:'organic'|'ad';
   _id?:string;template:number;title:string;caption:string;platform:string;date:string;photo:string;
   listingId?:string;listingAddress?:string;listingPrice?:string;
   beds?:string;baths?:string;propertyArea?:string;
@@ -76,10 +77,37 @@ export const templates=[
  {name:"Meet Your Realtor",category:"Personal branding",title:"LET’S CONNECT",style:"gallery",photo:1},
  {name:"Seasonal Wishes",category:"Holiday greetings",title:"WARM WISHES",style:"frame",photo:2},
  {name:"New Year",category:"Holiday greetings",title:"HAPPY NEW YEAR",style:"minimal",photo:0},
+ // Paid creative collection. Never reorder the existing numeric template IDs.
+ {name:'Listing Lead Ad',category:'Meta ads',title:'BOOK YOUR PRIVATE TOUR',style:'paid-hero',photo:0},
+ {name:'Seller Success Ad',category:'Meta ads',title:'THINKING OF SELLING?',style:'paid-panel',photo:3},
+ {name:'Open House Ad',category:'Meta ads',title:'COME EXPLORE THIS HOME',style:'paid-hero',photo:1},
+ {name:'New Price Ad',category:'Meta ads',title:'A NEW PRICE. A NEW OPPORTUNITY.',style:'paid-panel',photo:2},
+ {name:'Buyer Inquiry Ad',category:'Meta ads',title:'FIND YOUR NEXT HOME',style:'paid-hero',photo:1},
+ {name:'Home Valuation Ad',category:'Meta ads',title:'WHAT IS YOUR HOME WORTH?',style:'paid-panel',photo:0},
  ];
+export const paidCreativeTypes=['Just listed','Just sold','Open house','Price reduction','Buyer leads','Seller leads'] as const;
+export type PaidCreativeType=typeof paidCreativeTypes[number];
+const paidTemplateNames=['Listing Lead Ad','Seller Success Ad','Open House Ad','New Price Ad','Buyer Inquiry Ad','Home Valuation Ad'];
+const paidCtas=['BOOK A TOUR','REQUEST A CONSULTATION','VIEW OPEN HOUSE','LEARN MORE','FIND HOMES','REQUEST A HOME VALUATION'];
+const paidCopy=[
+ 'Discover the property details and arrange a private showing. Contact us to learn more.',
+ 'Thinking of selling? Let’s discuss your plans and local market conditions.',
+ 'Explore this home. Contact us to confirm the open house date and time.',
+ 'Explore the updated asking price and property details. Contact us to arrange a showing.',
+ 'Ready to explore your options? Share your property preferences and let’s find a home.',
+ 'Curious about your home’s potential value? Request a personalized conversation about your property.'
+];
+export function isAdTemplate(index:number){return templates[index]?.category==='Meta ads';}
+/** Older explicitly ad-labelled templates remain available; ambiguous old templates stay organic. */
+export function isAdDraft(draft:Pick<Draft,'template'|'purpose'>){return draft.purpose==='ad'||(draft.purpose!=='organic'&&isAdTemplate(draft.template));}
+export function paidTemplateIndex(type:PaidCreativeType){return templates.findIndex(t=>t.name===paidTemplateNames[paidCreativeTypes.indexOf(type)]);}
+export function adCreativeChoices(drafts:Draft[],existingId?:string|null){return drafts.filter(d=>isAdDraft(d)||Boolean(existingId&&d._id===existingId));}
+export function newAdDraft(type:PaidCreativeType):Draft{return newDraft(paidTemplateIndex(type));}
 export function newDraft(template:number):Draft{
  const t=templates[template]||templates[0];
- return {template,title:t.title,caption:'Interested in this property? Contact me for details and to book a private showing.\n\n#RealEstate #SurreyHomes',platform:'Instagram',channels:['Instagram'],scheduleStatus:'draft',date:'',photo:photos[t.photo],photoSource:'sample',format:'square',callToAction:'BOOK A SHOWING',showAgent:true,showPrice:!(t.category==='Just sold'||/just sold/i.test(t.name))};
+ const paid=paidTemplateNames.indexOf(t.name);
+ if(isAdTemplate(template))return {purpose:'ad',template,title:t.title,caption:paidCopy[paid]||'Contact us to learn more about your real estate options.',platform:'Meta Ads',channels:[],scheduleStatus:'draft',date:'',photo:photos[t.photo],photoSource:'sample',format:'square',callToAction:paidCtas[paid]||'LEARN MORE',showAgent:true,showPrice:!(/sold|seller|valuation|buyer/i.test(t.name))};
+ return {purpose:'organic',template,title:t.title,caption:'Interested in this property? Contact me for details and to book a private showing.\n\n#RealEstate #SurreyHomes',platform:'Instagram',channels:['Instagram'],scheduleStatus:'draft',date:'',photo:photos[t.photo],photoSource:'sample',format:'square',callToAction:'BOOK A SHOWING',showAgent:true,showPrice:!(t.category==='Just sold'||/just sold/i.test(t.name))};
 }
 /** Build a ready-to-edit post from a property owned by the signed-in agent. */
 export function draftFromProperty(base:Draft, id:string, property:{address?:string;city?:string;price?:string;beds?:string;baths?:string;area?:string;agent?:string;phone?:string;email?:string;brokerage?:string;photos?:string[]}):Draft{
@@ -89,5 +117,6 @@ export function draftFromProperty(base:Draft, id:string, property:{address?:stri
   beds:property.beds||'',baths:property.baths||'',propertyArea:property.area||'',
   agentName:property.agent||'',agentPhone:property.phone||'',agentEmail:property.email||'',brokerageName:property.brokerage||'',
   photo:property.photos?.[0]||photos[templates[base.template]?.photo||0],photoGallery:property.photos||[],photoSource:property.photos?.length?'property':'sample',
-  caption:[base.title,addr,base.showPrice===false||templates[base.template]?.category==='Just sold'?'':formatted,'Contact '+(property.agent||'me')+' to learn more or request a showing.',(templates[base.template]?.category==='Just sold'||/just sold/i.test(templates[base.template]?.name||''))?'#RealEstate #JustSold':'#RealEstate #JustListed'].filter(Boolean).join('\n')};
+  caption:[base.title,addr,base.showPrice===false||templates[base.template]?.category==='Just sold'?'':formatted,'Contact '+(property.agent||'me')+' to learn more or request a showing.',isAdDraft(base)?'':(templates[base.template]?.category==='Just sold'||/just sold/i.test(templates[base.template]?.name||''))?'#RealEstate #JustSold':'#RealEstate #JustListed'].filter(Boolean).join('\n')};
 }
+
