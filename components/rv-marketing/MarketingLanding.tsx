@@ -6,6 +6,7 @@ import {
   Check, ChevronRight, LockKeyhole, Menu, Users, X,
 } from 'lucide-react';
 import {getSupabase} from '@/lib/supabase';
+import {money,validOffer,brokerageTotal,type SubscriptionOffer} from '@/lib/rv-subscription-offers-190';
 import styles from './MarketingLanding.module.css';
 import RealVoltLogo from '@/components/rv-brand/RealVoltLogo';
 import RealVoltFooter from '@/components/rv-brand/RealVoltFooter';
@@ -14,7 +15,7 @@ import {HomepageShowcase, ProductScene, ScrollMotion} from './TechnologyShowcase
 type AuthMode = 'login' | 'signup' | 'reset';
 type Plan = 'agent' | 'brokerage';
 
-const agentFeatures = ['CRM and lead pipeline', 'SignVolt e-signatures', 'Open Houses and QR registration', 'Social Studio and content calendar', 'Professional agent website'];
+const agentFeatures = ['CRM and lead pipeline', 'SignVolt e-signatures', 'Open Houses and QR registration', 'Social Studio and content calendar', 'Email Centre'];
 const brokerageFeatures = ['Everything in RealVolt Agent', 'Agent management and onboarding', 'Transactions and Back Office', 'Trust and commission workflows', 'Brokerage reporting and permissions'];
 
 export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {loginOnly?: boolean; clerkLoginHref?: string} = {}) {
@@ -26,6 +27,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [seats, setSeats] = useState(10);
+  const [membershipOffers, setMembershipOffers] = useState<SubscriptionOffer[]>([]);
 
   useEffect(() => {
     // A failed provider redirect may fall back to the site URL rather than the callback.
@@ -77,13 +79,21 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
     else if (query.get('rv_legacy_signup') === '1') setMode('signup');
   }, []);
 
-  function openAuth(next: AuthMode, selected: Plan = 'agent') {
+  useEffect(() => {
+    if(loginOnly)return;
+    const db=getSupabase();if(!db)return;
+    let active=true;
+    void db.rpc('rv190_public_offers').then(({data,error})=>{if(active&&!error&&Array.isArray(data))setMembershipOffers(data.filter(validOffer));},()=>{});
+    return ()=>{active=false;};
+  },[loginOnly]);
+
+  function openAuth(next: AuthMode, selected?: Plan) {
     if (!loginOnly && next === 'login' && new URLSearchParams(window.location.search).get('rv_legacy_login') !== '1') {
       window.location.assign('/login/');
       return;
     }
-    if (next === 'signup') { window.location.assign('/register/?plan=' + (selected === 'brokerage' ? 'brokerage' : 'agent')); return; }
-    setPlan(selected);
+    if (next === 'signup') { if(selected)window.location.assign('/register/?plan='+selected);else window.location.assign('/register/'); return; }
+    setPlan(selected||'agent');
     setError('');
     setNotice('');
     setMode(next);
@@ -136,7 +146,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
     }
   }
 
-  const monthly = (seats * 69.99).toLocaleString('en-CA', {style: 'currency', currency: 'CAD'});
+  const agentOffer=membershipOffers.find(o=>o.code==='agent'),brokerageOffer=membershipOffers.find(o=>o.code==='brokerage');
+  const monthly=brokerageOffer?money(brokerageTotal(brokerageOffer,seats,'month')):'—';
 
   const authDialog = (mode && <div className={styles.modalBackdrop} onMouseDown={event => {if (event.target === event.currentTarget && !busy) { if (loginOnly) window.location.assign('/'); else setMode(null); }}}>
         <div className={styles.authDialog} role="dialog" aria-modal="true" aria-labelledby="rv-auth-heading">
@@ -250,7 +261,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
               <article className={styles.priceCard}>
                 <div className={styles.planHeader}><span className={styles.planIcon}><Users size={19}/></span><span>FOR INDIVIDUAL AGENTS</span></div>
                 <h3>RealVolt Agent</h3><p>Your essential tools, in one connected workspace.</p>
-                <div className={styles.price}><strong>$49.99</strong><span>CAD / month</span></div>
+                <div className={styles.price}><strong>{agentOffer?money(agentOffer.monthly_cents):'View plans'}</strong>{agentOffer&&<span>CAD / month</span>}</div>
                 <div className={styles.priceRule}/>
                 <div className={styles.priceFeatures}>{agentFeatures.map(item => <div key={item}><Check size={16}/><span>{item}</span></div>)}</div>
                 <button className={styles.priceAction} onClick={() => openAuth('signup', 'agent')}>Create agent account <ArrowRight size={18}/></button>
@@ -258,8 +269,8 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
               <article className={`${styles.priceCard} ${styles.featuredPrice}`}>
                 <span className={styles.mostPopular}>FULL PLATFORM</span>
                 <div className={styles.planHeader}><span className={styles.planIcon}><Building2 size={19}/></span><span>FOR BROKERAGES</span></div>
-                <h3>RealVolt Brokerage</h3><p>Your agents and brokerage operations, together.</p>
-                <div className={styles.price}><strong>$69.99</strong><span>CAD / agent / month</span></div>
+                <h3>RealVolt Brokerage</h3><p>Your agents and brokerage operations, together. One price per agent.</p>
+                <div className={styles.price}><strong>{brokerageOffer?money(brokerageOffer.monthly_cents):'View plans'}</strong>{brokerageOffer&&<span>CAD / agent / month</span>}</div>
                 <div className={styles.priceRule}/>
                 <div className={styles.priceFeatures}>{brokerageFeatures.map(item => <div key={item}><Check size={16}/><span>{item}</span></div>)}</div>
                 <button className={styles.priceAction} onClick={() => openAuth('signup', 'brokerage')}>Create brokerage account <ArrowRight size={18}/></button>
@@ -269,11 +280,11 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
               <div><span className={styles.calcEyebrow}>BROKERAGE ESTIMATOR</span><strong>Estimate your monthly cost</strong><p>Choose the number of agent seats. Pricing before applicable taxes.</p></div>
               <div className={styles.calcInputs}>
                 <label htmlFor="rv-agent-seats">Agent seats</label>
-                <input id="rv-agent-seats" type="number" min="1" max="500" value={seats} onChange={event => setSeats(Math.max(1,Math.min(500,Number(event.target.value)||1)))}/>
+                <input id="rv-agent-seats" type="number" min="1" max="500" value={seats} onChange={event => setSeats(Math.max(1,Math.min(500,Math.floor(Number(event.target.value)||1))))}/>
               </div>
               <div className={styles.calcTotal}><span>Estimated total / month</span><strong>{monthly}</strong></div>
             </div>
-            <p className={styles.priceNote}>Prices are in CAD, plus applicable taxes. Subscription billing, seat provisioning and automatic plan activation are still being developed; creating an account does not purchase a plan.</p>
+            <p className={styles.priceNote}>Start with one calendar month free. No credit card or automatic charge. Future pricing is in CAD, plus applicable taxes; access pauses after the trial unless renewed.</p>
           </div>
         </section>
 
