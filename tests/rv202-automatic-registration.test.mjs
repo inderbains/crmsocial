@@ -39,3 +39,14 @@ test('database keeps bounded requests, no forged owner approvals and no activati
  assert.doesNotMatch(s,/GRANT.*TO authenticated|DELETE FROM auth\.users|stripe\\.checkout|rv_clerk_enroll_186\(/i);
 });
 
+
+test('open signup has no fixed deadline or lifetime cap, while retaining server safeguards',()=>{
+ const migration=read('supabase/260_open_self_service_registration.sql');
+ assert.match(migration,/ALTER COLUMN max_requests DROP NOT NULL/);
+ assert.match(migration,/enabled=true, closes_at='infinity'::timestamptz, max_requests=NULL/);
+ const s=read('supabase/202_automatic_registration.sql');
+ assert.match(s,/NOT w.enabled OR w.closes_at<=now\(\)/);
+ assert.match(s,/last_attempt_at>now\(\)-interval '1 hour'\)>=5/);
+ assert.doesNotMatch(read('app/register/subscription-picker-190.tsx'),/Limited early-access registration/);
+ assert.doesNotMatch(read('app/api/rv-registration/self-service/route.ts'),/limited free-trial registration window/);
+});
