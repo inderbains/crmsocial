@@ -10,3 +10,7 @@ verify_jwt = false
 
 [functions.signvolt]
 verify_jwt = false
+
+
+[functions.meta-campaign-pilot]
+verify_jwt = false

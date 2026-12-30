@@ -23,6 +23,7 @@ return <section className={styles.panel} aria-labelledby="rv257-google-title" ar
  {error&&<div className={styles.alert} role="alert"><AlertTriangle size={18}/><div>{error}</div></div>}
  <div className={styles.actions}>
   <button type="button" className={styles.secondary} disabled={!!busy} onClick={()=>void run(s?.connected?'refresh':'status')}><RefreshCw size={16} className={busy==='refresh'||busy==='status'?styles.spin:undefined}/> Refresh accounts</button>
+  {authorized&&<a className={styles.secondary} href="https://ads.google.com/aw/billing/summary" target="_blank" rel="noopener noreferrer">Billing &amp; payments ↗</a>}
   {authorized&&<button type="button" className={styles.danger} disabled={!!busy} onClick={()=>{if(confirm('Remove the Google Ads connection from RealVolt?'))void run('disconnect')}}><Unplug size={15}/> Disconnect</button>}
   {authorized&&s.updated_at&&<span className={styles.help}>Last refreshed {new Date(s.updated_at).toLocaleString()}</span>}
  </div>
@@ -40,3 +41,4 @@ return <section className={styles.panel} aria-labelledby="rv257-google-title" ar
  <GoogleAdsManager170 key={userId+":"+(s?.default_customer_id||"")+":"+validDefault} enabled={validDefault}/>
  <details className={styles.details}><summary>Google Ads connection help</summary><div><p>Choose an enabled advertising account as your default. Only directly accessible accounts are shown. Manager-account child discovery and automatic CRM lead capture are not included yet.</p><p>Disconnect removes local access; revoke the app in your Google Account if you also want to remove Google's grant. No paid campaign activation, budget changes or new spending are enabled in this pilot.</p></div></details>
 </section>}
+

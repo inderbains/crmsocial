@@ -16,3 +16,18 @@
 .managerTabs button[aria-pressed=true]{background:var(--green,#193e32);color:var(--primary-ink,white);border-color:var(--green,#193e32)}
 @media(max-width:650px){.intro{flex-direction:column;align-items:flex-start}.adGrid{gap:14px}.adCardBody{flex-wrap:wrap}}
 .switchApp{border:1px solid rgba(25,62,50,.16)!important;color:var(--green,#193e32);background:var(--theme-soft,#e7eddf)!important;border-radius:10px!important;display:flex;align-items:center;gap:8px}
+.wizardSteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 20px}
+.wizardSteps button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;background:#f4f7f5;border:1px solid #dfe6e1;border-radius:9px;color:#52665b;font-weight:650;font-size:11px;cursor:pointer}
+.wizardSteps button[aria-current=step]{background:var(--green,#193e32);color:var(--primary-ink,#fff);border-color:transparent}
+.wizardSteps button:disabled{opacity:.72;cursor:default}
+.wizardSteps span{font-size:13px;font-weight:800}
+.wizardBody{min-width:0}.wizardBody h3{margin:0 0 9px}
+.wizardFooter{position:sticky;bottom:0;background:#fff;padding:13px 0 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #e0e6e1;z-index:2}
+.stepBox{background:#f5f8f6;border:1px solid #dfe7e1;border-radius:12px;padding:16px;min-width:0}
+.reviewGrid,.billingGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.adMock,.billingCard{border:1px solid #dce4df;border-radius:12px;overflow:hidden;background:#fff;padding:14px;min-width:0}
+.previewHead{display:flex;flex-direction:column;gap:3px}.previewHead span,.previewFooter small{color:#64756d;font-size:12px}
+.adMock p{overflow-wrap:anywhere}.previewFooter{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0}.previewFooter div{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}.previewFooter span{background:#e8edea;padding:8px;border-radius:6px;font-weight:700;font-size:12px;flex-shrink:0}
+.emptyPreview{min-height:220px;display:grid;place-items:center;background:#edf2ef;color:#65766d}
+.reviewDetails{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.15fr);gap:8px;margin:12px 0}.reviewDetails dt{color:#5c7064}.reviewDetails dd{margin:0;overflow-wrap:anywhere;font-weight:600}.confirmations{display:flex;flex-direction:column;gap:9px;margin:15px 0}.confirmations label{display:flex;align-items:flex-start;gap:7px;font-size:13px}.confirmations input{width:auto;flex-shrink:0;margin-top:3px}
+@media(max-width:720px){.reviewGrid,.billingGrid{grid-template-columns:1fr}.wizardSteps button{font-size:10px;padding:8px 2px}.wizardFooter{position:static}}

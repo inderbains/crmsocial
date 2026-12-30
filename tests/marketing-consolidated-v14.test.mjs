@@ -50,7 +50,7 @@ test('post-sale workflow does not send mail and cannot duplicate follow-up sets'
  assert.doesNotMatch(sql,/http_post\(|send_email\(/);
 });
 test('included DDF and Meta APIs do not automatically spend or publish',()=>{
- const src=read('app/meta-ads.tsx');assert.match(src,/Campaign planning — no publishing or advertising charges/);
+ const src=read('app/meta-ads.tsx');assert.match(src,/Build and preview housing ads — no spending until you activate in Meta/);
  assert.doesNotMatch(src,/\bfetch\(|\.functions\.invoke\(|\.rpc\(/);
  assert.match(src,/No ad was launched or charged/);
  const meta=read('supabase/018_meta_social_ads_connections.sql');assert.match(meta,/rv_meta_secret_tokens/);
