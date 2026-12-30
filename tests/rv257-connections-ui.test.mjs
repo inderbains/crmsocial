@@ -44,6 +44,18 @@ test('authorized agent sees only own assets, current default and reconnect actio
  for(const name of ['Agent page','Agent instagram','Agent advertising','Reconnect Meta','Default','Set default'])assert.match(html,new RegExp(name));
  for(const name of ['Private page','Brokerage page','Foreign page'])assert.doesNotMatch(html,new RegExp(name));
 });
+test('organic connections show only publishing accounts, never paid ad accounts, billing or Google Ads',()=>{
+ const html=render('app/meta-connections.tsx',[[agent,other,office,foreign],assets,'office-a','Office A','',false,''],{surface:'organic'});
+ for(const name of ['Social Connections','Agent page','Agent instagram','Reconnect Meta'])assert.match(html,new RegExp(name));
+ assert.doesNotMatch(html,/Agent advertising|Google Ads section|Ads Manager|Billing &amp; payments|Brokerage page|Private page/);
+ const disconnected=render('app/meta-connections.tsx',[[],[],null,'Brokerage','',false,''],{surface:'organic'});
+ assert.match(disconnected,/Connect Meta/);assert.doesNotMatch(disconnected,/Google Ads section|Ads Manager|Billing &amp; payments/);
+});
+test('advertising connections retain Meta ad identities and Google Ads without organic publishing controls',()=>{
+ const html=render('app/meta-connections.tsx',[[agent,other,office,foreign],assets,'office-a','Office A','',false,''],{surface:'ads'});
+ for(const name of ['Advertising Connections','Agent advertising','Agent page','Agent instagram','Page identity for ads','Google Ads section','Ads Manager','Billing &amp; payments'])assert.match(html,new RegExp(name));
+ assert.doesNotMatch(html,/Social publishing accounts|Organic publishing requires|Brokerage page|Private page/);
+});
 test('brokerage UI shows office-only assets and identifies the personal Ads Manager action',()=>{
  const html=render('app/meta-connections.tsx',[[agent,other,office,foreign],assets,'office-a','Office A','',false,''],{initialScope:'brokerage'});
  assert.match(html,/Office A — Office accounts/);assert.match(html,/Brokerage page/);assert.match(html,/Personal Ads Manager/);
@@ -77,3 +89,4 @@ test('authorization, default, disconnect, and pause still use existing server ac
  assert.match(manager,/functions.invoke\('google-ads-manage'/);assert.match(manager,/confirm:a==='pause'/);assert.doesNotMatch(manager,/run\('activate'|run\('create'/);
  assert.match(css,/@media\(max-width:680px\)/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
+
