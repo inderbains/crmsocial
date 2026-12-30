@@ -22,11 +22,11 @@ test('dashboard removes global navigation while preserving role restrictions and
 test('dashboard retains all other cards, monthly goal, quote, and reminder tabs',()=>{
  const expression=home.match(/const modules=(.*?);\n/)[1];
  const icons=['Database','Home','Globe2','Megaphone','Users','FolderCheck','PenLine','Building2','Trophy','Mail'];
- const cards=new Function('independentAgent','isBrokerageAdmin','onMail',...icons,'return '+expression);
- const list=(i,a,mail=true)=>cards(i,a,mail,...icons).map(c=>c.name);
- assert.deepEqual(list(true,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','SignVolt']);
- assert.deepEqual(list(false,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','CRM','Email Centre','Transactions','SignVolt','Leaderboard']);
- assert.ok(list(false,true).includes('Back Office'));assert.ok(!list(false,false,false).includes('Email Centre'));
+ const cards=new Function('independentAgent','isBrokerageAdmin','onMail','onAds',...icons,'return '+expression);
+ const list=(i,a,mail=true,ads=true)=>cards(i,a,mail,ads,...icons).map(c=>c.name);
+ assert.deepEqual(list(true,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','Paid Advertising','CRM','Email Centre','SignVolt']);
+ assert.deepEqual(list(false,false),['My DDF & Listings','Open Houses','Agent Website','Social Studio','Paid Advertising','CRM','Email Centre','Transactions','SignVolt','Leaderboard']);
+ assert.ok(list(false,true).includes('Back Office'));assert.ok(!list(false,false,true,false).includes('Paid Advertising'));assert.ok(!list(false,false,false).includes('Email Centre'));
  assert.match(dates,/Monthly sales goal/);
  assert.match(dates,/savePref\('goal',e\)/);
  assert.match(dates,/label:'Reminder Dates'/);
