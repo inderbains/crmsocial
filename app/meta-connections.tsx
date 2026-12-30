@@ -118,10 +118,11 @@ export default function MetaConnections({userId,notify,onOpenAds,initialScope='a
    })}
    <div className={styles.panelFoot}>
     <p><ShieldCheck size={17}/> Secure Meta authorization; passwords are never shared. Connecting does not spend money.</p>
-    <button type="button" className={styles.secondary} onClick={onOpenAds}><Megaphone size={16}/> {scope==='brokerage'?'Personal Ads Manager':'Ads Manager'} <ArrowUpRight size={14}/></button>
+    <a className={styles.secondary} href="https://business.facebook.com/billing_hub/" target="_blank" rel="noopener noreferrer">Billing &amp; payments <ArrowUpRight size={14}/></a><button type="button" className={styles.secondary} onClick={onOpenAds}><Megaphone size={16}/> {scope==='brokerage'?'Personal Ads Manager':'Ads Manager'} <ArrowUpRight size={14}/></button>
    </div>
    <details className={styles.details}><summary>Connection help & permissions</summary><div><p>Log in as the person who manages the intended Facebook Page, then select the Pages, Instagram profiles and ad accounts to authorize. Use Reconnect Meta to update access.</p><p>Publishing and ad management depend on Meta permissions. During development, only approved app-role users can test. Organic posting is a pilot; paid campaign activation remains disabled in RealVolt.</p><p>Choose a default account for future campaigns. Disconnect removes this RealVolt connection.</p></div></details>
   </section>
   {scope==='agent'&&pilotReadOnly&&<p className={styles.help}>Google Ads authorization is not enabled in this Clerk pilot.</p>}{scope==='agent'&&!pilotReadOnly&&<GoogleAds164 userId={userId}/>}
  </div>;
 }
+
