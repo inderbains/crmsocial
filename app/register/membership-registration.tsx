@@ -26,7 +26,7 @@ export default function MembershipRegistration({plan,membershipPilot=false,invit
   <div style={{background:'white',padding:24,border:'1px solid #dce4d8',borderRadius:16}}>
    <h1 style={{marginTop:0}}>{invitation?'Accept your brokerage invitation':'Create your RealVolt account'}</h1>
    {invitation?<p>Set up your secure RealVolt login. Your brokerage and terms will be verified before you join.</p>:<>
-   <p>{registrationInvite?'Complete the invited registration. Your approved membership type will be verified after sign-in.':'Choose your membership type.'}</p>
+   <p>{registrationInvite?'Continue with Google using the same email address, or create a password using the secure invitation. Your membership will be verified after sign-in.':'Choose your membership type.'}</p>
    {!registrationInvite&&(['agent','brokerage'] as const).map(option=><a key={option} href={'/register/?plan='+option} aria-current={plan===option?'page':undefined} style={{display:'block',padding:12,marginTop:8,border:'1px solid #b7cbb4',borderRadius:8,color:'#193e32',background:plan===option?'#e7eddf':'white',textDecoration:'none',fontWeight:600}}>{option==='agent'?'Independent agent':'Brokerage — create an office'}</a>)}
    <p style={{fontSize:13}}>Use the secure registration link sent to your verified email. Selecting a plan does not activate a paid subscription.</p></>}
   </div>
@@ -34,4 +34,5 @@ export default function MembershipRegistration({plan,membershipPilot=false,invit
   <a href="/login/">Already have an account? Log in</a>
  </section>;
 }
+
 
