@@ -86,3 +86,26 @@ test('workspace launcher offers a separate Paid Advertising application alongsid
  assert.match(home,/m.name==='Paid Advertising'\?onAds\?\.\(\)/);
  assert.match(w,/onAds=\{\(\)=>navigate\('Meta Ads'\)\}/);
 });
+
+
+test('Phase 1 application cards hide unfinished DDF and Agent Website for both roles',()=>{
+ const text=read('app/workspace-home.tsx'),module={exports:{}};
+ const icon=()=>React.createElement('span');
+ const req=name=>{
+  if(name==='react')return {...React,useEffect(){},useState:initial=>[initial,()=>{}]};
+  if(name==='lucide-react')return new Proxy({}, {get:()=>icon});
+  if(name==='../lib/supabase')return {getSupabase:()=>null};
+  if(name==='./personal-dates')return {default:()=>null,__esModule:true};
+  return require(name);
+ };
+ const js=ts.transpileModule(text,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
+ vm.runInNewContext(js,{module,exports:module.exports,require:req,console});
+ const noop=()=>{};
+ for(const [admin,independent] of [[true,false],[false,false],[false,true]]){
+  const html=renderToStaticMarkup(React.createElement(module.exports.default,{userId:'test',onSocial:noop,onAds:noop,onDdf:noop,onOpenHouses:noop,onMail:noop,onModule:noop,notify:noop,isBrokerageAdmin:admin,independentAgent:independent}));
+  assert.doesNotMatch(html,/My DDF &amp; Listings|Agent Website/);
+  for(const label of ['Open Houses','Social Studio','Paid Advertising','CRM','Email Centre','SignVolt'])assert.match(html,new RegExp('<h2>'+label+'</h2>'));
+  assert.equal(html.includes('<h2>Back Office</h2>'),admin);
+  assert.equal(html.includes('<h2>Transactions</h2>'),!independent);
+ }
+});
