@@ -31,7 +31,7 @@ test('onboarding respects existing account roles and uses existing navigation an
  assert.match(w,/launchExperience=\{<LaunchExperience key=\{user.id\}/);
  for(const route of ["navigate('My profile & billing')","navigate('CRM')","navigate('Transactions')","navigate('Back Office')"])assert.ok(w.includes(route));
  assert.match(g,/\.eq\('user_id',userId\)/);
- assert.match(g,/\.upsert\(\{user_id:userId,\.\.\.next\}/);
+ assert.match(g,/\.upsert\(\{user_id:userId,\.\.\.change\}/);
  assert.match(g,/\.\.\.\(!independentAgent\?/);
  assert.match(g,/\.\.\.\(isBrokerageAdmin\?/);
  assert.doesNotMatch(g,/service_role|\.from\('brokerage_members'\)\.insert/);

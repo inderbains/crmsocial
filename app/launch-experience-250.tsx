@@ -1,41 +1,53 @@
 'use client';
-import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {getSupabase} from '../lib/supabase';
 import s from './launch-experience-250.module.css';
 
-type Progress={reviewed_branding:boolean;reviewed_invites:boolean;dismissed:boolean};
+import RealVoltFooter from '../components/rv-brand/RealVoltFooter';
+import {initialProgress,reminderTime,setupComplete,shouldPrompt,type Progress} from '../lib/rv252-onboarding';
 type Ticket={id:string;category:string;subject:string;message:string;status:string;response:string;created_at:string};
-const initial:Progress={reviewed_branding:false,reviewed_invites:false,dismissed:false};
+
 const categories=['Question','Bug','Feature request','Billing'];
-export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
- userId:string;independentAgent:boolean;isBrokerageAdmin:boolean;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
+export default function LaunchExperience({userId,createdAt,independentAgent,isBrokerageAdmin,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
+ userId:string;createdAt:string;independentAgent:boolean;isBrokerageAdmin:boolean;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
 }){
  const db=getSupabase();
- const [progress,setProgress]=useState(initial),[loaded,setLoaded]=useState(false),[guideError,setGuideError]=useState('');
+ const [progress,setProgress]=useState(initialProgress),[loaded,setLoaded]=useState(false),[guideError,setGuideError]=useState('');
+ const [manualOpen,setManualOpen]=useState(false),[closedForVisit,setClosedForVisit]=useState(false);
+ const setupDialog=useRef<HTMLDialogElement>(null),supportDialog=useRef<HTMLDialogElement>(null);
+ const writePending=useRef(false),readVersion=useRef(0),completionAttempted=useRef(false);
  const [profile,setProfile]=useState(false),[contact,setContact]=useState(false),[transaction,setTransaction]=useState(false);
  const [supportOpen,setSupportOpen]=useState(false),[tickets,setTickets]=useState<Ticket[]>([]),[supportError,setSupportError]=useState('');
  const [category,setCategory]=useState('Question'),[subject,setSubject]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false);
  useEffect(()=>{
   if(!db)return;let live=true;
   async function read(){
+   if(writePending.current)return;const version=++readVersion.current;
    const [p,a,c,d]=await Promise.all([
-    db!.from('rv250_onboarding').select('reviewed_branding,reviewed_invites,dismissed').eq('user_id',userId).maybeSingle(),
+    db!.from('rv250_onboarding').select('reviewed_branding,reviewed_invites,dismissed,remind_after,completed_at').eq('user_id',userId).maybeSingle(),
     db!.from('agent_workspace_profiles').select('full_name,public_email,public_phone').eq('user_id',userId).maybeSingle(),
     db!.from('crm_contacts').select('id',{count:'exact',head:true}).eq('user_id',userId),
     independentAgent?Promise.resolve({count:0,error:null}):db!.from('deal_files').select('id',{count:'exact',head:true}).eq('user_id',userId).is('rv_deleted_at',null)
    ]);
-   if(!live)return;
+   if(!live||version!==readVersion.current)return;
    if(p.error||a.error||c.error||d.error){setGuideError('Getting started checklist is temporarily unavailable.');return}
-   setProgress(p.data||initial);setProfile(Boolean(a.data?.full_name?.trim()&&(a.data?.public_email?.trim()||a.data?.public_phone?.trim())));setContact((c.count||0)>0);setTransaction((d.count||0)>0);setGuideError('');setLoaded(true);
+   setProgress(p.data||initialProgress);setProfile(Boolean(a.data?.full_name?.trim()&&(a.data?.public_email?.trim()||a.data?.public_phone?.trim())));setContact((c.count||0)>0);setTransaction((d.count||0)>0);setGuideError('');setLoaded(true);
   }
   void read();window.addEventListener('focus',read);
   return()=>{live=false;window.removeEventListener('focus',read)};
  },[db,userId,independentAgent]);
- async function saveProgress(change:Partial<Progress>){
-  if(!db||saving)return;setSaving(true);const next={...progress,...change};
-  const r=await db.from('rv250_onboarding').upsert({user_id:userId,...next},{onConflict:'user_id'});
-  if(r.error){notify('Could not save checklist progress.');}else setProgress(next);setSaving(false);
- }
+ const saveProgress=useCallback(async(change:Partial<Progress>)=>{
+  if(!db||writePending.current)return false;
+  writePending.current=true;readVersion.current++;setSaving(true);
+  try{
+   // Only update the changed fields; do not overwrite another device's
+   // review flags or persisted completion with a stale local snapshot.
+   const r=await db.from('rv250_onboarding').upsert({user_id:userId,...change},{onConflict:'user_id',defaultToNull:false});
+   if(r.error)throw r.error;
+   setProgress(previous=>({...previous,...change}));return true;
+  }catch{notify('Could not save setup progress. Please try again.');return false}
+  finally{writePending.current=false;setSaving(false)}
+ },[db,userId,notify]);
  const loadTickets=useCallback(async()=>{
   if(!db)return;
   const r=await db.from('rv250_support_tickets').select('id,category,subject,message,status,response,created_at').eq('user_id',userId).order('created_at',{ascending:false}).limit(100);
@@ -59,21 +71,51 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
   ...(!independentAgent?[{id:'transaction',title:'Create your first transaction',detail:'Use the existing Transactions workflow.',done:transaction,open:onTransactions}]:[])
  ];
  const done=steps.filter(x=>x.done).length;
- return <div className={s.wrap}>
-  {guideError?<section className="panel"><p className={s.muted}>{guideError}</p></section>:loaded&&<section className="panel">
-   <div className={s.head}><div><h2>{done===steps.length?'You’re ready to get started':'Getting started'}</h2><p>{done} of {steps.length} steps completed</p></div><button type="button" className="btn smallbtn" disabled={saving} onClick={()=>void saveProgress({dismissed:!progress.dismissed})}>{progress.dismissed?'Show checklist':'Hide checklist'}</button></div>
-   {!progress.dismissed&&<><div className={s.progress} role="progressbar" aria-label="Getting started progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><span style={{width:(done/steps.length*100)+'%'}}/></div><div className={s.steps}>
-    {steps.map(step=><div key={step.id} className={s.step}><span className={s.check} aria-label={step.done?'Completed':'Not completed'}>{step.done?'✓':'○'}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" className="btn smallbtn" onClick={step.open}>{step.done?'Open':'Start'}</button>{!step.done&&step.review&&<button type="button" className="btn smallbtn" onClick={step.review} disabled={saving}>Mark reviewed</button>}</div>)}
-   </div></>}
-  </section>}
-  <section className="panel">
-   <div className={s.head}><div><h2>Help &amp; Support</h2><p>Guides, answers and support tickets.</p></div><div className={s.actions}><a className="btn smallbtn" href="/help/" target="_blank" rel="noreferrer">Help guides ↗</a><button type="button" className="btn smallbtn" aria-expanded={supportOpen} onClick={()=>setSupportOpen(v=>!v)}>{supportOpen?'Close support':'Support tickets'}</button></div></div>
+ const complete=loaded&&setupComplete(progress,steps);
+ const popupOpen=shouldPrompt({progress,createdAt,complete,loaded,manual:manualOpen,closed:closedForVisit});
+ useEffect(()=>{
+  if(!complete||progress.completed_at||saving||completionAttempted.current)return;
+  completionAttempted.current=true;
+  void saveProgress({completed_at:new Date().toISOString()});
+ },[complete,progress.completed_at,saving,saveProgress]);
+ useEffect(()=>{
+  const el=setupDialog.current;if(!el)return;
+  if(popupOpen&&!el.open)el.showModal();
+  else if(!popupOpen&&el.open)el.close();
+  return()=>{if(el.open)el.close()};
+ },[popupOpen]);
+ useEffect(()=>{
+  const el=supportDialog.current;if(!el)return;
+  if(supportOpen&&!el.open)el.showModal();
+  else if(!supportOpen&&el.open)el.close();
+  return()=>{if(el.open)el.close()};
+ },[supportOpen]);
+ function remindLater(){
+  if(writePending.current)return;
+  setManualOpen(false);setClosedForVisit(true);
+  void saveProgress({remind_after:reminderTime()});
+ }
+ return <>
+  <dialog ref={setupDialog} className={s.dialog} aria-labelledby="rv-setup-title" aria-describedby="rv-setup-description" onCancel={e=>{e.preventDefault();remindLater()}}>
+   <div className={s.head}><div><h2 id="rv-setup-title">Welcome to RealVolt</h2><p id="rv-setup-description">Complete these steps to set up your workspace. {done} of {steps.length} completed.</p></div></div>
+   <div className={s.progress} role="progressbar" aria-label="Getting started progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><span style={{width:(done/steps.length*100)+'%'}}/></div><div className={s.steps}>
+    {steps.map(step=><div key={step.id} className={s.step}><span className={s.check} aria-label={step.done?'Completed':'Not completed'}>{step.done?'✓':'○'}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" className="btn smallbtn" disabled={saving} onClick={step.open}>{step.done?'Open':'Start'}</button>{!step.done&&step.review&&<button type="button" className="btn smallbtn" onClick={step.review} disabled={saving}>Mark reviewed</button>}</div>)}
+   </div>
+   <div className={s.dialogActions}><button type="button" className="btn" disabled={saving} onClick={remindLater}>Remind me later</button></div>
+  </dialog>
+  <dialog ref={supportDialog} className={s.dialog} aria-labelledby="rv-help-desk-title" onCancel={e=>{e.preventDefault();setSupportOpen(false)}}>
+   <div className={s.head}><div><h2 id="rv-help-desk-title">Help Desk</h2><p>Guides, answers and support tickets.</p></div><div className={s.actions}><a className="btn smallbtn" href="/help/" target="_blank" rel="noreferrer">Help guides ↗</a><button type="button" className="btn smallbtn" onClick={()=>setSupportOpen(false)}>Close</button></div></div>
    {supportOpen&&<><form className={s.form} onSubmit={submit}><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required maxLength={120} minLength={5} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>What can we help with?<textarea required minLength={10} maxLength={3000} value={message} onChange={e=>setMessage(e.target.value)}/></label><p className={s.muted}>Only you and verified RealVolt platform support can see this ticket. Do not include client documents, payment details or passwords.</p><button className="btn primary" disabled={busy}>{busy?'Submitting…':'Submit ticket'}</button></form>
     {supportError&&<p className={s.error} role="alert">{supportError}</p>}
     <div className={s.tickets}><div className={s.head}><h2>My tickets</h2><button className="btn smallbtn" type="button" onClick={()=>void loadTickets()}>Refresh</button></div>
     {!tickets.length&&<p className={s.muted}>No tickets yet.</p>}
     {tickets.map(t=><article className={s.ticket} key={t.id}><h3>{t.subject}</h3><p className={s.muted}>{t.category} · {t.status} · {new Date(t.created_at).toLocaleDateString('en-CA')}</p><p>{t.message}</p>{t.response&&<p><strong>RealVolt support:</strong> {t.response}</p>}</article>)}</div>
    </>}
-  </section>
- </div>;
+  </dialog>
+  <RealVoltFooter variant="workspace" workspaceActions={<>
+   {loaded&&!complete&&<button type="button" onClick={()=>setManualOpen(true)}>Finish setup</button>}
+   <button type="button" onClick={()=>setSupportOpen(true)}>Help Desk</button>
+   {guideError&&<span className={s.muted} role="status">{guideError}</span>}
+  </>}/>
+ </>;
 }

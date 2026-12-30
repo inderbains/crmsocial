@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import RealVoltLogo from './RealVoltLogo';
 import styles from './RealVoltFooter.module.css';
 import {realVoltSupportEmail,realVoltSupportLink} from '../../lib/realvolt-public-contact';
@@ -32,12 +33,13 @@ const publicGroups = [
   ]},
 ] as const;
 
-export default function RealVoltFooter({variant}:{variant:'public'|'workspace'}) {
+export default function RealVoltFooter({variant,workspaceActions}:{variant:'public'|'workspace';workspaceActions?:ReactNode}) {
   const copyright = '© '+new Date().getUTCFullYear()+' RealVolt. All rights reserved.';
   if (variant === 'workspace') {
     return <footer className={styles.workspaceFooter} aria-label="Workspace footer">
       <span suppressHydrationWarning>{copyright}</span>
       <nav aria-label="Workspace help and legal">
+        {workspaceActions}
         {supportLinks.map(link=><a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label+' (opens in a new tab)'}>{link.label}</a>)}
       </nav>
     </footer>;

@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {RefreshCw,ClipboardCheck,FilePenLine,FileCheck2,UserRound,UserRoundPlus,SlidersHorizontal,Printer,WalletCards,CreditCard,Landmark,Scale,ChartNoAxesCombined,ShieldCheck,ClipboardList,Settings2,Database,Megaphone,Route,TrendingUp,ArrowUpRight,FileSpreadsheet,Archive} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
+import type {RealtimeChannel} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {currentTransactionIndex} from '../lib/current-transaction.mjs';
 import {brokerageDay} from '../lib/listing-status';
@@ -44,10 +45,21 @@ export default function BackOfficeDashboard({userId,brokerageName,deals,requirem
   setNoticeError(n.error?'Office notifications unavailable.':'');
  },[db,sessionUserId]);
  useEffect(()=>{void load();const tick=setInterval(()=>void load(),15000);const focus=()=>void load();window.addEventListener('focus',focus);return()=>{clearInterval(tick);window.removeEventListener('focus',focus)}},[load]);
- useEffect(()=>{if(!brokerageId)return;
-  const noticeSub=db.channel(`rv037-office-inbox-${sessionUserId}`).on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${sessionUserId}`},()=>void load()).subscribe();
-  const dealSub=db.channel(`rv037-office-deals-${brokerageId}`).on('postgres_changes',{event:'*',schema:'public',table:'deal_files',filter:`brokerage_id=eq.${brokerageId}`},()=>void load()).subscribe();
-  return()=>{void db.removeChannel(noticeSub);void db.removeChannel(dealSub)};
+ useEffect(()=>{
+  if(!brokerageId||!sessionUserId)return;
+  let live=true;const channels:RealtimeChannel[]=[];
+  const refresh=()=>{if(live)void load()};
+  const release=()=>{for(const channel of channels.splice(0))void db.removeChannel(channel).catch(()=>{/* Existing polling remains available. */})};
+  try{
+   // A unique topic per effect prevents a pending asynchronous leave from
+   // reusing a subscribed channel when users navigate rapidly.
+   const instance=crypto.randomUUID();
+   const noticeSub=db.channel(`rv037-office-inbox-${sessionUserId}-${instance}`);channels.push(noticeSub);
+   noticeSub.on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${sessionUserId}`},refresh).subscribe();
+   const dealSub=db.channel(`rv037-office-deals-${brokerageId}-${instance}`);channels.push(dealSub);
+   dealSub.on('postgres_changes',{event:'*',schema:'public',table:'deal_files',filter:`brokerage_id=eq.${brokerageId}`},refresh).subscribe();
+  }catch{release();/* Realtime is optional; existing polling stays active. */}
+  return()=>{live=false;release()};
  },[db,sessionUserId,brokerageId,load]);
  const merged=useMemo(()=>{const map=new Map(deals.map(d=>[d.id,d]));for(const live of liveDeals)map.set(live.id,{...map.get(live.id),...live});return [...map.values()]},[deals,liveDeals]);
  const current=useMemo(()=>currentTransactionIndex(merged),[merged]);

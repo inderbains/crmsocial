@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const mod={exports:{}};
+vm.runInNewContext(ts.transpileModule(read('lib/rv252-onboarding.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:mod,exports:mod.exports});
+const {initialProgress,setupComplete,reminderTime,shouldPrompt,REMINDER_DELAY_MS,ONBOARDING_POPUP_FROM}=mod.exports;
+const now=Date.parse(ONBOARDING_POPUP_FROM)+1000;
+const base={progress:initialProgress,createdAt:new Date(now).toISOString(),complete:false,loaded:true,manual:false,closed:false,now};
+test('new accounts see a popup, existing accounts can manually launch setup',()=>{
+ assert.equal(shouldPrompt(base),true);
+ assert.equal(shouldPrompt({...base,loaded:false}),false);
+ const old={...base,createdAt:'2026-12-01T00:00:00Z'};
+ assert.equal(shouldPrompt(old),false);
+ assert.equal(shouldPrompt({...old,manual:true}),true);
+ assert.equal(shouldPrompt({...base,progress:{...initialProgress,dismissed:true}}),false);
+});
+test('Remind me later dismisses immediately, for 24 hours including another login',()=>{
+ const remind_after=reminderTime(now);
+ assert.equal(Date.parse(remind_after)-now,REMINDER_DELAY_MS);
+ const deferred={...base,progress:{...initialProgress,remind_after}};
+ assert.equal(shouldPrompt({...base,closed:true}),false);
+ assert.equal(shouldPrompt(deferred),false);
+ assert.equal(shouldPrompt({...deferred,now:now+REMINDER_DELAY_MS-1}),false);
+ assert.equal(shouldPrompt({...deferred,now:now+REMINDER_DELAY_MS}),true);
+ assert.equal(shouldPrompt({...deferred,manual:true,closed:true}),true);
+});
+test('completion is persistent, even if a previously completed step becomes incomplete',()=>{
+ assert.equal(setupComplete(initialProgress,[{done:true},{done:false}]),false);
+ assert.equal(setupComplete(initialProgress,[{done:true},{done:true}]),true);
+ const progress={...initialProgress,completed_at:new Date(now).toISOString()};
+ assert.equal(setupComplete(progress,[{done:false}]),true);
+ assert.equal(shouldPrompt({...base,progress,manual:true}),false);
+ assert.equal(shouldPrompt({...base,complete:true,manual:true}),false);
+});
+test('welcome and support are native dialogs, not inline dashboard panels; Help Desk is in footer',()=>{
+ const g=read('app/launch-experience-250.tsx'),h=read('app/workspace-home.tsx'),w=read('app/realvolt-workspace.tsx');
+ assert.match(g,/<dialog ref=\{setupDialog\}/);assert.match(g,/Remind me later/);
+ assert.match(g,/saveProgress\(\{remind_after:reminderTime\(\)\}\)/);
+ assert.match(g,/saveProgress\(\{completed_at:/);
+ assert.match(g,/loaded&&!complete&&<button[^\n]*>Finish setup/);
+ assert.match(g,/<dialog ref=\{supportDialog\}/);
+ assert.match(g,/<RealVoltFooter variant="workspace" workspaceActions=/);
+ assert.match(g,/onClick=\{\(\)=>setSupportOpen\(true\)\}>Help Desk/);
+ assert.match(h,/hub-grid[\s\S]*?\{launchExperience\}<\/div>/);
+ assert.match(w,/createdAt=\{user.created_at\}/);
+ assert.match(g,/defaultToNull:false/);
+ const migration=read('supabase/252_onboarding_popup.sql');
+ assert.match(migration,/ADD COLUMN IF NOT EXISTS remind_after timestamptz/);
+ assert.match(migration,/ADD COLUMN IF NOT EXISTS completed_at timestamptz/);
+ assert.doesNotMatch(migration,/DROP|DELETE|UPDATE |GRANT |DISABLE ROW/i);
+});
+test('home owns a single stable DOM subtree; Back Office is separate',()=>{
+ const h=read('app/workspace-home.tsx'),w=read('app/realvolt-workspace.tsx'),b=read('app/back-office-dashboard.tsx');
+ assert.match(h,/return <div data-rv-workspace-home="">/);
+ assert.equal((w.match(/<WorkspaceHome /g)||[]).length,1);
+ assert.match(w,/page==='My workspace'&&<WorkspaceHome key=\{user.id\}/);
+ assert.match(w,/page==='Back Office'&&isBrokerageAdmin[^\n]*<BackOffice /);
+ assert.doesNotMatch(b,/<PersonalDates|<WorkspaceHome/);
+ assert.equal((read('app/personal-dates.tsx').match(/<section className=\{styles.personalCard\}/g)||[]).length,1);
+});
+test('office subscriptions use unique instance topics and safely release both channels',async()=>{
+ const src=read('app/back-office-dashboard.tsx');
+ const start=src.indexOf(' useEffect(()=>{\n  if(!brokerageId||!sessionUserId)return;');
+ const end=src.indexOf(' },[db,sessionUserId,brokerageId,load]);',start)+' },[db,sessionUserId,brokerageId,load]);'.length;
+ assert.ok(start>=0&&end>start);
+ const compiled=ts.transpileModule(src.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ let seq=0,loads=0,cleanup,failSecond=false;
+ const channels=new Map(),removed=[];
+ const db={channel(topic){
+  if(channels.has(topic))return channels.get(topic);
+  const c={topic,active:false,on(kind,filter,fn){if(c.active||failSecond&&topic.includes('office-deals'))throw Error('already subscribed');c.callback=fn;c.filter=filter;return c},subscribe(){c.active=true;return c}};
+  channels.set(topic,c);return c;
+ },removeChannel(channel){removed.push(channel.topic);return Promise.resolve('ok')}};
+ const ctx={db,brokerageId:'office',sessionUserId:'agent',load:async()=>{loads++},crypto:{randomUUID:()=>String(++seq)},useEffect:fn=>{cleanup=fn()}};
+ vm.runInNewContext(compiled,ctx);const first=[...channels.values()];assert.equal(first.length,2);assert.equal(first[0].filter.filter,'recipient_id=eq.agent');assert.equal(first[1].filter.filter,'brokerage_id=eq.office');first[0].callback();assert.equal(loads,1);cleanup();
+ vm.runInNewContext(compiled,ctx);assert.equal(channels.size,4);first[0].callback();assert.equal(loads,1);cleanup();
+ failSecond=true;assert.doesNotThrow(()=>vm.runInNewContext(compiled,ctx));cleanup();assert.equal(new Set(removed).size,6);
+});
