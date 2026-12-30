@@ -33,19 +33,23 @@ test('Google successful redirect uses the same pinned path and strips existing A
  const r=vm.runInNewContext(statement.replace("(s:string)","(s)")+'redirect("connected")',{URL,Response,origin:'https://realvolt.ca'});
  assert.equal(r.headers.get('location'),'https://realvolt.ca/workspace/?google_ads=connected');
 });
-function simulateWorkspace(query,admin=false){
+function simulateWorkspace(query,admin=false,returnSurface=''){
  const w=read('app/realvolt-workspace.tsx');const callback= w.match(/else if\(callback\.has\('meta'\)\|\|callback\.has\('google_ads'\)\)\{([\s\S]*?)\n  \}/)[1].replace('const target:Page=','const target=');
- const calls={};const window={location:{pathname:'/workspace/',hash:'#_=_'},history:{state:{important:'preserved'},replaceState:(state,_,url)=>{calls.state=state;calls.url=url}}};
+ const calls={};const window={sessionStorage:{getItem:key=>key==='realvolt:meta-return:u'?returnSurface:null,removeItem:key=>{calls.cleared=key}},location:{pathname:'/workspace/',hash:'#_=_'},history:{state:{important:'preserved'},replaceState:(state,_,url)=>{calls.state=state;calls.url=url}}};
  vm.runInNewContext(callback,{callback:new URLSearchParams(query),isBrokerageAdmin:admin,user:{id:'u'},window,setPage:p=>calls.page=p,setSectionView:s=>calls.section=s,notify:s=>calls.notice=s});return calls;
 }
-test('personal Meta and Google results land on Connections, clear callback flags, and preserve history',()=>{
- for(const q of ['meta=connected','google_ads=connected','meta=failed']){const x=simulateWorkspace(q);assert.equal(x.page,'Connections');assert.equal(x.section,'Overview');assert.equal(x.url,'/workspace/');assert.equal(x.state.important,'preserved');assert.equal(x.state.realvoltWorkspace.page,'Connections');assert.match(x.notice,/authorization/)}
+test('OAuth returns to the correct application, clears callback flags and preserves history',()=>{
+ for(const [q,surface,expected] of [['meta=connected','','Connections'],['meta=failed','organic','Connections'],['meta=connected','ads','Advertising Connections'],['meta=cancelled','ads','Advertising Connections'],['google_ads=connected','','Advertising Connections'],['google_ads=failed','organic','Advertising Connections']]){
+  const x=simulateWorkspace(q,false,surface);assert.equal(x.page,expected);assert.equal(x.section,'Overview');assert.equal(x.url,'/workspace/');assert.equal(x.state.important,'preserved');assert.equal(x.state.realvoltWorkspace.page,expected);assert.match(x.notice,/authorization/);
+  if(q.startsWith('meta='))assert.equal(x.cleared,'realvolt:meta-return:u');
+ }
 });
 test('brokerage routing is available only to the verified brokerage admin',()=>{
- assert.equal(simulateWorkspace('meta=connected&meta_scope=brokerage',true).section,'Office Meta Accounts');assert.equal(simulateWorkspace('meta=connected&meta_scope=brokerage',false).page,'Connections');
+ assert.equal(simulateWorkspace('meta=connected&meta_scope=brokerage',true).section,'Office Meta Accounts');assert.equal(simulateWorkspace('meta=connected&meta_scope=brokerage',false,'ads').page,'Connections');
 });
 test('legacy root callback forwards only recognized results, not credentials or user-provided redirect URLs',()=>{
  const src=read('app/page.tsx');const code=src.match(/if\(q\.has\('meta'\)\|\|q\.has\('google_ads'\)\)\{.*\}/)[0];let url;
  const run=q=>vm.runInNewContext('(function(){'+code+'})()',{q:new URLSearchParams(q),URLSearchParams,window:{location:{replace:x=>url=x}}});
  run('meta=connected&code=secret&next=https://attacker.invalid');assert.equal(url,'/workspace/?meta=connected');url=undefined;run('meta=bogus');assert.equal(url,undefined);
 });
+
