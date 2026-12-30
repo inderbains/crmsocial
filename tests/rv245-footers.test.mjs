@@ -24,8 +24,11 @@ test('public footer appears on public marketing and detail pages, not login-only
 
 test('workspace footer is restricted to the main dashboard and not added to modules',()=>{
   assert.match(workspace,/const onHome=page==='My workspace'/);
-  assert.match(workspace,/\{onHome&&<RealVoltFooter variant="workspace"\/>\}/);
-  assert.equal((workspace.match(/<RealVoltFooter/g)||[]).length,1);
+  assert.match(workspace,/page==='My workspace'&&<WorkspaceHome[\s\S]*?launchExperience=\{<LaunchExperience/);
+  const launch=read('app/launch-experience-250.tsx');
+  assert.equal((launch.match(/<RealVoltFooter variant="workspace"/g)||[]).length,1);
+  assert.doesNotMatch(workspace,/<RealVoltFooter/);
+  assert.match(read('app/workspace-home.tsx'),/hub-grid[\s\S]*?\{launchExperience\}/);
   assert.match(footer,/target="_blank" rel="noopener noreferrer"/);
   assert.match(footer,/aria-label=\{link.label\+' \(opens in a new tab\)'\}/);
 });
