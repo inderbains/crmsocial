@@ -7,7 +7,7 @@ const callback=base+'/functions/v1/google-ads-connect';
 const origin=app?new URL(app).origin:'null';
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, x-client-info, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};
 const json=(d:unknown,status=200)=>new Response(JSON.stringify(d),{status,headers:cors});
-const redirect=(s:string)=>{const u=new URL(app);u.searchParams.set('google_ads',s);return new Response(null,{status:303,headers:{Location:u.toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})};
+const redirect=(s:string)=>{const u=new URL('/workspace/',origin);u.searchParams.set('google_ads',s);return new Response(null,{status:303,headers:{Location:u.toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}})};
 const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
 const digest=async(s:string)=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const hash=async(s:string)=>Array.from(await digest(s),v=>v.toString(16).padStart(2,'0')).join('');
