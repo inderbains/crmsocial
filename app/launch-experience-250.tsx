@@ -2,19 +2,21 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {getSupabase} from '../lib/supabase';
 import s from './launch-experience-250.module.css';
-import {profileComplete} from '../lib/rv253-profile-prompt';
+import {profileComplete,deferredThisLogin,deferThisLogin} from '../lib/rv253-profile-prompt';
 
 import RealVoltFooter from '../components/rv-brand/RealVoltFooter';
-import {initialProgress,setupComplete,type Progress} from '../lib/rv252-onboarding';
+import {initialProgress,setupComplete,shouldShowGettingStarted,type Progress} from '../lib/rv252-onboarding';
 type Ticket={id:string;category:string;subject:string;message:string;status:string;response:string;created_at:string};
 
 const categories=['Question','Bug','Feature request','Billing'];
-export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
- userId:string;independentAgent:boolean;isBrokerageAdmin:boolean;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
+export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,profileSettled,sessionId,deferredThisMount,onDeferSetup,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
+ userId:string;independentAgent:boolean;isBrokerageAdmin:boolean;profileSettled:boolean;sessionId:string;deferredThisMount:boolean;onDeferSetup:()=>void;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
 }){
  const db=getSupabase();
  const [progress,setProgress]=useState(initialProgress),[loaded,setLoaded]=useState(false),[guideError,setGuideError]=useState('');
  const [manualOpen,setManualOpen]=useState(false);
+ const [deferral,setDeferral]=useState({sessionId:'',checked:false,deferred:false});
+ useEffect(()=>{let skipped=false;try{skipped=deferredThisLogin(sessionStorage,userId,sessionId,'setup')}catch{};setDeferral({sessionId,checked:true,deferred:skipped})},[userId,sessionId]);
  const setupDialog=useRef<HTMLDialogElement>(null),supportDialog=useRef<HTMLDialogElement>(null);
  const writePending=useRef(false),readVersion=useRef(0),completionAttempted=useRef(false);
  const [profile,setProfile]=useState(false),[contact,setContact]=useState(false),[transaction,setTransaction]=useState(false);
@@ -73,7 +75,7 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
  ];
  const done=steps.filter(x=>x.done).length;
  const complete=loaded&&setupComplete(progress,steps);
- const popupOpen=loaded&&!complete&&manualOpen;
+ const popupOpen=shouldShowGettingStarted({loaded:loaded&&deferral.checked&&deferral.sessionId===sessionId,complete,manual:manualOpen,profileSettled,deferred:deferredThisMount||deferral.deferred});
  useEffect(()=>{
   if(!complete||progress.completed_at||saving||completionAttempted.current)return;
   completionAttempted.current=true;
@@ -93,13 +95,14 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
  },[supportOpen]);
  function remindLater(){
   if(writePending.current)return;
-  setManualOpen(false);
+  setManualOpen(false);onDeferSetup();setDeferral({sessionId,checked:true,deferred:true});
+  try{deferThisLogin(sessionStorage,userId,sessionId,'setup')}catch{}
  }
  return <>
   <dialog ref={setupDialog} className={s.dialog} aria-labelledby="rv-setup-title" aria-describedby="rv-setup-description" onCancel={e=>{e.preventDefault();remindLater()}}>
    <div className={s.head}><div><h2 id="rv-setup-title">Getting started</h2><p id="rv-setup-description">Complete these steps to set up your workspace. {done} of {steps.length} completed.</p></div></div>
    <div className={s.progress} role="progressbar" aria-label="Getting started progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><span style={{width:(done/steps.length*100)+'%'}}/></div><div className={s.steps}>
-    {steps.map(step=><div key={step.id} className={s.step}><span className={s.check} aria-label={step.done?'Completed':'Not completed'}>{step.done?'✓':'○'}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" className="btn smallbtn" disabled={saving} onClick={step.open}>{step.done?'Open':'Start'}</button>{!step.done&&step.review&&<button type="button" className="btn smallbtn" onClick={step.review} disabled={saving}>Mark reviewed</button>}</div>)}
+    {steps.map(step=><div key={step.id} className={s.step}><span className={s.check} aria-label={step.done?'Completed':'Not completed'}>{step.done?'✓':'○'}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" className="btn smallbtn" disabled={saving} onClick={()=>{remindLater();step.open()}}>{step.done?'Open':'Start'}</button>{!step.done&&step.review&&<button type="button" className="btn smallbtn" onClick={step.review} disabled={saving}>Mark reviewed</button>}</div>)}
    </div>
    <div className={s.dialogActions}><button type="button" className={s.remindButton} disabled={saving} onClick={remindLater}>Remind me later</button></div>
   </dialog>
@@ -113,7 +116,7 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
    </>}
   </dialog>
   <RealVoltFooter variant="workspace" workspaceActions={<>
-   {loaded&&!complete&&<button type="button" onClick={()=>setManualOpen(true)}>Finish setup</button>}
+   {loaded&&!complete&&<button type="button" onClick={()=>setManualOpen(true)}>Getting Started</button>}
    <button type="button" onClick={()=>setSupportOpen(true)}>Help Desk</button>
    {guideError&&<span className={s.muted} role="status">{guideError}</span>}
   </>}/>
