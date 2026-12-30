@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {SupabaseClient,RealtimeChannel} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {claimDashboardPanel} from '../lib/rv253-dashboard-owner';
@@ -25,9 +25,13 @@ const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_st
 export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail,onOpenSignVolt}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;onOpenSignVolt?:(id:string)=>boolean;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
  const db=database??getSupabase()!;
- const panelRef=useRef<HTMLElement>(null),loadSequence=useRef(0);
+ const panelRef=useRef<HTMLElement>(null),panelRelease=useRef<(()=>void)|undefined>(undefined),loadSequence=useRef(0);
  const isPanelActive=useCallback(()=>Boolean(panelRef.current?.hasAttribute('data-rv-dashboard-active')),[]);
- useLayoutEffect(()=>{const root=panelRef.current;if(root)return claimDashboardPanel(root)},[]);
+ // Claim the actual DOM node whenever React attaches or replaces the ref.
+ const attachPanel=useCallback((root:HTMLElement|null)=>{
+  panelRelease.current?.();panelRelease.current=undefined;panelRef.current=root;
+  if(root)panelRelease.current=claimDashboardPanel(root);
+ },[]);
  const [entries,setEntries]=useState<Entry[]>([]),[dates,setDates]=useState<TxDate[]>([]),[notices,setNotices]=useState<Notice[]>([]);
  const [dealReminders,setDealReminders]=useState<DealReminder[]>([]),[dealReminderError,setDealReminderError]=useState('');
  const [signNotices,setSignNotices]=useState<SignNotice[]>([]),[unreadSignCount,setUnreadSignCount]=useState(0);
@@ -274,7 +278,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
   {key:'upcoming',label:'Upcoming Dates',count:upcomingItems.length,items:upcomingItems,empty:independentAgent?'No upcoming dates.':'No upcoming transaction dates.'},
   {key:'reminders',label:'Reminder Dates',count:reminderItems.length,items:reminderItems,empty:'No outstanding reminders.',history:{label:'Completed reminders',items:completedReminderItems,empty:'No completed reminders.'}},
  ];
- return <section className={styles.personalCard} ref={panelRef} data-rv-dashboard-panel="" aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
+ return <section className={styles.personalCard} ref={attachPanel} data-rv-dashboard-panel="" aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
   {dealReminderError&&<p className="hint" role="status">{dealReminderError}</p>}
   <div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>
   <div className={styles.personalMain}>
