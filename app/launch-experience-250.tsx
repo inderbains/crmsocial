@@ -2,18 +2,19 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {getSupabase} from '../lib/supabase';
 import s from './launch-experience-250.module.css';
+import {profileComplete} from '../lib/rv253-profile-prompt';
 
 import RealVoltFooter from '../components/rv-brand/RealVoltFooter';
-import {initialProgress,reminderTime,setupComplete,shouldPrompt,type Progress} from '../lib/rv252-onboarding';
+import {initialProgress,setupComplete,type Progress} from '../lib/rv252-onboarding';
 type Ticket={id:string;category:string;subject:string;message:string;status:string;response:string;created_at:string};
 
 const categories=['Question','Bug','Feature request','Billing'];
-export default function LaunchExperience({userId,createdAt,independentAgent,isBrokerageAdmin,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
- userId:string;createdAt:string;independentAgent:boolean;isBrokerageAdmin:boolean;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
+export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
+ userId:string;independentAgent:boolean;isBrokerageAdmin:boolean;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
 }){
  const db=getSupabase();
  const [progress,setProgress]=useState(initialProgress),[loaded,setLoaded]=useState(false),[guideError,setGuideError]=useState('');
- const [manualOpen,setManualOpen]=useState(false),[closedForVisit,setClosedForVisit]=useState(false);
+ const [manualOpen,setManualOpen]=useState(false);
  const setupDialog=useRef<HTMLDialogElement>(null),supportDialog=useRef<HTMLDialogElement>(null);
  const writePending=useRef(false),readVersion=useRef(0),completionAttempted=useRef(false);
  const [profile,setProfile]=useState(false),[contact,setContact]=useState(false),[transaction,setTransaction]=useState(false);
@@ -31,10 +32,10 @@ export default function LaunchExperience({userId,createdAt,independentAgent,isBr
    ]);
    if(!live||version!==readVersion.current)return;
    if(p.error||a.error||c.error||d.error){setGuideError('Getting started checklist is temporarily unavailable.');return}
-   setProgress(p.data||initialProgress);setProfile(Boolean(a.data?.full_name?.trim()&&(a.data?.public_email?.trim()||a.data?.public_phone?.trim())));setContact((c.count||0)>0);setTransaction((d.count||0)>0);setGuideError('');setLoaded(true);
+   setProgress(p.data||initialProgress);setProfile(profileComplete(a.data));setContact((c.count||0)>0);setTransaction((d.count||0)>0);setGuideError('');setLoaded(true);
   }
-  void read();window.addEventListener('focus',read);
-  return()=>{live=false;window.removeEventListener('focus',read)};
+  void read();window.addEventListener('focus',read);window.addEventListener('realvolt:agent-marketing-profile-updated',read);
+  return()=>{live=false;window.removeEventListener('focus',read);window.removeEventListener('realvolt:agent-marketing-profile-updated',read)};
  },[db,userId,independentAgent]);
  const saveProgress=useCallback(async(change:Partial<Progress>)=>{
   if(!db||writePending.current)return false;
@@ -72,7 +73,7 @@ export default function LaunchExperience({userId,createdAt,independentAgent,isBr
  ];
  const done=steps.filter(x=>x.done).length;
  const complete=loaded&&setupComplete(progress,steps);
- const popupOpen=shouldPrompt({progress,createdAt,complete,loaded,manual:manualOpen,closed:closedForVisit});
+ const popupOpen=loaded&&!complete&&manualOpen;
  useEffect(()=>{
   if(!complete||progress.completed_at||saving||completionAttempted.current)return;
   completionAttempted.current=true;
@@ -92,16 +93,15 @@ export default function LaunchExperience({userId,createdAt,independentAgent,isBr
  },[supportOpen]);
  function remindLater(){
   if(writePending.current)return;
-  setManualOpen(false);setClosedForVisit(true);
-  void saveProgress({remind_after:reminderTime()});
+  setManualOpen(false);
  }
  return <>
   <dialog ref={setupDialog} className={s.dialog} aria-labelledby="rv-setup-title" aria-describedby="rv-setup-description" onCancel={e=>{e.preventDefault();remindLater()}}>
-   <div className={s.head}><div><h2 id="rv-setup-title">Welcome to RealVolt</h2><p id="rv-setup-description">Complete these steps to set up your workspace. {done} of {steps.length} completed.</p></div></div>
+   <div className={s.head}><div><h2 id="rv-setup-title">Getting started</h2><p id="rv-setup-description">Complete these steps to set up your workspace. {done} of {steps.length} completed.</p></div></div>
    <div className={s.progress} role="progressbar" aria-label="Getting started progress" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}><span style={{width:(done/steps.length*100)+'%'}}/></div><div className={s.steps}>
     {steps.map(step=><div key={step.id} className={s.step}><span className={s.check} aria-label={step.done?'Completed':'Not completed'}>{step.done?'✓':'○'}</span><div><strong>{step.title}</strong><p>{step.detail}</p></div><button type="button" className="btn smallbtn" disabled={saving} onClick={step.open}>{step.done?'Open':'Start'}</button>{!step.done&&step.review&&<button type="button" className="btn smallbtn" onClick={step.review} disabled={saving}>Mark reviewed</button>}</div>)}
    </div>
-   <div className={s.dialogActions}><button type="button" className="btn" disabled={saving} onClick={remindLater}>Remind me later</button></div>
+   <div className={s.dialogActions}><button type="button" className={s.remindButton} disabled={saving} onClick={remindLater}>Remind me later</button></div>
   </dialog>
   <dialog ref={supportDialog} className={s.dialog} aria-labelledby="rv-help-desk-title" onCancel={e=>{e.preventDefault();setSupportOpen(false)}}>
    <div className={s.head}><div><h2 id="rv-help-desk-title">Help Desk</h2><p>Guides, answers and support tickets.</p></div><div className={s.actions}><a className="btn smallbtn" href="/help/" target="_blank" rel="noreferrer">Help guides ↗</a><button type="button" className="btn smallbtn" onClick={()=>setSupportOpen(false)}>Close</button></div></div>
