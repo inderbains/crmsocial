@@ -10,3 +10,8 @@ export const initialProgress:Progress = {
 export function setupComplete(progress:Progress,steps:{done:boolean}[]){
  return Boolean(progress.completed_at)||(steps.length>0&&steps.every(step=>step.done));
 }
+
+// Only prompt after the profile check; completed setup is never reopened.
+export function shouldShowGettingStarted({loaded,complete,manual,profileSettled,deferred}:{loaded:boolean;complete:boolean;manual:boolean;profileSettled:boolean;deferred:boolean}){
+ return loaded&&!complete&&profileSettled&&(manual||!deferred);
+}
