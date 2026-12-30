@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
-import type {SupabaseClient} from '@supabase/supabase-js';
+import type {SupabaseClient,RealtimeChannel} from '@supabase/supabase-js';
 import {getSupabase} from '../lib/supabase';
 import {brokerageDay} from '../lib/listing-status';
 import {partitionDealReminders,reminderKey,type DealReminder} from '../lib/rv250-deal-reminders';
@@ -126,9 +126,23 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
    }else setNoticeDeals({});
   }
  },[db,userId,brokerageHome,brokerageId,independentAgent,database]);
- useEffect(()=>{void load();const tick=setInterval(()=>{setToday(brokerageDay());void load()},15000);const focus=()=>void load();window.addEventListener('focus',focus);
-  const subscription=database?null:db.channel(`rv037-agent-notices-${userId}`).on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},()=>void load()).subscribe();
-  return()=>{clearInterval(tick);window.removeEventListener('focus',focus);if(subscription)void db.removeChannel(subscription)};
+ useEffect(()=>{
+  let live=true;
+  const refresh=()=>{if(live)void load()};
+  refresh();const tick=setInterval(()=>{setToday(brokerageDay());refresh()},15000);
+  window.addEventListener('focus',refresh);
+  // A topic belongs to this effect instance, not the user for the lifetime of the app.
+  // Supabase may retain the previous channel until its asynchronous leave completes.
+  // Reusing the user-only topic during a remount or brokerage-id update can throw in .on().
+  let subscription:RealtimeChannel|null=null;
+  const release=()=>{if(subscription){const channel=subscription;subscription=null;void db.removeChannel(channel).catch(()=>{/* polling remains available */})}};
+  if(!database){
+   try{
+    subscription=db.channel(`rv037-agent-notices-${userId}-${crypto.randomUUID()}`);
+    subscription.on('postgres_changes',{event:'*',schema:'public',table:'rv_transaction_notifications',filter:`recipient_id=eq.${userId}`},refresh).subscribe();
+   }catch{release();/* Realtime is optional; keep the current focus and interval refresh. */}
+  }
+  return()=>{live=false;clearInterval(tick);window.removeEventListener('focus',refresh);release()};
  },[db,load,userId,database]);
  async function run(fn:()=>Promise<void>){setBusy(true);try{await fn();await load()}catch(e){notify((e as Error).message)}finally{setBusy(false)}}
  async function save(e:FormEvent){e.preventDefault();if(!editing)return;await run(async()=>{const {id,...values}=editing;const payload={...values,title:values.title.trim()};const r=id?await db.from('agent_personal_dates').update(payload).eq('id',id).eq('user_id',userId):await db.from('agent_personal_dates').insert({...payload,user_id:userId});if(r.error)throw r.error;setEditing(null);notify('Reminder saved')})}
