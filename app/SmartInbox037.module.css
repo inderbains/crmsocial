@@ -111,3 +111,7 @@
 .tab:not(.tabSold){color:var(--ink,#193e32);border-color:color-mix(in srgb,var(--green,#193e32) 20%,white);background:#fff}
 .tab.active:not(.tabSold),.personTabActive,.miniActions .miniPrimary,.goalForm .miniPrimary{background:var(--green,#193e32);color:var(--primary-ink,#fff);border-color:var(--green,#193e32)}
 .count{background:color-mix(in srgb,var(--green,#193e32) 12%,white);color:#18342e}
+
+/* This is a single-owner panel. An obsolete sibling is never interactive. */
+.personalCard[data-rv-dashboard-panel]:not([data-rv-dashboard-active]),
+.personalCard[data-rv-dashboard-panel][hidden]{display:none!important}

@@ -96,3 +96,8 @@
   .rv-header-brokerage { max-width: 72px; }
   .rv-header-brokerage img { max-width: 72px; }
 }
+
+/* Home-only summary cannot remain visible in Back Office or other modules. */
+.rv-app-main[data-rv-workspace-page="module"] [data-rv-dashboard-panel],
+.rv-app-main[data-rv-workspace-page="module"] [data-rv-dashboard-slot],
+.rv-app-main[data-rv-workspace-page="module"] [data-rv-workspace-home]{display:none!important}
