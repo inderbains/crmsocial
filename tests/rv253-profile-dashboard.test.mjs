@@ -13,8 +13,11 @@ const {profileComplete,profilePromptVisible,loginSessionId,deferredThisLogin,def
 test('every incomplete account is eligible irrespective of creation date, and saved profiles are not prompted',()=>{
  assert.equal(profileComplete(null),false);
  assert.equal(profileComplete({full_name:'Agent',public_email:'',public_phone:''}),false);
- assert.equal(profileComplete({full_name:'Agent',public_email:'agent@example.invalid',public_phone:''}),true);
- assert.equal(profileComplete({full_name:'Agent',public_email:'',public_phone:'6045550123'}),true);
+ assert.equal(profileComplete({full_name:'Agent',public_email:'agent@example.invalid',public_phone:''}),false);
+ assert.equal(profileComplete({full_name:'Agent',public_email:'',public_phone:'6045550123'}),false);
+ assert.equal(profileComplete({full_name:'Agent',public_email:'agent@example.invalid',public_phone:'   '}),false);
+ assert.equal(profileComplete({full_name:'Agent',public_email:'agent@example.invalid',public_phone:'6045550123'}),true);
+ assert.equal(profilePromptVisible(true,profileComplete({full_name:'Agent',public_email:'agent@example.invalid',public_phone:''}),false),true);
  assert.equal(profilePromptVisible(true,false,false),true);
  assert.equal(profilePromptVisible(true,true,false),false);
  assert.equal(profilePromptVisible(false,false,false),false);
@@ -35,6 +38,7 @@ test('profile popup uses owner profile data only, is workspace-wide, and optiona
  const popup=read('app/profile-completion-253.tsx'),workspace=read('app/realvolt-workspace.tsx'),checklist=read('app/launch-experience-250.tsx');
  assert.match(popup,/\.eq\('user_id',userId\)/);
  assert.match(popup,/upsert\(\{user_id:userId,\.\.\.values\},\{onConflict:'user_id',defaultToNull:false\}\)/);
+ assert.match(popup,/<label>Contact email<input required type="email"/);assert.match(popup,/<label>Phone number<input required type="tel"/);
  assert.match(popup,/setComplete\(true\)/);assert.match(popup,/className=\{s.remindButton\}/);
  assert.match(popup,/session\.data\.session\?\.user\.id!==userId/);
  assert.match(workspace,/<\/main>\s*<ProfileCompletion key=\{user.id\}/);

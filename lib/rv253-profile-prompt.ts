@@ -1,7 +1,7 @@
 export type ProfileDetails={full_name:string;public_email:string;public_phone:string};
 export const emptyDetails:ProfileDetails={full_name:'',public_email:'',public_phone:''};
 export function profileComplete(profile:Partial<ProfileDetails>|null|undefined){
- return Boolean(profile?.full_name?.trim()&&(profile.public_email?.trim()||profile.public_phone?.trim()));
+ return Boolean(profile?.full_name?.trim()&&profile.public_email?.trim()&&profile.public_phone?.trim());
 }
 export function profilePromptVisible(loaded:boolean,complete:boolean,deferred:boolean){
  return loaded&&!complete&&!deferred;
