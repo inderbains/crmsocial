@@ -5,7 +5,8 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('both membership cards expose a real no-charge email registration form without an admin flag',()=>{
  const s=read('app/register/subscription-picker-190.tsx');
  assert.match(s,/selected\?<form className=\{styles.emailForm\} onSubmit=\{register\}/);
- assert.match(s,/Continue with email/);
+ assert.match(s,/Send secure signup link/);
+ assert.match(s,/continue with Google or create a password for that same email address/i);
  assert.match(s,/fetch\('\/api\/rv-registration\/self-service\/'/);
  assert.match(s,/JSON\.stringify\(\{email,plan:selected.code,interval,acknowledged:ack,fullName,phone,/);
  assert.match(s,/No card required, no payment, and no automatic conversion/);
@@ -50,3 +51,4 @@ test('open signup has no fixed deadline or lifetime cap, while retaining server 
  assert.doesNotMatch(read('app/register/subscription-picker-190.tsx'),/Limited early-access registration/);
  assert.doesNotMatch(read('app/api/rv-registration/self-service/route.ts'),/limited free-trial registration window/);
 });
+
