@@ -62,8 +62,8 @@ test('home renders exactly one personal dates invocation and all other modules h
  const home=read('app/workspace-home.tsx'),dates=read('app/personal-dates.tsx'),css=read('app/workspace-layout-243.css');
  assert.equal((home.match(/<PersonalDates\b/g)||[]).length,1);
  assert.match(home,/data-rv-dashboard-slot=""/);
- assert.match(dates,/useLayoutEffect\(\(\)=>\{const root=panelRef.current;if\(root\)return claimDashboardPanel\(root\)/);
- assert.match(dates,/return <section className=\{styles.personalCard\} ref=\{panelRef\} data-rv-dashboard-panel=""/);
+ assert.match(dates,/if\(root\)panelRelease.current=claimDashboardPanel\(root\)/);
+ assert.match(dates,/return <section className=\{styles.personalCard\} ref=\{attachPanel\} data-rv-dashboard-panel=""/);
  assert.match(dates,/isPanelActive\(\)/);
  assert.match(css,/data-rv-workspace-page="module"[^\n]*data-rv-dashboard-panel/);
  assert.match(read('app/SmartInbox037.module.css'),/:not\(\[data-rv-dashboard-active\]\)/);
