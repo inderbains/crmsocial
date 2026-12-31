@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=path=>readFileSync(path,'utf8');
+test('dashboard scrolls every loaded item without altering the shared inbox default',()=>{
+ const component=read('app/SmartInbox037.tsx'), home=read('app/personal-dates.tsx');
+ assert.match(component,/scrollAll=false/);
+ assert.match(component,/const displayedItems=scrollAll\?shownItems:historyActive\?/);
+ assert.match(component,/!scrollAll&&shownItems.length>3/);
+ assert.match(component,/tabIndex=\{scrollAll\?0:undefined\}/);
+ assert.match(component,/scrollTop=0\},\[selected,historyActive\]/);
+ assert.match(component,/selectedTab\.history\.label/);
+ assert.match(home,/<SmartInbox037 tabs=\{tabs\} scrollAll headerAction=/);
+ assert.match(home,/autoOpenUnread preferredUnreadTab=/);
+ assert.match(home,/count:notificationCount,items:notificationItems,unreadCount:notificationCount/);
+ assert.equal((home.match(/className=\{styles\.personalTopButton\}/g)||[]).length,1);
+ assert.match(home,/setEditing\(\{title:'',event_date:today,notes:'',completed:false\}\)/);
+});
+test('the personal dashboard list has three complete rows and a fixed viewport across breakpoints',()=>{
+ const css=read('app/SmartInbox037.module.css');
+ assert.match(css,/\.personalRight \.results\{height:132px;max-height:132px;box-sizing:border-box;[^}]*scrollbar-width:thin/);
+ assert.match(css,/\.personalRight \.results \.item\{box-sizing:border-box;height:44px;min-height:44px/);
+ assert.doesNotMatch(css,/\.personalRight \.results\s*\{[^}]*height:\s*auto/);
+ assert.match(css,/\.inboxHeader\{display:flex;align-items:center;justify-content:space-between/);
+ assert.match(css,/\.personalTopButton\{flex:0 0 auto;margin-left:auto\}/);
+ assert.match(css,/\.officeRight \.results\{height:130px;max-height:130px/);
+});
+
+test('the active dashboard category actually renders 100 clickable items and keeps the unread total',async()=>{
+ const vm=await import('node:vm');
+ const {default:ts}=await import('typescript');
+ let cursor=0;const states=[];
+ const hooks={useState(initial){const index=cursor++;if(!(index in states))states[index]=initial;return [states[index],next=>{states[index]=typeof next==='function'?next(states[index]):next}]},useEffect(){},useRef:value=>({current:value}),useId:()=> 'panel'};
+ const jsx=(type,props,key)=>({type,props,key});
+ const require=name=>{if(name==='react')return hooks;if(name==='react/jsx-runtime')return {jsx,jsxs:jsx,Fragment:'fragment'};if(name.endsWith('.module.css'))return {__esModule:true,default:new Proxy({}, {get:(_o,key)=>String(key)})};throw Error('Unexpected dependency '+name)};
+ const js=ts.transpileModule(read('app/SmartInbox037.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
+ const module={exports:{}};vm.runInNewContext(js,{module,exports:module.exports,require,Math,Boolean});
+ const descendants=node=>Array.isArray(node)?node.flatMap(descendants):node&&typeof node==='object'?[node,...descendants(node.props?.children)]:[];
+ let opened=-1;
+ const tabs=[{key:'new',label:'Notifications',count:100,unreadCount:100,items:Array.from({length:100},(_,i)=>({id:String(i),title:'Notification '+i,detail:'Test',unread:true,onOpen:()=>{opened=i}})),empty:'No updates'}];
+ const render=scrollAll=>{cursor=0;return descendants(module.exports.default({tabs,ariaLabel:'Agent workspace updates',scrollAll}))};
+ let nodes=render(true);
+ nodes.find(n=>n.type==='button').props.onClick();
+ nodes=render(true);
+ let rows=nodes.filter(n=>n.type==='button'&&n.props.className.startsWith('item '));
+ assert.equal(rows.length,100);
+ assert.equal(nodes.find(n=>n.props?.['aria-label']==='100 items')?.props.children,'99+');
+ rows.at(-1).props.onClick();
+ assert.equal(opened,99);
+ assert.equal(nodes.filter(n=>n.props?.className==='moreButton').length,0);
+ nodes=render(false);
+ rows=nodes.filter(n=>n.type==='button'&&n.props.className.startsWith('item '));
+ assert.equal(rows.length,3,'Other shared inboxes retain the existing preview behavior');
+ assert.ok(nodes.find(n=>n.props?.className==='moreButton'));
+});
