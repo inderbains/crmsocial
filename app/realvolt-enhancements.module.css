@@ -32,3 +32,19 @@
 .saleDetails small{color:#748277;font-size:11px;line-height:1.5}
 .saleRow>strong{white-space:nowrap;font-size:13px;color:#194635}
 @media(max-width:600px){.saleRow{flex-wrap:wrap}.saleRow>strong{margin-left:28px}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .wrap { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .panel,
+:global(main[data-rv-workspace-page]) .sourceSection { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .head p,
+:global(main[data-rv-workspace-page]) .muted { color:var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .form label { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .form input,
+:global(main[data-rv-workspace-page]) .form select,
+:global(main[data-rv-workspace-page]) .form textarea { background:#fff;border-color:var(--rv-glass-line);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .primary,
+:global(main[data-rv-workspace-page]) .pillActive { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .primary:hover { background:var(--green); }
+:global(main[data-rv-workspace-page]) .secondary { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .secondary:hover { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }

@@ -49,3 +49,7 @@
 @media(max-width:1100px){.channelGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}}
 @media(max-width:680px){.page{gap:14px}.panel{padding:16px;gap:15px}.providerHead,.pageHead{align-items:stretch}.providerHead>.primary,.pageHead>.secondary{width:100%}.scope{flex-wrap:wrap}.scopeTag{margin-left:50px}.scope>div{flex:1 1 170px}.channelGrid{grid-template-columns:minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panelFoot>.secondary{width:100%}.identityHead{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}.primary,.secondary,.smallButton,.danger{transition:none}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .panel { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .scope { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }

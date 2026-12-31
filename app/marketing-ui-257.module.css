@@ -31,3 +31,12 @@
 .emptyPreview{min-height:220px;display:grid;place-items:center;background:#edf2ef;color:#65766d}
 .reviewDetails{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,1.15fr);gap:8px;margin:12px 0}.reviewDetails dt{color:#5c7064}.reviewDetails dd{margin:0;overflow-wrap:anywhere;font-weight:600}.confirmations{display:flex;flex-direction:column;gap:9px;margin:15px 0}.confirmations label{display:flex;align-items:flex-start;gap:7px;font-size:13px}.confirmations input{width:auto;flex-shrink:0;margin-top:3px}
 @media(max-width:720px){.reviewGrid,.billingGrid{grid-template-columns:1fr}.wizardSteps button{font-size:10px;padding:8px 2px}.wizardFooter{position:static}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .intro { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .adCard,
+:global(main[data-rv-workspace-page]) .wizardFooter { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .adCardBody p,
+:global(main[data-rv-workspace-page]) .editorSave span { color:var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .managerTabs,
+:global(main[data-rv-workspace-page]) .editorSave { border-color:var(--rv-glass-line); }

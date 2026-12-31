@@ -16,3 +16,15 @@
 .assignedRealtor{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:7px 0 2px;color:#1b4033;font-size:13px}
 .assignedRealtor b{font-weight:800}
 .assignedRealtor span{font-weight:600}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .steps,
+:global(main[data-rv-workspace-page]) .closePrompt { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .body { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .step,
+:global(main[data-rv-workspace-page]) .body summary,
+:global(main[data-rv-workspace-page]) .closePrompt h3,
+:global(main[data-rv-workspace-page]) .assignedRealtor { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .step:hover { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .selected { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .help { color:var(--rv-glass-muted); }

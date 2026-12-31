@@ -12,7 +12,7 @@ import {
 
 
 
-const presets = [
+const originalPresets = [
   ['Classic Green', '#193e32', '#da2c00', '#e7eddf', '#f6f7f2'],
   ['Royal Blue', '#194b8c', '#194b8c', '#e2ebf8', '#f4f7fb'],
   ['Midnight', '#303b4c', '#303b4c', '#e0e5ed', '#f4f5f7'],
@@ -23,7 +23,15 @@ const presets = [
   ['Burgundy', '#722f46', '#963e5b', '#f0e1e6', '#fcf6f8'],
   ['Executive Navy', '#172c49', '#47688e', '#e0e7f0', '#f3f6fa']
 ];
-;
+const glassPresets = [
+  ['Silver Glass', '#303947', '#586579', '#e9edf3', '#f6f7fa'],
+  ['Glacier Blue', '#245884', '#487eaf', '#dbeaf7', '#f2f7fc'],
+  ['Lavender Glass', '#654b92', '#8671ba', '#e9e2f7', '#f9f6ff'],
+  ['Rose Quartz', '#875066', '#b67187', '#f4e0e8', '#fff6f9'],
+  ['Emerald Glass', '#216653', '#349379', '#ddf2e9', '#f1fbf7'],
+  ['Copper Glass', '#805139', '#bc7953', '#f2e2d4', '#fdf7f1'],
+  ['Graphite Glass', '#34313e', '#777285', '#e4e1e9', '#f6f5f8']
+];
 
 
 const fields = [
@@ -135,7 +143,7 @@ export default function PersonalAppearance({
       <h2>Appearance &amp; Theme</h2>
 
       <p>
-        Personal colours for your account only.{' '}
+        Personal glass colours across your entire workspace.{' '}
         {custom
           ? 'Using your personal override.'
           : 'Using brokerage or RealVolt defaults.'}
@@ -151,65 +159,35 @@ export default function PersonalAppearance({
           minWidth: 0
         }}
       >
-        <div
-          className="crm-form-grid"
-          style={{
-            display: 'grid',
-            gridTemplateColumns:
-              'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
-            gap: 10
-          }}
-        >
-          {presets.map(
-            ([name, primary, accent, panel, bg]) => (
-              <button
-                type="button"
-                className="btn"
-                key={name}
-                onClick={() =>
-                  update({
-                    ...defaultAppearance,
-                    primary_color: primary,
-                    accent_color: accent,
-                    panel_color: panel,
-                    background_color: bg
-                  })
-                }
-              >
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    width: 30,
-                    height: 24,
-                    borderRadius: 5,
-                    background: panel,
-                    padding: 3,
-                    gap: 2,
-                    overflow: 'hidden',
-                    flexShrink: 0
-                  }}
-                >
-                  <span
-                    style={{
-                      flex: 1,
-                      borderRadius: 2,
-                      background: primary
-                    }}
-                  />
-                  <span
-                    style={{
-                      flex: 1,
-                      borderRadius: 2,
-                      background: accent
-                    }}
-                  />
-                </span>
-
-                {name}
-              </button>
-            )
-          )}
-        </div>
+        {[
+          { title: 'Glass palettes', options: glassPresets },
+          { title: 'Original palettes', options: originalPresets }
+        ].map(group => (
+          <div className="rv-theme-group" key={group.title}>
+            <h3>{group.title}</h3>
+            <div className="rv-theme-grid">
+              {group.options.map(([name, primary, accent, panel, bg]) => {
+                const selected = value.primary_color.toLowerCase() === primary &&
+                  value.accent_color.toLowerCase() === accent &&
+                  value.background_color.toLowerCase() === bg &&
+                  (value.panel_color || (primary === defaultAppearance.primary_color ? '#e7eddf' : '')).toLowerCase() === panel;
+                return (
+                  <button type="button" className="btn rv-theme-option" key={name}
+                    aria-pressed={selected}
+                    onClick={() => update({primary_color: primary, accent_color: accent, panel_color: panel, background_color: bg})}>
+                    <span className="rv-theme-swatch" aria-hidden="true"
+                      style={{ background: `linear-gradient(145deg, ${bg}, ${panel})`, borderColor: panel }}>
+                      <span style={{background: primary}} />
+                      <span style={{background: accent}} />
+                    </span>
+                    <span>{name}</span>
+                    {selected && <span className="rv-theme-selected" aria-hidden="true">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
 
         <div
           className="crm-form-grid"

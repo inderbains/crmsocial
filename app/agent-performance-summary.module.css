@@ -13,3 +13,13 @@
 .notice{color:#785a22;background:#fff5de;border:1px solid #eedcb4;border-radius:9px;padding:10px 12px;font-size:12px;margin:12px 0 0;}
 @media(max-width:770px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:460px){.metrics{grid-template-columns:1fr 1fr;gap:7px}.metric{padding:11px}.period button{padding:8px 9px}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .panel { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .metric { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .period { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .period button.active { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .period button:not(.active),
+:global(main[data-rv-workspace-page]) .metric span,
+:global(main[data-rv-workspace-page]) .footnote,
+:global(main[data-rv-workspace-page]) .kicker { color:var(--rv-glass-muted); }

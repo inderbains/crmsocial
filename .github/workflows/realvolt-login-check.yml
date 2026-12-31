@@ -51,6 +51,7 @@ jobs:
           for i in $(seq 1 30); do if curl --silent --fail http://127.0.0.1:3099/sign/ > /dev/null; then break; fi; sleep 1; done
           node tests/rv214-mobile-browser.mjs
           node tests/rv246-public-browser.mjs
+          node tests/rv266-theme-browser.mjs
   agreement-db:
     runs-on: ubuntu-latest
     timeout-minutes: 5
