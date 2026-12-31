@@ -6,12 +6,14 @@ const {chromium}=require(process.env.RV214_PLAYWRIGHT_PATH || 'playwright-core')
 const browser=await chromium.launch({headless:true,...(process.env.RV214_CHROME ? {executablePath:process.env.RV214_CHROME}:{}),args:['--no-sandbox']});
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
- const css=['globals.css','workspace-theme-157.css','workspace-theme-158.css','workspace-glass-266.css','workspace-layout-243.css','SmartInbox037.module.css','connections-257.module.css','Office036.module.css'].map(file=>readFileSync('app/'+file,'utf8').replace(/^\s*@import[^\n]*$/gm,'').replace(/:global\(([^)]*)\)/g,'$1')).join('\n');
+ const css=['globals.css','workspace-theme-157.css','workspace-theme-158.css','workspace-glass-266.css','workspace-layout-243.css','SmartInbox037.module.css','Office036.module.css'].map(file=>readFileSync('app/'+file,'utf8').replace(/^\s*@import[^\n]*$/gm,'').replace(/:global\(([^)]*)\)/g,'$1')).join('\n');
  await page.setContent('<html class="office-theme"><body><aside data-rv-workspace-sidebar><nav><button class="active">Dashboard</button></nav></aside><main data-rv-workspace-page="home" class="rv-app-main rv-workspace-launcher"><header class="rv-app-header">RealVolt</header><section data-rv-workspace-home><div class="personalCard" data-rv-dashboard-panel data-rv-dashboard-active><div class="goalTrack"><div class="goalFill"></div></div><button class="tabSold">Sold</button><div class="reminderOverlay" style="display:none"><div class="reminderModal">Reminder</div></div></div><div class="hub-grid"><button class="module-card"><span class="module-icon">CRM</span><h2>CRM</h2><span class="module-open">Open</span></button></div></section><div class="panel"><button class="btn primary">Save</button><div class="poster dark">Artwork</div></div><div class="finance">Finance</div><div class="officeCard">Office</div></main></body></html>');
  await page.addStyleTag({content:css});
- const colors=async (primary,accent,panel,bg)=>page.evaluate(({primary,accent,panel,bg})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const colors=async (primary,accent,panel,bg)=>page.evaluate(async ({primary,accent,panel,bg})=>{
    const root=document.documentElement;
    for(const [key,val] of Object.entries({'--green':primary,'--orange':accent,'--theme-soft':panel,'--bg':bg,'--primary-ink':'#fff'}))root.style.setProperty(key,val);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const style=(selector,property)=>getComputedStyle(document.querySelector(selector))[property];
    return {body:style('body','backgroundImage'),tile:style('.module-card','backgroundImage'),summary:style('.personalCard','backgroundImage'),header:style('.rv-app-header','backgroundImage'),sidebar:style('aside','backgroundImage'),finance:style('.finance','backgroundImage'),office:style('.officeCard','backgroundImage'),button:style('.btn.primary','backgroundColor'),sold:style('.tabSold','color'),art:style('.poster.dark','backgroundColor')};
  },{primary,accent,panel,bg});
@@ -22,6 +24,9 @@ try{
    assert.notEqual(silver[key],blue[key],key+' should change with the selected palette');
    assert.notEqual(blue[key],rose[key],key+' should change with the selected palette');
  }
+ assert.equal(silver.button,'rgb(48, 57, 71)');
+ assert.equal(blue.button,'rgb(36, 88, 132)');
+ assert.equal(rose.button,'rgb(135, 80, 102)');
  assert.equal(silver.sold,rose.sold);
  assert.equal(silver.art,rose.art);
  await page.evaluate(()=>document.querySelector('main').setAttribute('data-rv-workspace-page','module'));
