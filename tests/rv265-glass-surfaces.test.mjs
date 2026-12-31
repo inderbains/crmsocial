@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read = path => readFileSync(path, 'utf8');
+const added = path => read(path).split('/* RV265')[1];
+test('glass dashboard styling is scoped to the workspace home, including mobile rules', () => {
+  const css = added('app/workspace-layout-243.css');
+  const selectors = [...css.matchAll(/(?:^|\})\s*([^{}]+)\{/gm)].map(m=>m[1].trim()).filter(s=>!s.startsWith('@')&&!s.startsWith('—'));
+  assert.ok(selectors.length > 15);
+  for (const selector of selectors) assert.match(selector, /data-rv-workspace-page="home"/);
+  assert.match(css,/grid-template-columns: repeat\(3,minmax\(0,1fr\)\) !important/);
+  assert.match(css,/grid-template-columns: 1fr !important/);
+  const workspace = read('app/realvolt-workspace.tsx');
+  assert.match(workspace,/data-rv-workspace-page=\{onHome\?'home':'module'\}/);
+  assert.match(workspace,/<WorkspaceAccountMenu/);
+  assert.match(workspace,/<WorkspaceHome/);
+});
+test('a single live dashboard panel retains its reminders and fixed-dialog geometry', () => {
+  const file = read('app/SmartInbox037.module.css');
+  const css = added('app/SmartInbox037.module.css');
+  assert.match(file,/\.personalCard\[data-rv-dashboard-panel\]:not\(\[data-rv-dashboard-active\]\)/);
+  assert.match(file,/\.reminderOverlay\{position:fixed/);
+  assert.doesNotMatch(css,/\b(?:backdrop-filter|filter|transform|contain)\s*:/);
+  assert.match(css,/:global\(main\[data-rv-workspace-page="home"\]\) .personalCard/);
+  assert.doesNotMatch(css,/\.officeCard/);
+  const home=read('app/workspace-home.tsx');
+  assert.equal((home.match(/<PersonalDates\b/g)||[]).length,1);
+  assert.match(home,/m.name==='Paid Advertising'\?onAds/);
+  assert.match(home,/m.name==='Social Studio'\?onSocial/);
+  assert.match(home,/!independentAgent\|\|!\['Transactions','Leaderboard'\]/);
+});
+test('public home styling leaves the authentication and separate product pages untouched', () => {
+  const landing=read('components/rv-marketing/MarketingLanding.tsx');
+  const showcase=read('components/rv-marketing/TechnologyShowcase.tsx');
+  const css=added('components/rv-marketing/MarketingLanding.module.css');
+  const technologyCss=added('components/rv-marketing/TechnologyShowcase.module.css');
+  assert.match(landing,/className=\{styles.publicSite\} data-rv-scroll-root data-rv-public-home=""/);
+  assert.match(landing,/<ProductScene slug="hero" priority\/>/);
+  assert.match(landing,/<HomepageShowcase\/>/);
+  assert.match(css,/\.publicSite \.heroContent h1 em \{display:block/);
+  assert.match(technologyCss,/:global\(\[data-rv-public-home\]\) \.showcase/);
+  assert.doesNotMatch(showcase,/data-rv-public-home/);
+  assert.doesNotMatch(technologyCss,/\.detailSite/);
+  assert.doesNotMatch(css,/\.authDialog|\.authModal|\.loginOnly/);
+});

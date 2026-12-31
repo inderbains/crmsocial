@@ -173,7 +173,7 @@ export default function MarketingLanding({loginOnly = false, clerkLoginHref}: {l
 
   return (
     <div className={styles.site}>
-      <div className={styles.publicSite} data-rv-scroll-root>
+      <div className={styles.publicSite} data-rv-scroll-root data-rv-public-home="">
       <ScrollMotion/>
       <header className={styles.topbar}>
         <div className={styles.navInner}>
