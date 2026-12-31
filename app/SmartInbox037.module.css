@@ -3,8 +3,11 @@
 .personalCard{padding:20px 26px;margin:14px 0 18px;position:relative}
 .personalMain{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);min-height:280px;gap:0}
 .personalLeft{padding:4px 28px 8px 0;min-width:0}
-.personalRight{border-left:1px solid #ccd8c6;padding:52px 0 8px 24px;min-width:0}
-.personalTopButton{position:absolute;right:26px;top:22px;z-index:1}
+.personalRight{border-left:1px solid #ccd8c6;padding:3px 0 8px 24px;min-width:0}
+.personalTopButton{flex:0 0 auto;margin-left:auto}
+.inboxHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.inboxHeader .tabs{flex:1 1 0%;min-width:0}
+@media(max-width:540px){.inboxHeader .tabs{flex-basis:100%}}
 .eyebrow{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:800;color:#284e3b;margin:0 0 8px}
 .personalLeft h2,.officeLeft h2{font-size:22px;line-height:1.2;letter-spacing:-.5px;margin:0 0 4px;color:var(--brand-dark,#193e32)}
 .subtle{font-size:12px;color:#738477;margin:0;line-height:1.5}
@@ -33,8 +36,8 @@
 .officeCard{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);padding:20px 26px;min-height:226px;gap:0}
 .officeLeft{padding:2px 25px 0 0}.officeRight{border-left:1px solid #cad9c5;padding-left:24px;min-width:0}
 .officePreview{margin:20px 0 0;display:grid;gap:9px}.officePreview button{border:0;background:transparent;padding:0;text-align:left;display:flex;align-items:center;gap:8px;color:#254535;font-size:12px;cursor:pointer}.officePreview b{min-width:22px;text-align:center;border-radius:6px;padding:3px;background:#fff;color:#193e32}
-@media(max-width:900px){.personalMain,.officeCard{grid-template-columns:1fr}.personalLeft,.officeLeft{padding-right:0}.personalRight,.officeRight{border-left:0;border-top:1px solid #cad9c5;padding:14px 0 0;margin-top:14px}.personalRight{padding-top:18px}.personalTopButton{right:18px;top:18px}.personalCard,.officeCard{padding:18px}.personalLeft{padding-right:145px;min-height:160px}.officePreview{margin:10px 0}.results{height:auto;max-height:215px}}
-@media(max-width:540px){.personalLeft{padding-right:0;padding-top:45px}.personalTopButton{left:18px;right:auto}.tabs{gap:5px}.tab{padding:7px 8px}.editorGrid{grid-template-columns:1fr}}
+@media(max-width:900px){.personalMain,.officeCard{grid-template-columns:1fr}.personalLeft,.officeLeft{padding-right:0}.personalRight,.officeRight{border-left:0;border-top:1px solid #cad9c5;padding:14px 0 0;margin-top:14px}.personalRight{padding-top:18px}.personalCard,.officeCard{padding:18px}.personalLeft{min-height:0}.officePreview{margin:10px 0}.results{height:auto;max-height:215px}}
+@media(max-width:540px){.personalLeft{padding-right:0;padding-top:3px}.tabs{gap:5px}.tab{padding:7px 8px}.editorGrid{grid-template-columns:1fr}}
 
 /* Fix 040: office dashboard is one short section; no second block is rendered above it. */
 .officeCard{height:242px;min-height:0;max-height:242px;box-sizing:border-box;overflow:hidden}
@@ -52,10 +55,19 @@
 /* Fix 045 — compact editable quote / sales goals for home dashboards only. */
 .personalMain{grid-template-columns:minmax(0,42%) minmax(0,58%);min-height:258px}
 .personalLeft{padding-top:3px}
-.personalRight{padding-top:42px}
+.personalRight{padding-top:3px}
 .personalRight .tabs{gap:5px}
 .personalRight .tab{padding:6px 8px;min-height:28px;font-size:10.5px}
-.personalRight .results{height:137px;max-height:137px}
+.personalRight .results{height:132px;max-height:132px;box-sizing:border-box;margin-top:8px;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--green,#193e32) 48%,transparent) transparent;scrollbar-gutter:stable}
+.personalRight .results::-webkit-scrollbar{width:6px}
+.personalRight .results::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--green,#193e32) 48%,transparent);border-radius:8px}
+.personalRight .results::-webkit-scrollbar-track{background:transparent}
+.personalRight .results::-webkit-scrollbar-button{display:none}
+.personalRight .results:focus-visible{outline:2px solid var(--green,#193e32);outline-offset:-2px;border-radius:5px}
+.personalRight .results .item{box-sizing:border-box;height:44px;min-height:44px;padding:5px 6px}
+.personalRight .results .itemText{gap:2px}
+.personalRight .results .itemText strong{line-height:1.25}
+.personalRight .results .itemText small{line-height:1.2}
 .quoteDisplay{border:0;background:transparent;padding:2px 4px 4px 0;display:block;width:100%;max-width:100%;text-align:left;cursor:pointer;color:var(--brand-dark,#193e32);font-size:16px;font-style:italic;font-weight:650;line-height:1.42;min-height:63px}
 .quoteDisplay span:first-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .quoteDisplay:hover span:first-child{text-decoration:underline;text-decoration-color:#9bb09a;text-underline-offset:3px}
@@ -69,8 +81,8 @@
 .goalTrack{height:7px;width:100%;background:#c8d8c2;border-radius:10px;overflow:hidden}.goalFill{background:var(--brand-dark,#193e32);height:100%;border-radius:10px;transition:width .2s}
 .goalMessage{font-size:11px;color:#43604a;margin:8px 0 0}.goalError{font-size:10px;color:#9f3a2c;margin:5px 0 0}
 .goalForm{margin-top:10px}.goalForm input{width:73px;font-size:12px;border:1px solid #b6cbb3;border-radius:6px;padding:5px;color:#193e32;background:white}
-@media(max-width:900px){.personalMain{grid-template-columns:1fr;min-height:0}.personalLeft{padding-right:125px;min-height:0}.personalRight{padding:14px 0 0;margin-top:14px}.personalRight .results{height:auto;max-height:170px}}
-@media(max-width:540px){.personalLeft{padding:45px 0 0}.quoteDisplay{font-size:15px}}
+@media(max-width:900px){.personalMain{grid-template-columns:1fr;min-height:0}.personalLeft{padding-right:0;min-height:0}.personalRight{padding:14px 0 0;margin-top:14px}.personalRight .results{height:132px;max-height:132px}}
+@media(max-width:540px){.personalLeft{padding:3px 0 0}.quoteDisplay{font-size:15px}}
 
 /* Fix 053: reminder editor is a compact modal instead of expanding the dashboard. */
 .reminderOverlay{position:fixed;inset:0;z-index:6000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,38,29,.47);backdrop-filter:blur(3px)}
@@ -89,12 +101,9 @@
 .reminderForm .editorActions{margin-top:2px;gap:10px}
 @media(max-width:540px){.reminderModal{padding:20px 16px}.reminderForm .editorGrid{grid-template-columns:1fr}.reminderForm .editorActions button{flex:1 1 auto}}
 
-/* Fix 075: align the reminder button higher and outline Sold rather than filling it. */
-.personalTopButton{top:9px}
+/* Fix 075: outline Sold rather than filling it. */
 .tabSold,.tabSold.active{border:2px solid #c93333;background:transparent;color:#b72b2b}
 .tabSold:hover{background:rgba(255,255,255,.6)}
-@media(max-width:900px){.personalTopButton{top:9px}}
-@media(max-width:540px){.personalTopButton{top:7px}}
 
 .itemSold{border-left:2px solid #c93333;padding-left:10px;border-radius:5px}
 
@@ -146,12 +155,12 @@
   box-shadow: var(--rv-glass-shadow);
 }
 :global(main[data-rv-workspace-page="home"]) .personalCard .personalMain { min-height: 180px; }
-:global(main[data-rv-workspace-page="home"]) .personalCard .personalRight { padding-top: 38px; }
+:global(main[data-rv-workspace-page="home"]) .personalCard .personalRight { padding-top: 3px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .quoteDisplay { min-height: 36px; font-size: 16px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .goalNumbers strong { font-size: 28px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .goalTrack { background: var(--rv-glass-track); }
 :global(main[data-rv-workspace-page="home"]) .personalCard .goalFill { background: var(--rv-glass-fill); }
-:global(main[data-rv-workspace-page="home"]) .personalCard .personalRight .results { height: 112px; max-height: 112px; }
+:global(main[data-rv-workspace-page="home"]) .personalCard .personalRight .results { height: 132px; max-height: 132px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .personalTopButton :global(.btn.primary) { border-radius: 11px; background: var(--green); color: var(--primary-ink); border-color: var(--green); }
 :global(main[data-rv-workspace-page="home"]) .personalCard .tab:not(.tabSold) { border-radius: 9px; min-height: 31px; font-size: 11px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .count { background: var(--rv-glass-tint); color: var(--rv-glass-ink); }
@@ -161,5 +170,5 @@
   :global(main[data-rv-workspace-page="home"]) .personalCard { padding: 18px; }
   :global(main[data-rv-workspace-page="home"]) .personalCard .personalMain { min-height: 0; }
   :global(main[data-rv-workspace-page="home"]) .personalCard .personalRight { padding-top: 14px; }
-  :global(main[data-rv-workspace-page="home"]) .personalCard .personalRight .results { height: auto; max-height: 170px; }
+  :global(main[data-rv-workspace-page="home"]) .personalCard .personalRight .results { height: 132px; max-height: 132px; }
 }

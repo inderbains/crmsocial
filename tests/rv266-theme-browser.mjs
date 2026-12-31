@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,...(process.env.RV214_CHROME 
 try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
  const css=['globals.css','workspace-theme-157.css','workspace-theme-158.css','workspace-glass-266.css','workspace-layout-243.css','SmartInbox037.module.css','Office036.module.css'].map(file=>readFileSync('app/'+file,'utf8').replace(/^\s*@import[^\n]*$/gm,'').replace(/:global\(([^)]*)\)/g,'$1')).join('\n');
- await page.setContent('<html class="office-theme"><body><aside data-rv-workspace-sidebar><nav><button class="active">Dashboard</button></nav></aside><main data-rv-workspace-page="home" class="rv-app-main rv-workspace-launcher"><header class="rv-app-header">RealVolt</header><section data-rv-workspace-home><div class="personalCard" data-rv-dashboard-panel data-rv-dashboard-active><div class="goalTrack"><div class="goalFill"></div></div><button class="tabSold">Sold</button><div class="reminderOverlay" style="display:none"><div class="reminderModal">Reminder</div></div></div><div class="hub-grid"><button class="module-card"><div class="module-top"><span class="module-icon">CRM</span></div><h2>CRM</h2><p>Contacts and pipeline</p><span class="module-open">Open</span></button></div></section><div class="panel"><button class="btn primary">Save</button><div class="poster dark">Artwork</div></div><div class="finance">Finance</div><div class="officeCard">Office</div><div class="bo-module-card"><span class="bo-module-icon">BO</span></div></main></body></html>');
+ await page.setContent('<html class="office-theme"><body><aside data-rv-workspace-sidebar><nav><button class="active">Dashboard</button></nav></aside><main data-rv-workspace-page="home" class="rv-app-main rv-workspace-launcher"><header class="rv-app-header">RealVolt</header><section data-rv-workspace-home><div class="personalCard" data-rv-dashboard-panel data-rv-dashboard-active><div class="personalMain"><div class="personalLeft"><p class="eyebrow">YOUR PERSONAL WORKSPACE</p><button class="quoteDisplay">Consistency creates results.</button><div class="goalHeader">Monthly sales goal</div><div class="goalNumbers"><strong>5</strong><span>of 5 firm sales</span></div><div class="goalTrack"><div class="goalFill" style="width:100%"></div></div><p class="goalMessage">Monthly goal achieved!</p></div><div class="personalRight"><div class="inbox"><div class="inboxHeader"><div class="tabs"><button class="tab active"><span>Notifications</span><span class="count">10</span><span class="tabUnread"></span></button><button class="tab">Upcoming Dates</button><button class="tab">Reminder Dates<span class="count">14</span></button></div><div class="personalTopButton"><button class="btn primary">+ Add reminder</button></div></div><div class="results" tabindex="0" role="region" aria-label="Agent workspace updates list"></div></div></div></div><button class="tabSold" style="position:absolute;left:0;top:0;visibility:hidden">Sold</button><div class="reminderOverlay" style="display:none"><div class="reminderModal">Reminder</div></div></div><div class="hub-grid"><button class="module-card"><div class="module-top"><span class="module-icon">CRM</span></div><h2>CRM</h2><p>Contacts and pipeline</p><span class="module-open">Open</span></button></div></section><div class="panel"><button class="btn primary">Save</button><div class="poster dark">Artwork</div></div><div class="finance">Finance</div><div class="officeCard">Office</div><div class="bo-module-card"><span class="bo-module-icon">BO</span></div></main></body></html>');
  await page.addStyleTag({content:css});
  await page.emulateMedia({reducedMotion:'reduce'});
  const colors=async (primary,accent,panel,bg)=>page.evaluate(async ({primary,accent,panel,bg,appearanceSource})=>{
@@ -59,6 +59,43 @@ try{
   assert.ok(desc.x>=icon.x+icon.width && desc.y>=title.y+title.height && action.y>=Math.max(icon.y+icon.height,desc.y+desc.height),'Description stays beside the icon and action spans the bottom');
   const card=await page.locator('.module-card').boundingBox();
   assert.ok(card.height<224,'Restore compact card height for short content');
+ }
+
+ await page.evaluate(()=>document.querySelector('.reminderOverlay').style.display='none');
+ // Exercise the actual CSS with representative dashboard markup and all loaded rows,
+ // including the largest existing notification fetch. Never grow the card to fit rows.
+ for(const width of [390,820,1024,1280,1600]){
+  await page.setViewportSize({width,height:900});
+  let expectedHeight;
+  for(const count of [0,1,3,10,100]){
+   const geometry=await page.evaluate(count=>{
+    const list=document.querySelector('.results');
+    list.innerHTML=count?Array.from({length:count},(_,i)=>'<button class="item unread"><span class="dot"></span><span class="itemText"><strong>SignVolt · Notification '+(i+1)+'</strong><small>Document update · Dec 27</small></span><span class="chevron">›</span></button>').join(''):'<p class="empty">You are all caught up.</p>';
+    list.scrollTop=0;
+    const rect=list.getBoundingClientRect();
+    const rows=Array.from(list.querySelectorAll('.item'),el=>el.getBoundingClientRect());
+    const displayed=rows.filter(r=>r.top>=rect.top-0.5&&r.bottom<=rect.bottom+0.5).length;
+    const height=document.querySelector('.personalCard').getBoundingClientRect().height;
+    const scrollHeight=list.scrollHeight;
+    list.scrollTop=list.scrollHeight;
+    const last=list.querySelector('.item:last-child')?.getBoundingClientRect();
+    return {height,viewport:list.clientHeight,scrollHeight,displayed,rowHeight:rows[0]?.height,scrollbar:getComputedStyle(list).scrollbarWidth,scrollTop:list.scrollTop,lastVisible:!last||(last.top>=rect.top-0.5&&last.bottom<=rect.bottom+0.5)};
+   },count);
+   expectedHeight??=geometry.height;
+   assert.equal(geometry.height,expectedHeight,`Dashboard height must not depend on notification count at ${width}px`);
+   assert.equal(geometry.viewport,132);
+   assert.equal(geometry.displayed,Math.min(3,count),'First three rows fully visible without clipping');
+   if(count)assert.equal(geometry.rowHeight,44);
+   assert.equal(geometry.scrollbar,'thin');
+   assert.equal(geometry.scrollHeight,Math.max(132,count*44));
+   assert.ok(geometry.lastVisible,'Last item is reachable in the internal scrolling list');
+   if(count>3)assert.ok(geometry.scrollTop>0);
+  }
+  if(width>=1280){
+   const left=await page.locator('.personalLeft').boundingBox(),right=await page.locator('.inboxHeader').boundingBox(),add=await page.locator('.personalTopButton').boundingBox(),tabs=await page.locator('.tabs').boundingBox();
+   assert.ok(Math.abs(left.y-right.y)<=4,'Both columns start at the same height');
+   assert.ok(add.x>=tabs.x+tabs.width-0.5 && Math.abs((add.y+add.height/2)-(tabs.y+tabs.height/2))<=4,'Reminder action aligns beside the tabs on wide screens: '+JSON.stringify({width,add,tabs}));
+  }
  }
  console.log('Glass theme browser checks passed: palette switching, module chrome, status/artwork isolation, modal and responsive grid.');
 }finally{await browser.close();}

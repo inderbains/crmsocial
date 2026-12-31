@@ -280,7 +280,6 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  ];
  return <section className={styles.personalCard} ref={attachPanel} data-rv-dashboard-panel="" aria-label={brokerageHome?'Brokerage home workspace':'Agent home workspace'}>
   {dealReminderError&&<p className="hint" role="status">{dealReminderError}</p>}
-  <div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>
   <div className={styles.personalMain}>
    <div className={styles.personalLeft}>
     <p className={styles.eyebrow}>{brokerageHome?'BROKERAGE WORKSPACE':'YOUR PERSONAL WORKSPACE'}</p>
@@ -299,7 +298,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
     {salesError&&<p className={styles.goalError} role="status">{salesError}</p>}
     {error&&<p className={styles.goalError} role="alert">{error}</p>}
    </div>
-   <div className={styles.personalRight}><SmartInbox037 tabs={tabs} autoOpenUnread preferredUnreadTab={notificationItems.length?'new':undefined} ariaLabel={brokerageHome?'Brokerage workspace updates':'Agent workspace updates'}/></div>
+   <div className={styles.personalRight}><SmartInbox037 tabs={tabs} scrollAll headerAction={<div className={styles.personalTopButton}><button className="btn primary" type="button" disabled={busy} onClick={()=>setEditing({title:'',event_date:today,notes:'',completed:false})}>+ Add reminder</button></div>} autoOpenUnread preferredUnreadTab={notificationItems.length?'new':undefined} ariaLabel={brokerageHome?'Brokerage workspace updates':'Agent workspace updates'}/></div>
   </div>
  {editing&&<div className={styles.reminderOverlay} onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setEditing(null)}}>
   <section className={styles.reminderModal} role="dialog" aria-modal="true" aria-labelledby="rv-reminder-dialog-title">
