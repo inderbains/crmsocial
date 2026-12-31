@@ -22,10 +22,10 @@ async function packageForBoard(s:Store,id:string,brokerage:string){
  const e=await s.from('sign_envelopes').select('id,deal_id,user_id,brokerage_id,title,status,final_path,final_sha256,document_number,documents').eq('id',id).eq('brokerage_id',brokerage).eq('status','Completed').maybeSingle();
  if(e.error||!e.data?.final_path||!e.data.final_sha256||!e.data.document_number||!e.data.final_path.startsWith(e.data.user_id+'/'+id+'/completed/'))throw new Error('The fully signed listing PDF is not ready');
  const d=await s.from('deal_files').select('id,address,kind,user_id,brokerage_id,rv_deleted_at,rv_stage').eq('id',e.data.deal_id).eq('brokerage_id',brokerage).eq('user_id',e.data.user_id).eq('kind','Listing').is('rv_deleted_at',null).maybeSingle();
- if(d.error||!d.data||['Archived','Collapsed'].includes(d.data.rv_stage)||routes.data.some(r=>r.deal_id!==d.data.id))throw new Error('Listing is no longer available');
+ const listing=d.data;if(d.error||!listing||['Archived','Collapsed'].includes(listing.rv_stage)||routes.data.some(r=>r.deal_id!==listing.id))throw new Error('Listing is no longer available');
  const recipients=await s.from('sign_recipients').select('id,status').eq('envelope_id',id);
  if(recipients.error||!recipients.data?.length||recipients.data.some(r=>r.status!=='Signed')||routes.data.some(r=>!recipients.data.some(x=>x.id===r.recipient_id)))throw new Error('All listing signers must finish first');
- return {e:e.data,d:d.data};
+ return {e:e.data,d:listing};
 }
 async function delivery(s:Store,id:string,brokerage:string){
  const record=await s.from('rv271_board_deliveries').select('recipient,final_sha256,created_at').eq('envelope_id',id).eq('brokerage_id',brokerage).maybeSingle();

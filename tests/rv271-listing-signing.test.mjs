@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PDFDocument} from 'pdf-lib';
+import {validateFields} from '../supabase/functions/_shared/signvolt/pdf.mjs';
 import {fillSmartForm,smartFormValues} from '../lib/rv271-smart-form-prefill.ts';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('recognized blank smart fields are filled from saved listing data; manual and unknown values remain intact',async()=>{
@@ -28,5 +29,19 @@ test('board sending requires fully signed exact PDF, explicit confirmation, brok
  assert.match(api,/createHash\('sha256'\)\.update\(bytes\).*e\.final_sha256/);
  assert.match(api,/b\.destination!==to/);
  assert.match(api,/sendBrokerage\(u\.id,brokerage,sender\.email,to,subject,[^\n]*,id,\[/);
- assert.match(api,/One|never|Never/);
+ assert.match(api,/ignoreDuplicates:true/);
+});
+
+test('same verified account may hold exactly two different assigned roles, not duplicate identities in ordinary signing',()=>{
+ const first={id:'a',name:'A',email:'agent@example.test',internal_role:'realtor',internal_user_id:'user'},second={...first,id:'b',internal_role:'broker'},third={...first,id:'c'};
+ const fields=[first,second,third].map(r=>({id:r.id,recipient_id:r.id,kind:'signature',required:true,page:1,x:.1,y:.1,w:.2,h:.1}));
+ assert.throws(()=>validateFields(fields.slice(0,2),[first,second],1),/different email/);
+ assert.equal(validateFields(fields.slice(0,2),[first,second],1,true),true);
+ assert.throws(()=>validateFields(fields,[first,second,third],1,true),/different email/);
+});
+test('saved signed listing kit can fulfil the listing contract requirement only with explicit user review',()=>{
+ const source=read('app/staged-document-upload.tsx');
+ assert.match(source,/Confirm that it contains the signed listing contract/);
+ assert.match(source,/rv_link_uploaded_compliance_doc/);
+ assert.match(source,/Back Office still reviews it/);
 });

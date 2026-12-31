@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {getSupabase} from '../lib/supabase';
 type Row={id:string;title:string;status:string;nextRole:string|null;myTurn:boolean;canSend:boolean;documentNumber:string;hash:string;documents:string[];delivery:{status:string;recipient:string;created_at:string}|null};
 type Result={rows?:Row[];boardEmail?:string;url?:string;status?:string;error?:string};
@@ -17,9 +17,10 @@ export async function listingTurnToken(id:string):Promise<string>{
 export function goToListingTurn(token:string){window.location.assign('/sign/#token='+encodeURIComponent(token))}
 function message(e:unknown){return e instanceof Error?e.message:'The request could not be completed.'}
 function progress(r:Row){if(r.status==='Completed')return r.delivery?.status==='accepted'?'Board email accepted':'Fully signed · ready for board review';if(r.status==='Sent')return r.nextRole==='client'?'Waiting for seller / client':r.nextRole==='realtor'?'Waiting for Realtor signature':r.nextRole==='broker'?'Waiting for managing broker signature':'Finalizing';return r.status}
-export default function ListingSigningPanel({dealId,office=false}:{dealId?:string;office?:boolean}){
+export default function ListingSigningPanel({dealId,office=false,onCompleted}:{dealId?:string;office?:boolean;onCompleted?:()=>Promise<void>}){
  const [rows,setRows]=useState<Row[]>([]),[savedEmail,setSavedEmail]=useState(''),[email,setEmail]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(''),[notice,setNotice]=useState(''),[review,setReview]=useState<{row:Row;url:string;destination:string}|null>(null),[confirmed,setConfirmed]=useState(false);
- const refresh=useCallback(async()=>{try{const result=await request(dealId);setRows(result.rows||[]);setSavedEmail(result.boardEmail||'');setError('')}catch(e){setError(message(e))}},[dealId]);
+ const completedSeen=useRef(''),onCompletedRef=useRef(onCompleted);onCompletedRef.current=onCompleted;
+ const refresh=useCallback(async()=>{try{const result=await request(dealId);setRows(result.rows||[]);const completed=(result.rows||[]).filter(r=>r.status==='Completed').map(r=>r.id+':'+(r.delivery?.status||'')).join(',');if(dealId&&completed&&completed!==completedSeen.current){completedSeen.current=completed;void onCompletedRef.current?.().catch(()=>{});}setSavedEmail(result.boardEmail||'');setError('')}catch(e){setError(message(e))}},[dealId]);
  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),30000);window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[refresh]);
  const sign=async(id:string)=>{setBusy(id);setError('');try{goToListingTurn(await listingTurnToken(id))}catch(e){setError(message(e));setBusy('')}};
  const configure=async()=>{setBusy('configure');setError('');try{const result=await request(undefined,{action:'configure',email});setSavedEmail(result.boardEmail||'');setEmail('');setReview(null);setNotice('Board email saved.')}catch(e){setError(message(e))}finally{setBusy('')}};
