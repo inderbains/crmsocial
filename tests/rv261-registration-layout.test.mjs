@@ -128,7 +128,7 @@ test('trial styling does not change brokerage agreement or legacy enrollment',()
 function renderInvite({plan='agent',registrationInvite=true,invitation=false,invitationProfile,hasTicket=true,isSignedIn=false}={}){
  const exports={};
  const output=ts.transpileModule(read('app/register/membership-registration.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const SignUp=(props)=>React.createElement('div',{'data-clerk-redirect':props.forceRedirectUrl},'Clerk secure signup');
+ const SignUp=(props)=>React.createElement('div',{'data-clerk-redirect':props.forceRedirectUrl,'data-clerk-color':props.appearance?.variables?.colorPrimary,'data-clerk-glass':props.appearance?.elements?.cardBox?.backdropFilter},'Clerk secure signup');
  const SignOutButton=({children})=>children;
  vm.runInNewContext(output,{exports,URLSearchParams,window:{location:{search:hasTicket?'?__clerk_ticket=synthetic':''}},require:id=>({
   '@clerk/nextjs':{SignUp,SignOutButton,useAuth:()=>({isLoaded:true,isSignedIn,userId:isSignedIn?'user_test':undefined})},
@@ -150,4 +150,23 @@ test('invitation step has one Clerk signup and preserves separate registration a
  assert.match(renderInvite({isSignedIn:true}),/Another account is signed in/);
  assert.match(renderInvite({hasTicket:false,isSignedIn:true}),/Enrollment bridge/);
  assert.match(renderInvite({invitation:true,registrationInvite:false,invitationProfile:undefined}),/Invitation incomplete/);
+});
+
+test('approved graphite glass theme is scoped to registration and verified trial review',()=>{
+ const frame=read('app/register/registration-frame.module.css');
+ const inviteCss=read('app/register/invitation-setup-263.module.css');
+ const planCss=read('app/register/subscription-picker-190.module.css');
+ const production=read('app/clerk-production/production-frame.tsx');
+ assert.match(frame,/\.productionFrame:has\(\[data-rv-trial-activation\]\)/);
+ assert.match(frame,/\.productionFrame\{[^}]*background:#f6f7f2;color:#193e32/);
+ assert.match(production,/className=\{registrationStyles.productionFrame\}/);
+ assert.match(inviteCss,/backdrop-filter:blur\(24px\)/);
+ assert.match(inviteCss,/color:#20242b/);
+ assert.match(planCss,/linear-gradient\(180deg,#2f343d,#191c23\)/);
+ const invite=renderInvite();
+ assert.match(invite,/data-clerk-color="#20242b"/);
+ assert.match(invite,/data-clerk-glass="blur\(24px\)"/);
+ assert.match(renderEnrollment().html,/data-rv-trial-activation="true"/);
+ assert.doesNotMatch(renderEnrollment({trial:false}).html,/data-rv-trial-activation/);
+ assert.doesNotMatch(renderEnrollment({trial:false,invite:{brokerage_name:'Test Realty',email:'member@example.test'}}).html,/data-rv-trial-activation/);
 });

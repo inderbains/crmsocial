@@ -1,26 +1,29 @@
-.setup{width:100%;max-width:460px;display:grid;gap:22px;min-width:0;color:#193e32}
+.setup{width:100%;max-width:480px;display:grid;gap:22px;min-width:0;color:#20242b}
 .header{text-align:center;display:grid;justify-items:center;gap:9px;padding:5px 8px 0}
-.plan,.verified{font-size:12px;font-weight:650;letter-spacing:.01em;border:1px solid #c3d8cb;background:#f1f8ef;color:#285e47;border-radius:999px;padding:6px 12px;width:fit-content}
+.plan,.verified{font-size:12px;font-weight:650;letter-spacing:.01em;border:1px solid #d3dae6;background:rgba(248,250,255,.8);color:#20242b;border-radius:999px;padding:6px 12px;width:fit-content}
 .header h1{font-size:clamp(26px,4.2vw,34px);line-height:1.14;letter-spacing:-.045em;margin:0;text-wrap:balance}
-.header p,.activationHeader p{margin:0;color:#566d61;line-height:1.55;font-size:14px}
-.fallback{padding:24px;border:1px solid #dce4d8;border-radius:18px;background:#fff}
+.header p,.activationHeader p{margin:0;color:#616b78;line-height:1.55;font-size:14px}
+.fallback{padding:24px;border:1px solid #fff;border-radius:18px;background:rgba(250,252,255,.72);box-shadow:0 18px 50px #34405d1a;backdrop-filter:blur(24px)}
 .fallback h1{margin-top:0}
-.fallback a{display:block;padding:12px;margin-top:8px;border:1px solid #b7cbb4;border-radius:9px;color:#193e32;font-weight:600;text-decoration:none}
-.fallback a[aria-current]{background:#e7eddf}
-.login{justify-self:center;color:#193e32}
-.setup :focus-visible,.activation :focus-visible{outline:3px solid #368b65;outline-offset:3px}
-.activation.activation{max-width:530px;padding:clamp(22px,4vw,36px);gap:19px;border:1px solid #dce6d8;background:rgba(255,255,255,.93);box-shadow:0 16px 50px rgba(25,62,50,.08);backdrop-filter:blur(18px)}
+.fallback a{display:block;padding:12px;margin-top:8px;border:1px solid #ccd2db;border-radius:9px;color:#20242b;font-weight:600;text-decoration:none}
+.fallback a[aria-current]{background:#eef1f6}
+.login{justify-self:center;color:#20242b}
+.setup :focus-visible,.activation :focus-visible{outline:3px solid #657897;outline-offset:3px}
+.activation.activation{max-width:530px;padding:clamp(22px,4vw,36px);gap:19px;border:1px solid rgba(255,255,255,.96);background:linear-gradient(155deg,rgba(252,253,255,.84),rgba(241,245,251,.67));color:#20242b;box-shadow:0 20px 56px rgba(52,64,93,.16),inset 0 1px 0 rgba(255,255,255,.95);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-radius:22px}
 .activationHeader{display:grid;gap:9px;margin-bottom:2px}
 .activationHeader h1{font-size:clamp(26px,4vw,33px);letter-spacing:-.04em}
-.trialSummary{border:1px solid #cbded0;border-radius:15px;background:#f3f8f2;display:grid;gap:13px;padding:17px}
+.activation.activation[data-rv-trial-activation]>label>input,.activation.activation[data-rv-trial-activation]>label>select{background:#fff;color:#20242b;border-color:#ccd2db;min-height:47px}
+.activation.activation[data-rv-trial-activation]>label>input[readonly]{background:#eef1f6;color:#616b78}
+.trialSummary{border:1px solid #d7deea;border-radius:15px;background:rgba(236,241,248,.78);display:grid;gap:13px;padding:17px}
 .trialTop,.trialTerms{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .trialTop>div{display:grid;gap:4px}
 .trialTop strong{font-size:16px}
-.trialTop small{display:block;font-size:12px;font-weight:500;color:#536e5d}
+.trialTop small{display:block;font-size:12px;font-weight:500;color:#616b78}
 .trialTop .freePrice{font-size:28px;letter-spacing:-.04em;text-align:right;white-space:nowrap}
 .freePrice small{font-size:11px;letter-spacing:0}
-.trialTerms{border-top:1px solid #d8e4d9;padding-top:12px;font-size:13px}
-.trialTerms span{color:#526b5c}
-.trialSummary p{font-size:12px;color:#526b5c;line-height:1.55}
-.activation>button{min-height:48px}
+.trialTerms{border-top:1px solid #d7deea;padding-top:12px;font-size:13px}
+.trialTerms span{color:#616b78}
+.trialSummary p{font-size:12px;color:#616b78;line-height:1.55}
+.activation.activation[data-rv-trial-activation]>button{min-height:50px;background:linear-gradient(180deg,#2f343d,#191c23);color:white;border:1px solid #414854;box-shadow:0 5px 13px #20242b20;border-radius:10px}
+.activation.activation[data-rv-trial-activation]>button:not(:disabled):hover{background:linear-gradient(180deg,#414854,#272d37)}
 @media(max-width:480px){.setup{gap:17px}.header{padding:2px 4px 0}.activation.activation{padding:20px;gap:16px}.trialSummary{padding:14px}}
