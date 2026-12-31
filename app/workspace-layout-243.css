@@ -1,4 +1,40 @@
 /* Workspace-only layout: keep the existing RealVolt theme and module components. */
+/* RV270 — flat workspace navigation and one normal-flow footer across all modules. */
+main.rv-app-main[data-rv-workspace-page] {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+main.rv-app-main[data-rv-workspace-page] > .rv-app-header {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 62px;
+  margin: 8px 0 0;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rv-ui-line,#d5e1d9);
+  border-radius: 0;
+  box-shadow: none;
+}
+main.rv-app-main[data-rv-workspace-page] > .rv-workspace-footer-slot {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: 28px;
+}
+.rv-workspace-footer-slot > footer { margin-top: 0; }
+@media(max-width:600px) {
+  main.rv-app-main[data-rv-workspace-page] > .rv-app-header { min-height: 56px; padding: 6px 0; }
+  main.rv-app-main[data-rv-workspace-page] > .rv-workspace-footer-slot { padding-top: 22px; }
+}
+@media print {
+  main.rv-app-main[data-rv-workspace-page] { display: block; min-height: 0; }
+  .rv-workspace-footer-slot { display: none !important; }
+}
+
 .rv-app-main.rv-app-main-full {
   margin-left: 0;
   width: 100%;
@@ -114,17 +150,6 @@
   color: var(--rv-home-ink);
   background: transparent;
 }
-.rv-app-main[data-rv-workspace-page="home"] .rv-app-header {
-  position: relative;
-  z-index: 5;
-  margin: 12px 0 0;
-  padding: 12px 20px;
-  min-height: 66px;
-  border: 1px solid #ffffffee;
-  border-radius: 20px;
-  background: var(--rv-glass-surface);
-  box-shadow: var(--rv-glass-shadow);
-}
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow {
   margin: 27px 0 18px;
   color: var(--rv-home-ink);
@@ -236,7 +261,6 @@
   }
 }
 @media (max-width: 600px) {
-  .rv-app-main[data-rv-workspace-page="home"] .rv-app-header { padding: 8px 12px; min-height: 58px; border-radius: 15px; }
   .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow { margin-top: 22px; }
   .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .hub-grid { grid-template-columns: 1fr !important; gap: 10px; }
   .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card { min-height: 137px; padding: 15px; }

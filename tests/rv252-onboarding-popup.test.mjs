@@ -23,7 +23,8 @@ test('welcome and support are native dialogs, not inline dashboard panels; Help 
  assert.match(g,/<dialog ref=\{supportDialog\}/);
  assert.match(g,/<RealVoltFooter variant="workspace" workspaceActions=/);
  assert.match(g,/onClick=\{\(\)=>setSupportOpen\(true\)\}>Help Desk/);
- assert.match(h,/hub-grid[\s\S]*?\{launchExperience\}<\/div>/);
+ assert.match(w,/<div className="rv-workspace-footer-slot no-print"><LaunchExperience/);
+ assert.doesNotMatch(w,/launchExperience=\{<LaunchExperience/);
  assert.match(w,/<ProfileCompletion key=\{user.id\}/);
  assert.match(g,/defaultToNull:false/);
  const migration=read('supabase/252_onboarding_popup.sql');
@@ -71,7 +72,7 @@ test('incomplete setup opens each login only after the profile prompt settles; c
  assert.equal(shouldShowGettingStarted({...eligible,complete:setupComplete({...initialProgress,dismissed:true,remind_after:'2099-01-01'},[{done:false}])}),true);
  const src=read('app/launch-experience-250.tsx');
  assert.match(src,/deferral.checked&&deferral.sessionId===sessionId/);
- assert.match(src,/deferred:deferredThisMount\|\|deferral.deferred/);
+ assert.match(src,/deferred:!autoPrompt\|\|deferredThisMount\|\|deferral.deferred/);
  assert.match(src,/setManualOpen\(false\);onDeferSetup\(\)/);
  assert.match(src,/deferThisLogin\(sessionStorage,userId,sessionId,'setup'\)/);
  assert.match(src,/remindLater\(\);step.open\(\)/);

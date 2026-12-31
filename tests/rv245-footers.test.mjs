@@ -22,13 +22,17 @@ test('public footer appears on public marketing and detail pages, not login-only
   assert.match(footer,/href="#top"/);
 });
 
-test('workspace footer is restricted to the main dashboard and not added to modules',()=>{
+test('one workspace footer is shared by the home dashboard and every signed-in module',()=>{
   assert.match(workspace,/const onHome=page==='My workspace'/);
-  assert.match(workspace,/page==='My workspace'&&<WorkspaceHome[\s\S]*?launchExperience=\{<LaunchExperience/);
+  assert.match(workspace,/<div className="rv-workspace-footer-slot no-print"><LaunchExperience[^\n]*\/><\/div>\s*<\/main>/);
+  assert.equal((workspace.match(/<LaunchExperience\b/g)||[]).length,1);
+  assert.doesNotMatch(workspace,/launchExperience=\{<LaunchExperience/);
   const launch=read('app/launch-experience-250.tsx');
   assert.equal((launch.match(/<RealVoltFooter variant="workspace"/g)||[]).length,1);
   assert.doesNotMatch(workspace,/<RealVoltFooter/);
-  assert.match(read('app/workspace-home.tsx'),/hub-grid[\s\S]*?\{launchExperience\}/);
+  const layout=read('app/workspace-layout-243.css');
+  assert.match(layout,/main\.rv-app-main\[data-rv-workspace-page\] > \.rv-workspace-footer-slot\s*\{[^}]*margin-top: auto/);
+  assert.match(layout,/main\.rv-app-main\[data-rv-workspace-page\] > \.rv-app-header\s*\{[^}]*background: transparent;[^}]*border-radius: 0;[^}]*box-shadow: none/);
   assert.match(footer,/target="_blank" rel="noopener noreferrer"/);
   assert.match(footer,/aria-label=\{link.label\+' \(opens in a new tab\)'\}/);
 });
