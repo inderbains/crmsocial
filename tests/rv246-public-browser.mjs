@@ -6,7 +6,7 @@ const {chromium}=require(process.env.RV214_PLAYWRIGHT_PATH||'playwright-core');
 const origin='http://127.0.0.1:3099';
 const browser=await chromium.launch({executablePath:process.env.RV214_CHROME||undefined,headless:true,args:['--no-sandbox']});
 const footerSelector='footer[aria-label="RealVolt footer"]';
-async function checkFooter(page,width){
+async function checkFooter(page,width,expectedBackground="rgb(22, 47, 39)"){
  const footer=page.locator(footerSelector);
  await footer.waitFor({timeout:30000});
  assert.equal(await footer.count(),1);
@@ -15,7 +15,7 @@ async function checkFooter(page,width){
  assert.equal(await footer.getByRole('link',{name:'Back to top'}).getAttribute('href'),'#top');
  const metrics=await footer.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,rect:el.getBoundingClientRect().width,viewport:innerWidth,background:getComputedStyle(el).backgroundColor}));
  assert.ok(metrics.rect<=width+1&&metrics.scroll<=metrics.width+1,JSON.stringify(metrics));
- assert.equal(metrics.background,'rgb(22, 47, 39)');
+ assert.equal(metrics.background,expectedBackground);
  return footer;
 }
 try{
@@ -27,7 +27,11 @@ try{
   page.on('pageerror',err=>errors.push(err.message));
   const response=await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
-  const footer=await checkFooter(page,width);
+  const footer=await checkFooter(page,width,'rgb(37, 42, 52)');
+  const heroHeading=page.locator('[data-rv-public-home] h1');
+  assert.equal(await heroHeading.count(),1);
+  assert.equal(await heroHeading.evaluate(el=>getComputedStyle(el).color),'rgb(37, 42, 52)');
+  assert.equal(await heroHeading.locator('em').evaluate(el=>getComputedStyle(el).display),'block');
   await footer.getByRole('link',{name:'Help Centre',exact:true}).click();
   await page.waitForURL(origin+'/help/');
   await page.getByRole('heading',{name:'Help & information',exact:true}).waitFor();
