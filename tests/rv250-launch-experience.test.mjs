@@ -28,7 +28,11 @@ test('empty and independent-agent reminder input is safe',()=>{
 });
 test('onboarding respects existing account roles and uses existing navigation and persisted private progress',()=>{
  const w=read('app/realvolt-workspace.tsx'),g=read('app/launch-experience-250.tsx');
- assert.match(w,/launchExperience=\{<LaunchExperience key=\{user.id\}/);
+ assert.match(w,/<div className="rv-workspace-footer-slot no-print"><LaunchExperience key=\{user.id\} userId=\{user.id\} autoPrompt=\{onHome\} refreshKey=\{page\}/);
+ assert.equal((w.match(/<LaunchExperience\b/g)||[]).length,1);
+ assert.doesNotMatch(w,/launchExperience=\{<LaunchExperience/);
+ assert.match(g,/deferred:!autoPrompt\|\|deferredThisMount\|\|deferral.deferred/);
+ assert.match(g,/\[db,userId,independentAgent,refreshKey,manualOpen\]/);
  for(const route of ["navigate('My profile & billing')","navigate('CRM')","navigate('Transactions')","navigate('Back Office')"])assert.ok(w.includes(route));
  assert.match(g,/\.eq\('user_id',userId\)/);
  assert.match(g,/\.upsert\(\{user_id:userId,\.\.\.change\}/);

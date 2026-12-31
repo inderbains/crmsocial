@@ -9,8 +9,8 @@ import {initialProgress,setupComplete,shouldShowGettingStarted,type Progress} fr
 type Ticket={id:string;category:string;subject:string;message:string;status:string;response:string;created_at:string};
 
 const categories=['Question','Bug','Feature request','Billing'];
-export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,profileSettled,sessionId,deferredThisMount,onDeferSetup,onProfile,onCrm,onTransactions,onBackOffice,notify}:{
- userId:string;independentAgent:boolean;isBrokerageAdmin:boolean;profileSettled:boolean;sessionId:string;deferredThisMount:boolean;onDeferSetup:()=>void;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
+export default function LaunchExperience({userId,independentAgent,isBrokerageAdmin,profileSettled,sessionId,deferredThisMount,onDeferSetup,onProfile,onCrm,onTransactions,onBackOffice,notify,autoPrompt=true,refreshKey=''}:{
+ userId:string;autoPrompt?:boolean;refreshKey?:string;independentAgent:boolean;isBrokerageAdmin:boolean;profileSettled:boolean;sessionId:string;deferredThisMount:boolean;onDeferSetup:()=>void;onProfile:()=>void;onCrm:()=>void;onTransactions:()=>void;onBackOffice:()=>void;notify:(message:string)=>void;
 }){
  const db=getSupabase();
  const [progress,setProgress]=useState(initialProgress),[loaded,setLoaded]=useState(false),[guideError,setGuideError]=useState('');
@@ -38,7 +38,7 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
   }
   void read();window.addEventListener('focus',read);window.addEventListener('realvolt:agent-marketing-profile-updated',read);
   return()=>{live=false;window.removeEventListener('focus',read);window.removeEventListener('realvolt:agent-marketing-profile-updated',read)};
- },[db,userId,independentAgent]);
+ },[db,userId,independentAgent,refreshKey,manualOpen]);
  const saveProgress=useCallback(async(change:Partial<Progress>)=>{
   if(!db||writePending.current)return false;
   writePending.current=true;readVersion.current++;setSaving(true);
@@ -75,7 +75,7 @@ export default function LaunchExperience({userId,independentAgent,isBrokerageAdm
  ];
  const done=steps.filter(x=>x.done).length;
  const complete=loaded&&setupComplete(progress,steps);
- const popupOpen=shouldShowGettingStarted({loaded:loaded&&deferral.checked&&deferral.sessionId===sessionId,complete,manual:manualOpen,profileSettled,deferred:deferredThisMount||deferral.deferred});
+ const popupOpen=shouldShowGettingStarted({loaded:loaded&&deferral.checked&&deferral.sessionId===sessionId,complete,manual:manualOpen,profileSettled,deferred:!autoPrompt||deferredThisMount||deferral.deferred});
  useEffect(()=>{
   if(!complete||progress.completed_at||saving||completionAttempted.current)return;
   completionAttempted.current=true;
