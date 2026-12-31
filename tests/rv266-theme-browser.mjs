@@ -54,8 +54,11 @@ try{
   const columns=await page.locator('.hub-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
   assert.equal(columns,width<=600?1:width<=940?2:3);
   const icon=await page.locator('.module-icon').boundingBox(), title=await page.locator('.module-card h2').boundingBox(), desc=await page.locator('.module-card p').boundingBox(), action=await page.locator('.module-open').boundingBox();
-  assert.equal(icon.width,width<=600?52:58);
-  assert.ok(title.y>=icon.y+icon.height && desc.y>=title.y+title.height && action.y>=desc.y+desc.height,'Icon, title, description and action must stack in order');
+  assert.equal(icon.width,44);
+  assert.ok(title.x>=icon.x+icon.width && title.y<icon.y+icon.height,'Icon and title must sit side by side');
+  assert.ok(desc.x>=icon.x+icon.width && desc.y>=title.y+title.height && action.y>=Math.max(icon.y+icon.height,desc.y+desc.height),'Description stays beside the icon and action spans the bottom');
+  const card=await page.locator('.module-card').boundingBox();
+  assert.ok(card.height<224,'Restore compact card height for short content');
  }
  console.log('Glass theme browser checks passed: palette switching, module chrome, status/artwork isolation, modal and responsive grid.');
 }finally{await browser.close();}

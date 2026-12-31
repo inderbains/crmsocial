@@ -58,7 +58,7 @@ test('dashboard and modules share theme tokens and fixed reminder geometry remai
  assert.doesNotMatch(shared,/\.(?:poster|rv-openhouse-poster|sv-page)\b/);
 });
 
-test('launcher restores icon-first cards, with white symbols and dark theme-aware app badges',()=>{
+test('launcher retains compact side-by-side cards with white symbols and dark theme-aware app badges',()=>{
  const values=new Map();
  const {applyAppearance}=apply({documentElement:{style:{setProperty:(k,v)=>values.set(k,v)},classList:{add:()=>{}}}});
  const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[0.2126,0.7152,0.0722][i],0);
@@ -76,8 +76,10 @@ test('launcher restores icon-first cards, with white symbols and dark theme-awar
  assert.equal(icons.size,16);
  applyAppearance({primary_color:'#ffffff',accent_color:'#eeeeee',background_color:'#ffffff'});
  assert.ok(1.05/(luminance(values.get('--rv-glass-app-icon'))+0.05)>=4.5);
- assert.match(home,/grid-template-rows: auto auto 1fr auto/);
- assert.match(home,/\.module-card \.module-icon\s*\{[^}]*width: 58px;[^}]*background: var\(--rv-glass-app-icon,#da2c00\);[^}]*color: #fff;/);
+ assert.match(home,/grid-template-columns: 44px minmax\(0,1fr\);\s*grid-template-rows: auto 1fr auto;\s*gap: 4px 13px;\s*min-height: 155px;/);
+ assert.match(home,/\.module-card h2 \{\s*grid-column: 2;\s*grid-row: 1;/);
+ assert.match(home,/\.module-card p \{\s*grid-column: 2;\s*grid-row: 2;/);
+ assert.match(home,/\.module-card \.module-icon\s*\{[^}]*width: 44px;[^}]*background: var\(--rv-glass-app-icon,#da2c00\);[^}]*color: #fff;/);
  assert.match(shared,/:is\(\.module-icon,\.bo-module-icon\)\s*\{[^}]*background: var\(--rv-glass-app-icon,#da2c00\);[^}]*color: #fff;/);
  assert.doesNotMatch(read('app/workspace-home.tsx'),/AVAILABLE/);
 });
