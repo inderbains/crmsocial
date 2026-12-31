@@ -71,12 +71,26 @@ export function applyAppearance(a: Appearance) {
       : '#ffffff';
   }
 
-  // Always use the actual selected accent colour.
+  // Keep the actual selected accent for existing brand and non-app controls.
   const icon = accent;
+
+  // Application tiles use a darker theme colour with a white symbol.
+  // Classic Green keeps RealVolt's original orange-red app icons.
+  // Luxury Gold uses the gold accent instead of its nearly black primary.
+  const classic = primary.toLowerCase() === '#193e32';
+  const gold = primary.toLowerCase() === '#292929' && accent.toLowerCase() === '#b38b36';
+  const appIconSource = gold ? accent : primary;
+  const darken = (hex: string, factor: number) => '#' + [1, 3, 5]
+    .map(i => Math.floor(parseInt(hex.slice(i, i + 2), 16) * factor).toString(16).padStart(2, '0'))
+    .join('');
+  let appIcon = classic ? '#da2c00' : darken(appIconSource, 0.86);
+  // Custom light palettes must also have enough contrast for a white symbol.
+  while (ink(appIcon) !== '#ffffff') appIcon = darken(appIcon, 0.86);
 
   const variables = {
     '--rv-module-icon': icon,
     '--rv-module-icon-ink': ink(icon),
+    '--rv-glass-app-icon': appIcon,
 
     '--green': primary,
     '--orange': accent,
