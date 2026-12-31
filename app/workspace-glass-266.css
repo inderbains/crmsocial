@@ -67,9 +67,15 @@ html.office-theme:has(main.rv-app-main[data-rv-workspace-page]) body {
   background: var(--rv-glass-panel);
   border-color: var(--rv-glass-line);
 }
-.office-theme main.rv-app-main[data-rv-workspace-page] :is(.module-icon,.bo-module-icon,.bo-list-icon,.stat .icon) {
+.office-theme main.rv-app-main[data-rv-workspace-page] :is(.bo-list-icon,.stat .icon) {
   background: var(--rv-glass-icon);
   color: var(--rv-glass-icon-ink);
+}
+.office-theme main.rv-app-main[data-rv-workspace-page] :is(.module-icon,.bo-module-icon) {
+  background: var(--rv-glass-app-icon,#da2c00);
+  color: #fff;
+  border: 1px solid color-mix(in srgb,var(--rv-glass-app-icon,#da2c00) 84%,black);
+  box-shadow: 0 4px 10px color-mix(in srgb,var(--rv-glass-app-icon,#da2c00) 19%,transparent);
 }
 .office-theme main.rv-app-main[data-rv-workspace-page] .module-card:hover,
 .office-theme main.rv-app-main[data-rv-workspace-page] .bo-module-card:hover {
