@@ -83,7 +83,9 @@ test('layout glass is scoped to registration, with mobile single-column and keyb
  const route=read('app/register/page.tsx');assert.match(route,/accountStep=\{step==='account'&&\(plan==='agent'\|\|plan==='brokerage'\)\}/);
  const invite=read('app/register/membership-registration.tsx');
  assert.match(invite,/plan&&\(invitation\|\|registrationInvite\|\|hasTicket\)&&<SignUp/);
- assert.match(invite,/Continue with Google using the same email address, or create a password/);
+ assert.match(invite,/Your workspace is almost ready/);
+ assert.match(frame,/Choose how to sign in/);
+ assert.match(frame,/Continue securely/);
 });
 
 test('public marketing and registration share live offers and a flat uncharged launch price',()=>{
@@ -96,4 +98,56 @@ test('public marketing and registration share live offers and a flat uncharged l
  assert.match(migration,/monthly_cents=1999/);
  assert.match(migration,/WHERE code IN \('agent','brokerage'\)/);
  assert.doesNotMatch(migration,/UPDATE .*subscription|INSERT INTO .*registration|stripe/i);
+});
+
+function renderEnrollment({plan='agent',interval='month',trial=true,invite=null,pilotOffers=null,busy=false}={}){
+ const state=[busy,'',false,false,true,plan,'Test Member','Test Office','person@example.test',trial?{interval,offer_cents:interval==='year'?19990:1999}:null,pilotOffers,interval,false,invite,'','',false,null];
+ let cursor=0;const hooks={useState(initial){const i=cursor++;return [i<state.length?state[i]:initial,()=>{}]},useEffect(){},useRef:initial=>({current:initial})};
+ const exports={};
+ const output=ts.transpileModule(read('app/clerk-sso/sso-client.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ vm.runInNewContext(output,{exports,require:id=>({'react':hooks,'react/jsx-runtime':jsx,'@supabase/supabase-js':{createClient(){throw Error('No live connection in render test')}},'../brokerage-agreement':{AgreementReader:()=>null,AgreementConsent:()=>null},'../brokerage-agreement.module.css':{__esModule:true,default:style},'../register/invitation-setup-263.module.css':{__esModule:true,default:style},'../../lib/rv-subscription-offers-190':{money,validOffer},'../../lib/rv-onboarding-client-188':{dispatchWelcome(){throw Error('No email sending in render test')}}})[id]});
+ const tree=exports.default({entryPath:'/login/callback/',membershipPilot:true,membershipPlan:plan});
+ return {html:renderToStaticMarkup(tree),tree};
+}
+test('final trial activation shows verified identity, actual price, no charge and one deliberate submit button',()=>{
+ const {html}=renderEnrollment();
+ assert.match(html,/Email verified/);assert.match(html,/person@example.test/);assert.match(html,/Test Member/);
+ assert.match(html,/Independent agent/);assert.match(html,/readonly/i);assert.match(html,/First month free/);assert.match(html,/\$0/);assert.match(html,/\$19\.99 CAD \/ month/);
+ assert.match(html,/No card required/);assert.match(html,/Access pauses/);assert.match(html,/Activate free trial/);
+ assert.equal((html.match(/type="submit"/g)||[]).length,1);assert.doesNotMatch(html,/billing remains separate during this pilot/);
+ const annual=renderEnrollment({plan:'brokerage',interval:'year'}).html;
+ assert.match(annual,/Brokerage name/);assert.match(annual,/\$199\.90 CAD \/ agent \/ year/);
+ assert.match(renderEnrollment({busy:true}).html,/disabled="" type="submit">Activating/);
+});
+test('trial styling does not change brokerage agreement or legacy enrollment',()=>{
+ const old=renderEnrollment({trial:false}).html;
+ assert.match(old,/Complete your membership/);assert.match(old,/Create workspace/);assert.doesNotMatch(old,/First month free/);
+ const brokerage=renderEnrollment({trial:false,invite:{brokerage_name:'Test Realty',email:'member@example.test'}}).html;
+ assert.match(brokerage,/Accept brokerage invitation/);assert.match(brokerage,/Agree and accept invitation/);assert.match(brokerage,/Agreement unavailable/);assert.doesNotMatch(brokerage,/First month free/);
+});
+function renderInvite({plan='agent',registrationInvite=true,invitation=false,invitationProfile,hasTicket=true,isSignedIn=false}={}){
+ const exports={};
+ const output=ts.transpileModule(read('app/register/membership-registration.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const SignUp=(props)=>React.createElement('div',{'data-clerk-redirect':props.forceRedirectUrl},'Clerk secure signup');
+ const SignOutButton=({children})=>children;
+ vm.runInNewContext(output,{exports,URLSearchParams,window:{location:{search:hasTicket?'?__clerk_ticket=synthetic':''}},require:id=>({
+  '@clerk/nextjs':{SignUp,SignOutButton,useAuth:()=>({isLoaded:true,isSignedIn,userId:isSignedIn?'user_test':undefined})},
+  'react/jsx-runtime':jsx,'./subscription-picker-190':{__esModule:true,default:()=>React.createElement('div',null,'Plan picker')},
+  '../clerk-sso/sso-client':{__esModule:true,default:()=>React.createElement('div',null,'Enrollment bridge')},
+  '../../lib/rv-clerk-oidc-logout':{OIDC_TEST_SUBJECT:'user_other'},
+  './invitation-setup-263.module.css':{__esModule:true,default:style}
+ })[id]});
+ return renderToStaticMarkup(exports.default({plan,registrationInvite,invitation,invitationProfile,membershipPilot:true}));
+}
+test('invitation step has one Clerk signup and preserves separate registration and brokerage destinations',()=>{
+ const normal=renderInvite();assert.match(normal,/Independent agent membership/);assert.match(normal,/Your workspace is almost ready/);
+ assert.match(normal,/data-clerk-redirect="\/register\/\?plan=agent&amp;registration=1"/);
+ assert.equal((normal.match(/Clerk secure signup/g)||[]).length,1);
+ assert.doesNotMatch(normal,/__clerk_ticket|synthetic|verified email/i);
+ const broker=renderInvite({plan:'brokerage'});assert.match(broker,/plan=brokerage&amp;registration=1/);
+ const profile='00000000-0000-0000-0000-000000000001';
+ assert.match(renderInvite({invitation:true,registrationInvite:false,invitationProfile:profile}),/invited=1&amp;profile=00000000-0000-0000-0000-000000000001/);
+ assert.match(renderInvite({isSignedIn:true}),/Another account is signed in/);
+ assert.match(renderInvite({hasTicket:false,isSignedIn:true}),/Enrollment bridge/);
+ assert.match(renderInvite({invitation:true,registrationInvite:false,invitationProfile:undefined}),/Invitation incomplete/);
 });
