@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {AgreementReader,AgreementConsent,type AgreementOffer} from '../brokerage-agreement';
 import agreementStyles from '../brokerage-agreement.module.css';
+import setupStyles from '../register/invitation-setup-263.module.css';
 import {validOffer,money,type SubscriptionOffer,type BillingInterval} from '../../lib/rv-subscription-offers-190';
 import {dispatchWelcome} from '../../lib/rv-onboarding-client-188';
 
@@ -237,8 +238,9 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, ready, complete]);
 
-  if(enrolling&&!complete)return <form onSubmit={enroll} className={agreementStyles.form}>
-    <h1>{invite?'Accept brokerage invitation':'Complete your membership'}</h1>
+  const trialActivation=!!trialDetails&&!invite&&!pilotOffers;
+  if(enrolling&&!complete)return <form onSubmit={enroll} className={trialActivation?agreementStyles.form+' '+setupStyles.activation:agreementStyles.form}>
+    {trialActivation?<header className={setupStyles.activationHeader}><span className={setupStyles.verified}>✓ Email verified</span><h1>You're ready to get started</h1><p>Review your details and activate your free month.</p></header>:<h1>{invite?'Accept brokerage invitation':'Complete your membership'}</h1>}
     {invite?<><p>You've been invited to {invite.brokerage_name}.</p><label>Verified email<input readOnly value={invite.email}/></label></>:<><label>Verified email<input readOnly value={approvedEmail}/></label>{pilotOffers?<><label>Membership type<select value={plan} onChange={e=>{setPlan(e.target.value==='brokerage'?'brokerage':'agent');setPilotAck(false)}}>{pilotOffers.map(o=><option key={o.code} value={o.code}>{o.code==='agent'?'Independent agent':'Brokerage'}</option>)}</select></label><label>Future billing preference<select value={billingInterval} onChange={e=>{setBillingInterval(e.target.value==='year'?'year':'month');setPilotAck(false)}}><option value="month">Monthly</option><option value="year">Yearly</option></select></label>{pilotOffers.filter(o=>o.code===plan).map(o=><p key={o.code}>Future price preference: {money(billingInterval==='year'?o.annual_cents:o.monthly_cents)} CAD per {o.code==='brokerage'?'agent / ':''}{billingInterval}. No subscription starts today.</p>)}</>:<label>Approved membership<input readOnly value={plan==='brokerage'?'Brokerage':'Independent agent'}/></label>}</>}
     <label>{invite?'Full name for electronic acceptance':'Full name'}<input required maxLength={150} value={fullName} onChange={e=>{setFullName(e.target.value);setAgree(false)}}/></label>
     {!invite&&plan==='brokerage'&&<label>Brokerage name<input required maxLength={100} value={brokerageName} onChange={e=>setBrokerageName(e.target.value)}/></label>}
@@ -247,8 +249,12 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
       <label>Licence number<input value={licence} onChange={e=>setLicence(e.target.value)} maxLength={100}/></label>
       {agreement?<><AgreementReader offer={agreement}/><AgreementConsent checked={agree} onChange={setAgree} disabled={busy}/></>:<p role="alert">Agreement unavailable. Ask your brokerage to publish one.</p>}
     </>}
-    {trialDetails&&<p>Your one-calendar-month free trial starts when this workspace is activated. Future billing preference: {money(trialDetails.offer_cents)} CAD per {plan==='brokerage'?'agent / ':''}{trialDetails.interval==='year'?'year':'month'}. No card or recurring payment is authorized. Access pauses when the trial ends unless renewed.</p>}
-    <p>{invite?'No payment is collected by this step.':pilotOffers?'Your test workspace is complimentary. No card, recurring billing or automatic conversion to a paid plan is authorized.':'Your approved membership will create a private workspace. No payment is collected and billing remains separate during this pilot.'}</p>{pilotOffers&&<label><input type="checkbox" checked={pilotAck} onChange={e=>setPilotAck(e.target.checked)}/> I understand this is a no-charge registration test, not a paid subscription.</label>}
+    {trialActivation&&trialDetails?<section className={setupStyles.trialSummary} aria-label="Free trial details">
+      <div className={setupStyles.trialTop}><div><strong>First month free</strong><small>Starts when you activate your workspace</small></div><strong className={setupStyles.freePrice}>$0 <small>CAD today</small></strong></div>
+      <div className={setupStyles.trialTerms}><span>Future billing preference</span><strong>{money(trialDetails.offer_cents)} CAD / {plan==='brokerage'?'agent / ':''}{trialDetails.interval==='year'?'year':'month'}</strong></div>
+      <p>No card required. No recurring payment is authorized. Access pauses after your one-calendar-month trial unless renewed.</p>
+    </section>:trialDetails&&<p>Your one-calendar-month free trial starts when this workspace is activated. Future billing preference: {money(trialDetails.offer_cents)} CAD per {plan==='brokerage'?'agent / ':''}{trialDetails.interval==='year'?'year':'month'}. No card or recurring payment is authorized. Access pauses when the trial ends unless renewed.</p>}
+    {!trialActivation&&<p>{invite?'No payment is collected by this step.':pilotOffers?'Your test workspace is complimentary. No card, recurring billing or automatic conversion to a paid plan is authorized.':'Your approved membership will create a private workspace. No payment is collected and billing remains separate during this pilot.'}</p>}{pilotOffers&&<label><input type="checkbox" checked={pilotAck} onChange={e=>setPilotAck(e.target.checked)}/> I understand this is a no-charge registration test, not a paid subscription.</label>}
     <button disabled={busy||!!invite&&(!agree||!agreement)||!!pilotOffers&&!pilotAck} type="submit">{busy?'Activating…':invite?'Agree and accept invitation':trialDetails?'Activate free trial':'Create workspace'}</button>
     {message&&<><p role="alert">{message}</p><a href="/login/">Return to sign-in to review the latest agreement</a></>}
   </form>;
@@ -262,4 +268,5 @@ export default function ClerkSsoTest({ entryPath = '/clerk-sso/', membershipPilo
     {!busy && !complete && <p><a href="/login/?method=email">Account recovery / existing email login</a></p>}
   </main>;
 }
+
 

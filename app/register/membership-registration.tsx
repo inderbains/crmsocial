@@ -1,5 +1,6 @@
 'use client';
 import {SignUp,SignOutButton,useAuth} from '@clerk/nextjs';
+import setupStyles from './invitation-setup-263.module.css';
 import SubscriptionPicker190 from './subscription-picker-190';
 import ClerkSsoTest from '../clerk-sso/sso-client';
 import {OIDC_TEST_SUBJECT} from '../../lib/rv-clerk-oidc-logout';
@@ -22,17 +23,21 @@ export default function MembershipRegistration({plan,membershipPilot=false,invit
  }
  if(!invitation&&!registrationInvite&&!hasTicket&&!pilotRegistration)return <SubscriptionPicker190 initialPlan={plan} initialInterval={interval} selfService={selfService} accountStep={accountStep} initialSeats={initialSeats}/>;
  if(pilotRegistration&&plan)return <section style={{width:'100%',maxWidth:440,display:'grid',gap:16}}><h1>Create your {plan==='agent'?'Independent Agent':'Brokerage'} account</h1><p>Secure registration · {interval==='year'?'Annual':'Monthly'} billing preference · no charge during this limited test.</p><SignUp routing="hash" signInUrl="/login/" forceRedirectUrl={'/register/?plan='+plan+'&interval='+interval+'&pilot=1'} appearance={{variables:{colorPrimary:'#193e32'},elements:{rootBox:{width:'100%'},cardBox:{width:'100%'},formButtonPrimary:{backgroundColor:'#193e32'}}}}/><a href={'/register/?plan='+plan+'&interval='+interval}>Back to memberships</a></section>;
- return <section style={{width:'100%',maxWidth:440,display:'grid',gap:16}}>
-  <div style={{background:'white',padding:24,border:'1px solid #dce4d8',borderRadius:16}}>
-   <h1 style={{marginTop:0}}>{invitation?'Accept your brokerage invitation':'Create your RealVolt account'}</h1>
-   {invitation?<p>Set up your secure RealVolt login. Your brokerage and terms will be verified before you join.</p>:<>
-   <p>{registrationInvite?'Continue with Google using the same email address, or create a password using the secure invitation. Your membership will be verified after sign-in.':'Choose your membership type.'}</p>
-   {!registrationInvite&&(['agent','brokerage'] as const).map(option=><a key={option} href={'/register/?plan='+option} aria-current={plan===option?'page':undefined} style={{display:'block',padding:12,marginTop:8,border:'1px solid #b7cbb4',borderRadius:8,color:'#193e32',background:plan===option?'#e7eddf':'white',textDecoration:'none',fontWeight:600}}>{option==='agent'?'Independent agent':'Brokerage — create an office'}</a>)}
-   <p style={{fontSize:13}}>Use the secure registration link sent to your verified email. Selecting a plan does not activate a paid subscription.</p></>}
-  </div>
-  {plan&&(invitation||registrationInvite||hasTicket)&&<SignUp routing="hash" signInUrl="/login/" forceRedirectUrl={invitation?'/register/?plan=agent&invited=1&profile='+encodeURIComponent(invitationProfile!):'/register/?plan='+plan+'&registration=1'} appearance={{variables:{colorPrimary:'#193e32'},elements:{rootBox:{width:'100%'},cardBox:{width:'100%'},formButtonPrimary:{backgroundColor:'#193e32'}}}}/>}
-  <a href="/login/">Already have an account? Log in</a>
+ const completingInvitation=Boolean(plan&&(invitation||registrationInvite||hasTicket));
+ return <section className={setupStyles.setup}>
+  {completingInvitation?<header className={setupStyles.header}>
+   <span className={setupStyles.plan}>{invitation?'Brokerage invitation':plan==='brokerage'?'Brokerage membership':'Independent agent membership'}</span>
+   <h1>{invitation?'Join your brokerage':'Your workspace is almost ready'}</h1>
+   <p>Use the email address that received your invitation.</p>
+  </header>:<div className={setupStyles.fallback}>
+   <h1>{invitation?'Accept your brokerage invitation':'Create your RealVolt account'}</h1>
+   {invitation?<p>Ask your brokerage for the secure invitation to continue.</p>:<>
+    <p>Choose your membership type.</p>
+    {!registrationInvite&&(['agent','brokerage'] as const).map(option=><a key={option} href={'/register/?plan='+option} aria-current={plan===option?'page':undefined}>{option==='agent'?'Independent agent':'Brokerage — create an office'}</a>)}
+    <p>Open the secure registration link sent to your email.</p>
+   </>}
+  </div>}
+  {plan&&(invitation||registrationInvite||hasTicket)&&<SignUp routing="hash" signInUrl="/login/" forceRedirectUrl={invitation?'/register/?plan=agent&invited=1&profile='+encodeURIComponent(invitationProfile!):'/register/?plan='+plan+'&registration=1'} appearance={{variables:{colorPrimary:'#193e32',borderRadius:'12px'},elements:{rootBox:{width:'100%'},cardBox:{width:'100%',maxWidth:'100%',borderRadius:'20px',boxShadow:'0 18px 52px rgba(25,62,50,.10)'},formButtonPrimary:{backgroundColor:'#193e32',minHeight:'44px'},socialButtonsBlockButton:{minHeight:'44px'},formFieldInput:{minHeight:'44px'}}}}/>}
+  {!completingInvitation&&<a className={setupStyles.login} href="/login/">Already have an account? Log in</a>}
  </section>;
 }
-
-
