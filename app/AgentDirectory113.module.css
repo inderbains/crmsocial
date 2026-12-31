@@ -6,3 +6,17 @@
 
 /* Fix 115: separate, focused profile editor */
 .editorPage{max-width:1100px;margin:0 auto;padding:8px 0 30px}.backLink{appearance:none;border:0;background:none;color:#315741;font:inherit;font-weight:650;padding:6px 0;cursor:pointer}.backLink:hover{text-decoration:underline}.editorHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:22px 0 26px;flex-wrap:wrap}.editorHeader h1{margin:6px 0 8px;font-size:clamp(25px,3vw,34px)}.editorHeader p:not(:global(.eyebrow)){font-size:14px;color:#687970;line-height:1.55;margin:0}.version{font-size:11px;color:#687970;white-space:nowrap}.editorForm{display:grid;gap:14px}.editorSection{background:var(--panel,#fff);border:1px solid #dce4d9;border-radius:14px;padding:22px;min-width:0}.sectionTitle{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}.sectionTitle>span{background:#e9f0e4;color:#315741;border-radius:9px;padding:8px;font-size:12px;font-weight:700;line-height:1}.sectionTitle h2{font-size:18px;margin:0 0 5px}.sectionTitle p{margin:0;font-size:13px;line-height:1.5;color:#687970}.editorGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.editorGrid :global(.field){min-width:0;margin:0}.editorSection input,.editorSection select,.editorSection textarea{width:100%;box-sizing:border-box;min-width:0}.editorSection textarea{min-height:100px}.planSummary{display:grid;gap:6px;background:#eef3e9;border-radius:9px;padding:14px;margin-top:18px;color:#315741;font-size:13px;line-height:1.5}.editorFooter{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 0}.editorFooter>span{font-size:13px;color:#687970}.directoryTools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0}.directoryTools :global(.btn){font-size:13px;padding:8px 12px;min-height:34px}@media(max-width:640px){.editorGrid{grid-template-columns:1fr}.editorSection{padding:16px}.editorFooter{align-items:flex-start;flex-direction:column}.editorFooter :global(.actions){flex-wrap:wrap}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .directory { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .table th,
+:global(main[data-rv-workspace-page]) .avatar,
+:global(main[data-rv-workspace-page]) .planSummary { background:var(--rv-glass-panel);border-color:var(--rv-glass-line);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .heading p,
+:global(main[data-rv-workspace-page]) .footer,
+:global(main[data-rv-workspace-page]) .secondary,
+:global(main[data-rv-workspace-page]) .count { color:var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .heading,
+:global(main[data-rv-workspace-page]) .footer,
+:global(main[data-rv-workspace-page]) .table td { border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .table tbody tr:hover { background:var(--rv-glass-tint); }

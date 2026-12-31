@@ -11,3 +11,27 @@
 .boCompact{display:grid;gap:14px;color:#193e32}.boHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.boHeader h1{font-size:25px;margin:0;color:#193e32}.boHeader p{margin:2px 0 0;color:#708174;font-size:12px}.boStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.boStats button{text-align:left;border:1px solid #e1e8dd;border-radius:11px;padding:12px;background:#edf3e9;display:grid;gap:2px;cursor:pointer}.boStats b{font-size:23px;color:#193e32}.boStats small{font-size:11px;color:#647a67}.boSplit{display:grid;grid-template-columns:1fr 1fr;gap:12px}.boPanel{border:1px solid #e4eae3;border-radius:12px;padding:14px;background:#fff;min-width:0}.boPanel h3{font-size:14px;margin:0 0 9px;color:#193e32}.boPanelButton{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;border:0;border-bottom:1px solid #eef0ed;text-align:left;padding:9px 2px;cursor:pointer;font-size:12px;color:#284936}.boPanelButton:last-child{border-bottom:0}.boPanelButton span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.boPanelButton strong{font-size:12px}.boPanelNote{font-size:11px;color:#77847b;margin:5px 0}.boMiniModules{display:flex;flex-wrap:wrap;gap:7px}.boMiniModules button{background:#f5f8f3;border:1px solid #e0e7df;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:650;color:#193e32;cursor:pointer}.boSectionHeading{font-size:14px;color:#193e32;margin:5px 0 2px}.boTiny{font-size:11px;color:#65766b}.boNoticeButton{display:flex;gap:8px;align-items:center}.boNoticeButton b{display:block;font-size:11px}.boNoticeButton small{display:block;color:#7b897d;font-size:10px}
 @media(max-width:800px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.atGlanceGrid{grid-template-columns:1fr}.atGlanceGrid>div+div{border-left:0;border-top:1px solid #cedac7;padding-left:0;padding-top:12px}.boSplit{grid-template-columns:1fr}.boStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.stats{grid-template-columns:1fr 1fr}.finance,.atGlance{padding:13px}.editorGrid{grid-template-columns:1fr}.boStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .finance,
+:global(main[data-rv-workspace-page]) .boPanel,
+:global(main[data-rv-workspace-page]) .boStats button,
+:global(main[data-rv-workspace-page]) .boMiniModules button { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .stats>div,
+:global(main[data-rv-workspace-page]) .table thead { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .financeTabs .selected { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .stats strong,
+:global(main[data-rv-workspace-page]) .sectionHead h3,
+:global(main[data-rv-workspace-page]) .period { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .eyebrow,
+:global(main[data-rv-workspace-page]) .finHeader p,
+:global(main[data-rv-workspace-page]) .stats small,
+:global(main[data-rv-workspace-page]) .stats span,
+:global(main[data-rv-workspace-page]) .financeTabs button:not(.selected) { color:var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .period input,
+:global(main[data-rv-workspace-page]) .inlineEditor input,
+:global(main[data-rv-workspace-page]) .inlineEditor textarea { background:#fff;border-color:var(--rv-glass-line);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .financeTabs,
+:global(main[data-rv-workspace-page]) .tableWrap,
+:global(main[data-rv-workspace-page]) .complianceList>button,
+:global(main[data-rv-workspace-page]) .auditLine { border-color:var(--rv-glass-line); }

@@ -12,3 +12,20 @@
 .mailCheck h2{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 6px}
 .mailCheck p{margin:4px 0;font-size:13px}
 .testResult{flex-basis:100%;padding:10px 12px;background:#edf6f0;color:#204b36;border-radius:8px;overflow-wrap:anywhere}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .shell { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .metric,
+:global(main[data-rv-workspace-page]) .templates button { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow); }
+:global(main[data-rv-workspace-page]) .metric strong { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .heading p:not(.eyebrow),
+:global(main[data-rv-workspace-page]) .metric span,
+:global(main[data-rv-workspace-page]) .tabs button:not(.tabSelected) { color:var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .tabs .tabSelected { color:var(--rv-glass-ink);border-color:var(--green); }
+:global(main[data-rv-workspace-page]) .primary { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .primary:hover { background:var(--green); }
+:global(main[data-rv-workspace-page]) .secondary { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .secondary:hover { background:var(--rv-glass-panel);border-color:var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .editor input,
+:global(main[data-rv-workspace-page]) .editor select,
+:global(main[data-rv-workspace-page]) .editor textarea { background:#fff;border-color:var(--rv-glass-line);color:var(--rv-glass-ink); }

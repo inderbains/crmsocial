@@ -117,34 +117,46 @@
 .personalCard[data-rv-dashboard-panel][hidden]{display:none!important}
 
 
+/* Shared glass surfaces; never create a containing block for the fixed reminder dialog. */
+:global(main[data-rv-workspace-page]) .personalCard,
+:global(main[data-rv-workspace-page]) .officeCard { background: var(--rv-glass-panel); border-color: var(--rv-glass-line); box-shadow: var(--rv-glass-shadow); color: var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .goalTrack,
+:global(main[data-rv-workspace-page]) .progressTrack { background: var(--rv-glass-track); }
+:global(main[data-rv-workspace-page]) .goalFill,
+:global(main[data-rv-workspace-page]) .progressFill { background: var(--rv-glass-fill); }
+:global(main[data-rv-workspace-page]) .count { background: var(--rv-glass-tint); color: var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .reminderModal { background: var(--rv-glass-panel); color: var(--rv-glass-ink); border-color: var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .reminderModalHead h2,
+:global(main[data-rv-workspace-page]) .reminderForm label { color: var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .reminderModalHead p:last-child { color: var(--rv-glass-muted); }
+:global(main[data-rv-workspace-page]) .reminderClose { background: var(--rv-glass-tint); border-color: var(--rv-glass-line); color: var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .reminderForm input,
+:global(main[data-rv-workspace-page]) .reminderForm textarea { color: var(--rv-glass-ink); border-color: var(--rv-glass-line); }
+:global(main[data-rv-workspace-page]) .reminderForm input:focus,
+:global(main[data-rv-workspace-page]) .reminderForm textarea:focus { outline-color: var(--green); }
+
 /* RV265 — home summary is a light glass surface. Keep fixed reminder overlay
    outside a filtered containing block, and preserve existing active/hidden guard. */
 :global(main[data-rv-workspace-page="home"]) .personalCard {
-  --rv-panel-ink: #252a34;
-  --green: #353f4d;
-  --brand-dark: #353f4d;
-  --primary-ink: #fff;
-  --theme-soft: #e9edf3;
-  --ink: #252a34;
   padding: 20px 24px;
   margin: 14px 0 20px;
   border: 1px solid #fff;
   border-radius: 19px;
-  background: linear-gradient(135deg,#ffffffed,#f3f6fbbd);
-  box-shadow: 0 8px 28px #2833440e,0 0 0 1px #c9d2df66;
+  background: var(--rv-glass-panel);
+  box-shadow: var(--rv-glass-shadow);
 }
 :global(main[data-rv-workspace-page="home"]) .personalCard .personalMain { min-height: 180px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .personalRight { padding-top: 38px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .quoteDisplay { min-height: 36px; font-size: 16px; }
 :global(main[data-rv-workspace-page="home"]) .personalCard .goalNumbers strong { font-size: 28px; }
-:global(main[data-rv-workspace-page="home"]) .personalCard .goalTrack { background: #dce3ed; }
-:global(main[data-rv-workspace-page="home"]) .personalCard .goalFill { background: linear-gradient(90deg,#414b5c,#78879b); }
+:global(main[data-rv-workspace-page="home"]) .personalCard .goalTrack { background: var(--rv-glass-track); }
+:global(main[data-rv-workspace-page="home"]) .personalCard .goalFill { background: var(--rv-glass-fill); }
 :global(main[data-rv-workspace-page="home"]) .personalCard .personalRight .results { height: 112px; max-height: 112px; }
-:global(main[data-rv-workspace-page="home"]) .personalCard .personalTopButton :global(.btn.primary) { border-radius: 11px; background: #303947; color: #fff; border-color: #303947; }
+:global(main[data-rv-workspace-page="home"]) .personalCard .personalTopButton :global(.btn.primary) { border-radius: 11px; background: var(--green); color: var(--primary-ink); border-color: var(--green); }
 :global(main[data-rv-workspace-page="home"]) .personalCard .tab:not(.tabSold) { border-radius: 9px; min-height: 31px; font-size: 11px; }
-:global(main[data-rv-workspace-page="home"]) .personalCard .count { background: #e1e6ef; color: #303947; }
+:global(main[data-rv-workspace-page="home"]) .personalCard .count { background: var(--rv-glass-tint); color: var(--rv-glass-ink); }
 :global(main[data-rv-workspace-page="home"]) .personalCard .goalForm input,
-:global(main[data-rv-workspace-page="home"]) .personalCard .quoteEditor textarea { color: #252a34; border-color: #bfc9d7; }
+:global(main[data-rv-workspace-page="home"]) .personalCard .quoteEditor textarea { color: var(--rv-glass-ink); border-color: var(--rv-glass-line); }
 @media(max-width:900px) {
   :global(main[data-rv-workspace-page="home"]) .personalCard { padding: 18px; }
   :global(main[data-rv-workspace-page="home"]) .personalCard .personalMain { min-height: 0; }

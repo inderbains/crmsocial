@@ -3,6 +3,7 @@
 
 import './workspace-theme-157.css';
 import './workspace-theme-158.css';
+import './workspace-glass-266.css';
 
 import { useEffect } from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';

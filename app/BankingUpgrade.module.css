@@ -7,3 +7,11 @@
 .match{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:1px solid #d4e1d7;border-radius:12px;padding:12px;margin-top:10px}.match>div{min-width:0;overflow-wrap:anywhere}
 .reportTable{width:100%;border-collapse:collapse;font-size:14px}.reportTable td,.reportTable th{text-align:left;padding:9px 12px;border-bottom:1px solid #dce5de;white-space:nowrap}.reportScroll{overflow:auto}
 @media(max-width:600px){.match{grid-template-columns:1fr}.card strong{font-size:21px}.modal{padding:16px}}
+
+/* RV266: signed-in glass chrome; leave status and content styles intact. */
+:global(main[data-rv-workspace-page]) .metric,
+:global(main[data-rv-workspace-page]) .modal { background:var(--rv-glass-surface);border-color:var(--rv-glass-line);box-shadow:var(--rv-glass-shadow);color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .metric strong { color:var(--rv-glass-ink); }
+:global(main[data-rv-workspace-page]) .card:not([data-kind=Trust]) { background:var(--green);border-color:var(--green);color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .card:not([data-kind=Trust]) small { color:var(--primary-ink); }
+:global(main[data-rv-workspace-page]) .card[aria-pressed=true] { outline-color:var(--orange); }

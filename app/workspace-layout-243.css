@@ -103,39 +103,27 @@
 .rv-app-main[data-rv-workspace-page="module"] [data-rv-workspace-home]{display:none!important}
 
 
-/* RV265 — silver glass launcher. Home only; module/account themes are not changed.
+/* RV265 — glass launcher layout, using account-wide glass tokens.
    Never filter/transform the launcher or dashboard panel: its reminder dialog is fixed. */
 .rv-app-main[data-rv-workspace-page="home"].rv-workspace-launcher {
-  --rv-home-ink: #252a34;
-  --rv-home-muted: #586271;
-  --rv-home-line: #d6dce5;
-  --rv-home-soft: #e9edf3;
-  --rv-ui-text: var(--rv-home-ink);
-  --rv-ui-muted: var(--rv-home-muted);
-  --rv-ui-line: var(--rv-home-line);
-  --rv-ui-soft: var(--rv-home-soft);
-  --rv-ui-hover: #dfe5ee;
-  --workspace-ink: var(--rv-home-ink);
-  --rv-panel-ink: var(--rv-home-ink);
+  --rv-home-ink: var(--rv-glass-ink, #252a34);
+  --rv-home-muted: var(--rv-glass-muted, #586271);
+  --rv-home-line: var(--rv-glass-line, #d6dce5);
+  --rv-home-soft: var(--rv-glass-tint, #e9edf3);
   min-height: 100svh;
   color: var(--rv-home-ink);
-  background:
-    radial-gradient(ellipse at 9% 7%, #fff 0%, #ffffffa3 19%, transparent 51%),
-    radial-gradient(ellipse at 96% 32%, #ffffffcf 0%, transparent 47%),
-    linear-gradient(145deg, #edf0f5 0%, #f6f7fa 47%, #e0e6ee 100%);
+  background: transparent;
 }
 .rv-app-main[data-rv-workspace-page="home"] .rv-app-header {
   position: relative;
-  z-index: 20;
+  z-index: 5;
   margin: 12px 0 0;
   padding: 12px 20px;
   min-height: 66px;
   border: 1px solid #ffffffee;
   border-radius: 20px;
-  background: linear-gradient(135deg,#ffffffed,#ffffffa3);
-  box-shadow: 0 8px 30px #2833440c, 0 0 0 1px #c9d2df44;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--rv-glass-surface);
+  box-shadow: var(--rv-glass-shadow);
 }
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow {
   margin: 27px 0 18px;
@@ -151,7 +139,7 @@
 }
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow .btn {
   color: var(--rv-home-ink);
-  background: #ffffffbf;
+  background: var(--rv-glass-surface);
   border-color: var(--rv-home-line);
   box-shadow: 0 2px 9px #2833440b;
   border-radius: 12px;
@@ -179,9 +167,9 @@
   align-items: start;
   border: 1px solid #fff;
   border-radius: 17px;
-  background: linear-gradient(135deg,#fffffff5,#ffffffa8);
+  background: var(--rv-glass-surface);
   color: var(--rv-home-ink);
-  box-shadow: 0 5px 18px #2833440b, 0 0 0 1px #c9d2df66;
+  box-shadow: var(--rv-glass-shadow);
   transition: transform .2s,box-shadow .2s,background .2s,border-color .2s;
 }
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-top {
@@ -196,8 +184,8 @@
   height: 44px;
   border: 1px solid #fff;
   border-radius: 12px;
-  background: linear-gradient(145deg,#f2f4f8,#dce3ed);
-  color: #414b5a;
+  background: var(--rv-glass-icon);
+  color: var(--rv-glass-icon-ink);
   box-shadow: 0 2px 5px #23304413;
 }
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-top .badge {
@@ -229,17 +217,17 @@
   grid-row: 3;
   margin: 0;
   padding-top: 12px;
-  border-top: 1px solid #d9dfe7;
-  color: #303846;
+  border-top: 1px solid var(--rv-home-line);
+  color: var(--rv-home-ink);
 }
 .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card:hover {
   transform: translateY(-2px);
-  background: #fff;
-  border-color: #b7c2d0;
-  box-shadow: 0 10px 26px #28334416;
+  background: var(--rv-glass-panel);
+  border-color: var(--green);
+  box-shadow: var(--rv-glass-hover-shadow);
 }
 .rv-app-main[data-rv-workspace-page="home"] :is(.module-card,.rv-app-brand,.rv-profile-trigger,.rv-profile-action):focus-visible {
-  outline: 2px solid #48576c;
+  outline: 2px solid var(--green);
   outline-offset: 3px;
 }
 @media (max-width: 940px) {
