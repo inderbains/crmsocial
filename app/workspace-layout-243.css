@@ -101,3 +101,159 @@
 .rv-app-main[data-rv-workspace-page="module"] [data-rv-dashboard-panel],
 .rv-app-main[data-rv-workspace-page="module"] [data-rv-dashboard-slot],
 .rv-app-main[data-rv-workspace-page="module"] [data-rv-workspace-home]{display:none!important}
+
+
+/* RV265 — silver glass launcher. Home only; module/account themes are not changed.
+   Never filter/transform the launcher or dashboard panel: its reminder dialog is fixed. */
+.rv-app-main[data-rv-workspace-page="home"].rv-workspace-launcher {
+  --rv-home-ink: #252a34;
+  --rv-home-muted: #586271;
+  --rv-home-line: #d6dce5;
+  --rv-home-soft: #e9edf3;
+  --rv-ui-text: var(--rv-home-ink);
+  --rv-ui-muted: var(--rv-home-muted);
+  --rv-ui-line: var(--rv-home-line);
+  --rv-ui-soft: var(--rv-home-soft);
+  --rv-ui-hover: #dfe5ee;
+  --workspace-ink: var(--rv-home-ink);
+  --rv-panel-ink: var(--rv-home-ink);
+  min-height: 100svh;
+  color: var(--rv-home-ink);
+  background:
+    radial-gradient(ellipse at 9% 7%, #fff 0%, #ffffffa3 19%, transparent 51%),
+    radial-gradient(ellipse at 96% 32%, #ffffffcf 0%, transparent 47%),
+    linear-gradient(145deg, #edf0f5 0%, #f6f7fa 47%, #e0e6ee 100%);
+}
+.rv-app-main[data-rv-workspace-page="home"] .rv-app-header {
+  position: relative;
+  z-index: 20;
+  margin: 12px 0 0;
+  padding: 12px 20px;
+  min-height: 66px;
+  border: 1px solid #ffffffee;
+  border-radius: 20px;
+  background: linear-gradient(135deg,#ffffffed,#ffffffa3);
+  box-shadow: 0 8px 30px #2833440c, 0 0 0 1px #c9d2df44;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow {
+  margin: 27px 0 18px;
+  color: var(--rv-home-ink);
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow h1 {
+  color: var(--rv-home-ink);
+  font-size: clamp(26px,2.8vw,39px);
+  letter-spacing: -.045em;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow p {
+  color: var(--rv-home-muted);
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow .btn {
+  color: var(--rv-home-ink);
+  background: #ffffffbf;
+  border-color: var(--rv-home-line);
+  box-shadow: 0 2px 9px #2833440b;
+  border-radius: 12px;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .sectionhead {
+  color: var(--rv-home-ink);
+  margin-bottom: 13px;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .sectionhead h2 {
+  color: var(--rv-home-ink);
+  font-size: 21px;
+  letter-spacing: -.025em;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .hub-grid {
+  gap: 14px;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 4px 13px;
+  min-height: 155px;
+  padding: 18px;
+  align-items: start;
+  border: 1px solid #fff;
+  border-radius: 17px;
+  background: linear-gradient(135deg,#fffffff5,#ffffffa8);
+  color: var(--rv-home-ink);
+  box-shadow: 0 5px 18px #2833440b, 0 0 0 1px #c9d2df66;
+  transition: transform .2s,box-shadow .2s,background .2s,border-color .2s;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-top {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-icon {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #fff;
+  border-radius: 12px;
+  background: linear-gradient(145deg,#f2f4f8,#dce3ed);
+  color: #414b5a;
+  box-shadow: 0 2px 5px #23304413;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-top .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 9px;
+  max-width: 100%;
+  padding: 3px 4px;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card h2 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 2px 0 0;
+  color: var(--rv-home-ink);
+  font-size: clamp(17px,1.65vw,20px);
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card p {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 2px 0 8px;
+  color: var(--rv-home-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card .module-open {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid #d9dfe7;
+  color: #303846;
+}
+.rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card:hover {
+  transform: translateY(-2px);
+  background: #fff;
+  border-color: #b7c2d0;
+  box-shadow: 0 10px 26px #28334416;
+}
+.rv-app-main[data-rv-workspace-page="home"] :is(.module-card,.rv-app-brand,.rv-profile-trigger,.rv-profile-action):focus-visible {
+  outline: 2px solid #48576c;
+  outline-offset: 3px;
+}
+@media (max-width: 940px) {
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .hub-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 600px) {
+  .rv-app-main[data-rv-workspace-page="home"] .rv-app-header { padding: 8px 12px; min-height: 58px; border-radius: 15px; }
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .headrow { margin-top: 22px; }
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] > .hub-grid { grid-template-columns: 1fr !important; gap: 10px; }
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card { min-height: 137px; padding: 15px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card { transition: none; }
+  .rv-app-main[data-rv-workspace-page="home"] [data-rv-workspace-home] .module-card:hover { transform: none; }
+}

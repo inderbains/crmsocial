@@ -375,3 +375,31 @@
  .heroCluster .deviceIntro{width:75%;left:2%;top:16%}
  .heroCluster .compactIntro[data-device-kind=phone]{width:21%;right:2%;bottom:8%}
 }
+
+
+/* RV265 — match the homepage chrome without recolouring real workflow
+   recordings or changing the separate technology detail pages. */
+:global([data-rv-public-home]) .showcase {
+  --accent:#566272; --ink:#252a34; --muted:#586271; --line:#d6dce5; --soft:#edf1f6;
+  background:#f7f8fa;
+}
+:global([data-rv-public-home]) .showcase .productNavWrap {background:#ffffffe3;border-color:#dce1e9}
+:global([data-rv-public-home]) .showcase .productNav a {color:#586271}
+:global([data-rv-public-home]) .showcase .productNav a:hover,
+:global([data-rv-public-home]) .showcase .productNav a[aria-current] {background:#e7ecf3;color:#252a34}
+:global([data-rv-public-home]) .showcase .productSection[data-product-section] {
+  background:radial-gradient(ellipse at 55% 78%,#dfe6ef 0%,#f3f6fa 52%,#fff 91%);
+  border-color:#e4e8ee;
+}
+:global([data-rv-public-home]) .showcase .productLabel,
+:global([data-rv-public-home]) .showcase .productLabel svg,
+:global([data-rv-public-home]) .showcase .productCopy li {color:#4d5869}
+:global([data-rv-public-home]) .showcase .learnLink {background:#292f3a;color:#fff!important}
+:global([data-rv-public-home]) .showcase .learnLink:hover {background:#475364}
+:global([data-rv-public-home]) .scene[data-hero=true]::before {background:#303b4c25}
+:global([data-rv-public-home]) .scene figcaption,
+:global([data-rv-public-home]) .scene .demoControl {background:#ffffffe6;color:#4d5869;border-color:#d6dce5}
+:global([data-rv-public-home]) .scene .demoControl:hover {background:#edf1f6}
+:global([data-rv-public-home]) .learnLink:focus-visible,
+:global([data-rv-public-home]) .productNav a:focus-visible,
+:global([data-rv-public-home]) .demoControl:focus-visible {outline-color:#526278}
