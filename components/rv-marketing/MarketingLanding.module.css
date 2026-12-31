@@ -366,13 +366,13 @@
 .publicSite .seatCalculator p,.publicSite .calcInputs label,.publicSite .calcTotal span,.publicSite .priceNote {color:#586271!important}
 .publicSite .calcInputs input {border-color:#cdd5e0}
 .publicSite > footer[aria-label="RealVolt footer"] {background:#252a34;color:#eef1f6}
-.publicSite > footer[aria-label="RealVolt footer"] :is(a,p,span) {color:#dce2ec}
+.publicSite > footer[aria-label="RealVolt footer"] a,.publicSite > footer[aria-label="RealVolt footer"] p,.publicSite > footer[aria-label="RealVolt footer"] span {color:#dce2ec}
 .publicSite > footer[aria-label="RealVolt footer"] h2,.publicSite > footer[aria-label="RealVolt footer"] a:hover {color:#fff}
 .publicSite > footer[aria-label="RealVolt footer"] > div > div:last-child {border-color:#566272}
 .publicSite .mobileToggle {background:#ffffffc7;color:#252a34;border-color:#d6dce5}
 .publicSite .mobileNav {background:#fffffff5}
 .publicSite .mobileNav a,.publicSite .mobileNav button {color:#252a34;border-color:#e1e5ec}
-.publicSite :is(a,button):focus-visible {outline:2px solid #526278;outline-offset:3px}
+.publicSite a:focus-visible,.publicSite button:focus-visible {outline:2px solid #526278;outline-offset:3px}
 @media(min-width:851px) and (max-height:850px){
   .publicSite .heroContent h1{font-size:clamp(49px,5.3vw,76px)}
   .publicSite .heroVisual{width:min(1020px,calc(100% - 48px),max(540px,calc((100svh - 395px)*2.05)))}

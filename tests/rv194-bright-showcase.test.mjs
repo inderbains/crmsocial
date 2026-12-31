@@ -40,7 +40,7 @@ test('the brighter theme is isolated from the sign-in and authenticated workspac
   const publicTheme=css.split('/* RV194: luminous editorial layout.')[1];
   assert.ok(publicTheme);
   assert.match(landing,/if \(loginOnly\) return <div className=\{styles.site\}>\{authDialog\}<\/div>/);
-  assert.match(landing,/<div className=\{styles.publicSite\} data-rv-scroll-root>/);
+  assert.match(landing,/<div className=\{styles.publicSite\} data-rv-scroll-root data-rv-public-home="">/);
   assert.match(landing,/<RealVoltFooter variant="public"\/>\s*<\/div>\s*\{authDialog\}/);
   // Every visual override is under .publicSite, including within media queries.
   const selectors=[...publicTheme.matchAll(/(?:^|[{}])\s*([^{}]+?)(?=\{)/g)].map(m=>m[1].trim()).filter(s=>!s.startsWith('@'));
