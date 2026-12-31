@@ -6,7 +6,8 @@
 .personalRight{border-left:1px solid #ccd8c6;padding:3px 0 8px 24px;min-width:0}
 .personalTopButton{flex:0 0 auto;margin-left:auto}
 .inboxHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.inboxHeader .tabs{flex:1 1 auto;min-width:0}
+.inboxHeader .tabs{flex:1 1 0%;min-width:0}
+@media(max-width:540px){.inboxHeader .tabs{flex-basis:100%}}
 .eyebrow{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:800;color:#284e3b;margin:0 0 8px}
 .personalLeft h2,.officeLeft h2{font-size:22px;line-height:1.2;letter-spacing:-.5px;margin:0 0 4px;color:var(--brand-dark,#193e32)}
 .subtle{font-size:12px;color:#738477;margin:0;line-height:1.5}

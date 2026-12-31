@@ -94,7 +94,7 @@ try{
   if(width>=1280){
    const left=await page.locator('.personalLeft').boundingBox(),right=await page.locator('.inboxHeader').boundingBox(),add=await page.locator('.personalTopButton').boundingBox(),tabs=await page.locator('.tabs').boundingBox();
    assert.ok(Math.abs(left.y-right.y)<=4,'Both columns start at the same height');
-   assert.ok(Math.abs(add.y-tabs.y)<=8,'Reminder action aligns with the tabs on wide screens');
+   assert.ok(add.x>=tabs.x+tabs.width-0.5 && Math.abs((add.y+add.height/2)-(tabs.y+tabs.height/2))<=1,'Reminder action aligns beside the tabs on wide screens: '+JSON.stringify({width,add,tabs}));
   }
  }
  console.log('Glass theme browser checks passed: palette switching, module chrome, status/artwork isolation, modal and responsive grid.');
