@@ -1,5 +1,19 @@
-.frame{min-height:100svh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:25px;padding:28px 20px 40px;color:#193e32;background:radial-gradient(ellipse at 9% 2%,#c2e5d0b0 0,transparent 44%),radial-gradient(ellipse at 93% 35%,#e3eec9aa 0,transparent 44%),radial-gradient(ellipse at 14% 98%,#e6e8cbbc 0,transparent 42%),linear-gradient(145deg,#edf5ed 0,#f7f9f3 42%,#e4eee4 100%)}
+/* Shared glass backdrop for the Get Started flow only. The ordinary sign-in
+   frame keeps its existing palette unless a verified trial review is present. */
+.frame,.productionFrame:has([data-rv-trial-activation]){
+ color:#20242b;
+ background:
+ radial-gradient(ellipse at 0% 0%,rgba(255,255,255,.38) 0 29%,rgba(255,255,255,.85) 29.1% 29.25%,transparent 29.4%),
+ radial-gradient(ellipse at 100% 100%,rgba(251,252,255,.28) 0 30%,rgba(255,255,255,.7) 30.1% 30.25%,transparent 30.4%),
+ radial-gradient(ellipse at 5% 6%,#e0e5f1 0,transparent 54%),
+ radial-gradient(ellipse at 94% 98%,#dce4f0 0,transparent 50%),
+ radial-gradient(ellipse at 75% 32%,#e9eff6 0,transparent 50%),
+ linear-gradient(145deg,#f4f6fa,#eff2f8 52%,#e9edf5);
+}
+.frame{min-height:100svh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:25px;padding:28px 20px 40px}
+.productionFrame{min-height:100svh;padding:32px 16px;box-sizing:border-box;background:#f6f7f2;color:#193e32;display:grid;justify-items:center;align-content:center;gap:24px}
+.productionFrame:has([data-rv-trial-activation]){align-content:start;padding:28px 20px 40px;gap:25px}
 .home{display:inline-flex;align-items:center;justify-content:center;line-height:1;color:inherit;text-decoration:none;flex:none}
-.home:focus-visible{outline:3px solid #368b65;outline-offset:6px;border-radius:6px}
+.home:focus-visible{outline:3px solid #657897;outline-offset:6px;border-radius:6px}
 .content{width:100%;max-width:1100px;display:grid;justify-items:center;min-width:0}
-@media(max-width:760px){.frame{gap:20px;padding:22px 12px 28px}}
+@media(max-width:760px){.frame,.productionFrame:has([data-rv-trial-activation]){gap:20px;padding:22px 12px 28px}}
