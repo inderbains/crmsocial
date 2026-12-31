@@ -365,8 +365,10 @@
 .publicSite .seatCalculator strong,.publicSite .calcTotal strong,.publicSite .calcInputs input {color:#252a34}
 .publicSite .seatCalculator p,.publicSite .calcInputs label,.publicSite .calcTotal span,.publicSite .priceNote {color:#586271!important}
 .publicSite .calcInputs input {border-color:#cdd5e0}
-.publicSite .footer {background:#252a34;color:#eef1f6}
-.publicSite .footer .maxWidth>span,.publicSite .footer a {color:#eef1f6}
+.publicSite > footer[aria-label="RealVolt footer"] {background:#252a34;color:#eef1f6}
+.publicSite > footer[aria-label="RealVolt footer"] :is(a,p,span) {color:#dce2ec}
+.publicSite > footer[aria-label="RealVolt footer"] h2,.publicSite > footer[aria-label="RealVolt footer"] a:hover {color:#fff}
+.publicSite > footer[aria-label="RealVolt footer"] > div > div:last-child {border-color:#566272}
 .publicSite .mobileToggle {background:#ffffffc7;color:#252a34;border-color:#d6dce5}
 .publicSite .mobileNav {background:#fffffff5}
 .publicSite .mobileNav a,.publicSite .mobileNav button {color:#252a34;border-color:#e1e5ec}
