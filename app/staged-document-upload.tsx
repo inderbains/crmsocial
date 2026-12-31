@@ -117,6 +117,11 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
   }catch(e){notify((e as Error).message);setRefresh(v=>v+1);await onSaved().catch(()=>{})}
   finally{setUploading(null)}
  }
+ async function useSignedListing(t:Template,document:Document){
+  if(office||!writable||deal.review_status!=='Draft'||t.label!=='Signed listing contract'||uploading||!docs.some(d=>d.id===document.id))return;
+  if(!window.confirm('Use this completed SignVolt kit for the listing contract requirement? Confirm that it contains the signed listing contract. Back Office still reviews it.'))return;
+  setUploading({key:t.id,progress:true});try{const linked=await db.rpc('rv_link_uploaded_compliance_doc',{p_deal:deal.id,p_document:document.id,p_template_label:t.label,p_additional:false});if(linked.error)throw new Error(linked.error.message);await load();await onSaved();notify('Signed listing contract attached for Back Office verification.');}catch(e){notify(e instanceof Error?e.message:'Could not attach signed listing contract.');}finally{setUploading(null)}
+ }
  async function replaceCorrection(event:ChangeEvent<HTMLInputElement>,r:Requirement){
   const file=event.target.files?.[0];event.target.value='';if(!file||!correcting||!r.rv225_correction_requested||uploading)return;
   setUploading({key:r.id,progress:true});
@@ -155,6 +160,7 @@ export default function StagedDocumentUpload({deal,docs,agentName,office,display
       {uploading?.key===t.id?'Uploading…':isAddendum(t.label)||isIdentity(t.label)?'＋ Add document(s)':f?'Replace uploaded file':'Choose file'}
       <input aria-label={'Upload '+(friendlyNames[t.label]||t.label)} type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.txt" multiple={isAddendum(t.label)||isIdentity(t.label)} disabled={disabled} onChange={e=>void upload(e,t)}/>
      </label>
+     {!office&&deal.kind==='Listing'&&deal.review_status==='Draft'&&t.label==='Signed listing contract'&&!disabled&&!r?.document_id&&docs.filter(d=>d.name.startsWith('Signed listing document kit')&&d.path.startsWith(deal.user_id+'/'+deal.id+'/signvolt-')).map(d=><button type="button" className="btn smallbtn" key={d.id} onClick={()=>void useSignedListing(t,d)}>Use saved signed kit: {d.name}</button>)}
      {f&&!verified&&!waived&&<small className={styles.note}>A replacement keeps the earlier attachment in the audit history.</small>}
     </div>
    })}

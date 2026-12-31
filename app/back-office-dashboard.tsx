@@ -10,6 +10,7 @@ import {computeOfficeInsights} from '../lib/office-insights.mjs';
 import {summarizeWorkflow} from '../lib/transaction-workflow.mjs';
 import SmartInbox037,{type InboxTab,type InboxItem} from './SmartInbox037';
 import styles from './SmartInbox037.module.css';
+import ListingSigningPanel from './listing-signing-271';
 
 
 type Module={name:string;description:string;icon:LucideIcon;badge?:number;route?:string};
@@ -191,6 +192,7 @@ export default function BackOfficeDashboard({userId,brokerageName,deals,requirem
    <div className={styles.officeRight}>{noticeError&&<p className={styles.goalError} role="alert">{noticeError}</p>}<SmartInbox037 tabs={tabs} ariaLabel="Back Office updates" autoOpenUnread preferredUnreadTab={latestOfficeNotice}/></div>
   </section>
   <div className="bo-modules-title"><div><p className="bo-kicker">YOUR BACK OFFICE</p><h2>Applications & tools</h2><p>Manage transactions, agents and financial operations.</p></div><span className="bo-count">{totalModules} modules</span></div>
+  <ListingSigningPanel office/>
   {groups.map(group=><section className="bo-group" key={group.heading}>
    <div className="bo-group-head"><h3>{group.heading}</h3><p>{group.hint}</p></div>
    <div className={`bo-module-grid ${group.heading==='Transactions & Review'?'bo-module-grid-four':''}`}>{group.modules.map(m=><button key={m.name} type="button" className="bo-module-card" onClick={()=>['Accounting','Reporting','Compliance'].includes(m.name)?jumpFinance(m.name as 'Accounting'|'Reporting'|'Compliance'):onNavigate(m.route||m.name)}>
