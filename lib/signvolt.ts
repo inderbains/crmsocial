@@ -1,7 +1,7 @@
 export const fieldKinds=['signature','initials','date','name','email','text','checkbox','strike','note'] as const;
 export type FieldKind=typeof fieldKinds[number];
 export type SignField={id:string;kind:FieldKind;page:number;x:number;y:number;w:number;h:number;recipient_id:string|null;required:boolean;text?:string;direction?:'horizontal'|'down'|'up'};
-export type SignRecipient={id:string;name:string;email:string;order:number;status?:string;signed_at?:string|null};
+export type SignRecipient={id:string;name:string;email:string;order:number;status?:string;signed_at?:string|null;internal_role?:'realtor'|'broker';internal_user_id?:string};
 export type SignEnvelope={id:string;user_id:string;brokerage_id:string|null;title:string;message:string;status:string;revision:number;sequential:boolean;expires_at:string;source_path:string;prepared_path:string|null;final_path:string|null;certificate_path:string|null;source_sha256:string|null;final_sha256:string|null;document_number?:string|null;fields:SignField[];draft_recipients:SignRecipient[];documents:{name:string;pages:number}[];created_at:string;sent_at:string|null;completed_at:string|null;deal_id:string|null;void_reason:string|null};
 export const fieldLabels:Record<FieldKind,string>={signature:'Signature',initials:'Initials',date:'Date signed',name:'Full name',email:'Email',text:'Text field',checkbox:'Checkbox',strike:'Cross-out line',note:'Text note'};
 export const signerColors=['#267bb0','#a35d19','#8556ab','#23735e','#be4862'];

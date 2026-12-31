@@ -25,7 +25,8 @@ test('mobile navigation waits for a rendered target page and does not automatica
  const portal=read('app/sign-portal.tsx'),css=read('app/sign-portal-206.css');
  assert.match(portal,/renderedView\?\.pdf===pdf&&renderedView.page===page&&renderedView.width===renderWidth/);
  assert.match(portal,/setRenderedView\(\{pdf,page,width:renderWidth\}\);void reportDocumentOpened\(\)/);
- assert.match(portal,/if\(!mobile\(\)\|\|ownComplete\(f\)\|\|!value\)return/);
+ assert.match(portal,/if\(ownComplete\(f\)\|\|!value\)return/);
+ assert.doesNotMatch(portal,/if\(!mobile\(\)\|\|ownComplete\(f\)/);
  assert.match(portal,/if\(next\)goToField\(next\);else setActiveId\(''\)/);
  assert.match(portal,/onClick=\{canFinish\?reviewFinish:nextRequired\}/);
  assert.match(portal,/disabled=\{busy\|\|!!missing.length\|\|!consent\|\|!name.trim\(\)\}/);

@@ -7,13 +7,14 @@ import {brokerageDay} from '../lib/listing-status';
 import {partitionDealReminders,reminderKey,type DealReminder} from '../lib/rv250-deal-reminders';
 import SmartInbox037,{type InboxTab,type InboxItem} from './SmartInbox037';
 import styles from './SmartInbox037.module.css';
+import {listingTurnToken,goToListingTurn} from './listing-signing-271';
 
 type Entry={id:string;title:string;event_date:string;notes:string;completed:boolean};
 type TxDate={id:string;address:string;kind:string;display_status:string;next_date:string|null};
 type Notice={id:number;deal_id:string;message:string;created_at:string;read_at:string|null};
 type NoticeDeal={id:string;address:string;kind:string;rv_stage:string|null;review_status:string};
 type Task={id:string;contact_id:string|null;title:string;due_date:string|null;completed:boolean};
-type SignNotice={id:number;envelope_id:string;event_type:'opened'|'signed'|'completed';title:string;signer_name:string|null;created_at:string};
+type SignNotice={id:number;envelope_id:string;event_type:'opened'|'signed'|'completed'|'ready'|'board';title:string;signer_name:string|null;created_at:string};
 type MailNotice={id:string;sender:string;subject:string;received_at:string};
 type DashboardPrefs={motivation_quote:string;monthly_sales_goal:number};
 const DEFAULT_QUOTE='Consistency creates results.';
@@ -22,7 +23,7 @@ const validGoal=(n:number)=>Number.isInteger(n)&&n>=1&&n<=10000;
 const dateLabel=(day:string)=>new Date(day+'T12:00:00Z').toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'});
 const timeLabel=(stamp:string)=>new Date(stamp).toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'America/Vancouver'});
 const nextDateTitle=(x:TxDate)=>x.kind==='Listing'?'Listing expiry':x.display_status==='Accepted offer'?'Subject removal':x.display_status==='Completed'?'Possession':'Completion';
-export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail,onOpenSignVolt}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;onOpenSignVolt?:(id:string)=>boolean;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
+export default function PersonalDates({userId,notify,brokerageHome=false,brokerageId,database,pilotPrivateActions=false,independentAgent=false,onOpenMail,onOpenSignVolt}:{independentAgent?:boolean;onOpenMail?:(id:string)=>void;onOpenSignVolt?:(id:string,mode?:'board')=>boolean;pilotPrivateActions?:boolean;database?:SupabaseClient;userId:string;notify:(s:string)=>void;brokerageHome?:boolean;brokerageId?:string|null}){
 
  const db=database??getSupabase()!;
  const panelRef=useRef<HTMLElement>(null),panelRelease=useRef<(()=>void)|undefined>(undefined),loadSequence=useRef(0);
@@ -204,13 +205,18 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  },[db,userId,signEnabled,isPanelActive]);
  async function openSignNotice(n:SignNotice){
   if(!onOpenSignVolt||!signEnabled)return;
+  let token:string|undefined;
+  if(n.event_type==='ready'){try{token=await listingTurnToken(n.envelope_id)}catch(e){notify(e instanceof Error?e.message:'Signing turn unavailable.');return}}
+  else if(n.event_type==='board'){if(!onOpenSignVolt(n.envelope_id,'board'))return;}
+  else {
   const found=await db.from('sign_envelopes').select('id').eq('id',n.envelope_id).eq('user_id',userId).maybeSingle();
   if(found.error||!found.data){notify('This signing request is unavailable.');return}
   if(!onOpenSignVolt(n.envelope_id))return;
+  }
   const result=await db.from('rv_signvolt_notifications').update({read_at:new Date().toISOString()})
    .eq('id',n.id).eq('user_id',userId).is('read_at',null);
-  if(result.error){notify('Could not mark signing notification as read.');return}
-  setSignNotices(rows=>rows.filter(x=>x.id!==n.id));setUnreadSignCount(count=>Math.max(0,count-1));
+  if(result.error){notify('Could not mark signing notification as read.');if(token)goToListingTurn(token);return}
+  setSignNotices(rows=>rows.filter(x=>x.id!==n.id));setUnreadSignCount(count=>Math.max(0,count-1));if(token)goToListingTurn(token);
  }
  const openDeal=(id:string)=>window.dispatchEvent(new CustomEvent('realvolt:open-transaction',{detail:{id,office:brokerageHome}}));
  const openReminderTask=(task:Task)=>{
@@ -248,7 +254,7 @@ export default function PersonalDates({userId,notify,brokerageHome=false,brokera
  }
  const emailItems:InboxItem[]=mailEnabled&&onOpenMail?mailNotices.map(m=>({id:'mail-'+m.id,title:'New email: '+(m.subject||'(No subject)'),detail:(m.sender||'Unknown sender')+' · '+timeLabel(m.received_at),occurredAt:m.received_at,unread:true,onOpen:()=>onOpenMail(m.id)})):[];
  notificationItems.push(...emailItems);
- const signingItems:InboxItem[]=signEnabled?signNotices.map(n=>({id:'sign-'+n.id,title:n.event_type==='completed'?'SignVolt · Document completed':n.event_type==='signed'?'SignVolt · '+(n.signer_name||'Signer')+' signed':'SignVolt · '+(n.signer_name||'Signer')+' opened the document',detail:n.title+' · '+timeLabel(n.created_at),occurredAt:n.created_at,unread:true,onOpen:()=>void openSignNotice(n)})):[];
+ const signingItems:InboxItem[]=signEnabled?signNotices.map(n=>({id:'sign-'+n.id,title:n.event_type==='ready'?'SignVolt · Your signature is required':n.event_type==='board'?'SignVolt · Listing ready for board submission':n.event_type==='completed'?'SignVolt · Document completed':n.event_type==='signed'?'SignVolt · '+(n.signer_name||'Signer')+' signed':'SignVolt · '+(n.signer_name||'Signer')+' opened the document',detail:n.title+' · '+timeLabel(n.created_at),occurredAt:n.created_at,unread:true,onOpen:()=>void openSignNotice(n)})):[];
  notificationItems.push(...signingItems);
  notificationItems.sort((a,b)=>Date.parse(b.occurredAt||'1970-01-01')-Date.parse(a.occurredAt||'1970-01-01'));
  const notificationCount=notificationItems.length+(mailEnabled?Math.max(0,unreadMailCount-emailItems.length):0)+(signEnabled?Math.max(0,unreadSignCount-signingItems.length):0);
