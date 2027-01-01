@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {PDFDocument} from 'pdf-lib';
-import {fillSmartForm,smartFormValues,cleanSmartFieldMap,reviewDocumentDetails,selectedDocumentPatch,type SmartFormDeal,type SmartFormSource,type SyncDocument,type DocumentReview} from '../lib/rv271-smart-form-prefill';
+import {fillSmartForm,smartFormValues,listingDetailsForDeal,cleanSmartFieldMap,reviewDocumentDetails,selectedDocumentPatch,type SmartFormDeal,type SmartFormSource,type SyncDocument,type DocumentReview} from '../lib/rv271-smart-form-prefill';
 import {newSignField,type FieldKind,type SignRecipient} from '../lib/signvolt';
 import type {SavedDraft,Spot} from './smart-form-editor-122';
 import {templateSpots,TEMPLATE_SPOTS_KEY,verifyCustomizablePDF} from '../lib/rv273-smart-template';
@@ -125,8 +125,8 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
  for(const d of drafts){try{await PDFDocument.load(d.bytes);}catch{throw new Error(d.title+': SignVolt cannot prepare this protected or unsupported PDF. No invitation sent. Download the edited draft for comparison or use an authorized compatible signing PDF.');}}
  const merged=await mergeSigningPDFs(drafts.map(d=>({name:d.title+'.pdf',bytes:d.bytes})));
  if(merged.bytes.length>10*1024*1024)throw new Error('Prepared kit exceeds 10 MB.');
- const roles=['Seller 1','Seller 2','Buyer 1','Buyer 2','Realtor','Managing Broker'].filter(role=>drafts.some(d=>d.spots.some(s=>s.role===role)));
- if(!roles.length||!drafts.some(d=>d.spots.some(s=>['Seller 1','Seller 2','Buyer 1','Buyer 2'].includes(s.role)&&['Signature','Initials'].includes(s.kind))))throw new Error('Place a client signature or initials spot before sending.');
+ const roles=['Seller 1','Seller 2','Seller 3','Buyer 1','Buyer 2','Realtor','Managing Broker'].filter(role=>drafts.some(d=>d.spots.some(s=>s.role===role)));
+ if(!roles.length||!drafts.some(d=>d.spots.some(s=>['Seller 1','Seller 2','Seller 3','Buyer 1','Buyer 2'].includes(s.role)&&['Signature','Initials'].includes(s.kind))))throw new Error('Place a client signature or initials spot before sending.');
  const recipients:SignRecipient[]=[];const roleIds=new Map<string,string>();
  const internal=deal.kind==='Listing'&&roles.some(role=>role==='Realtor'||role==='Managing Broker');
  let parties:{realtor:{id:string;name:string;email:string};broker:{id:string;name:string;email:string}|null}|null=null;
@@ -134,7 +134,8 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
  for(const role of roles){
   const assigned=role==='Realtor'?parties?.realtor:role==='Managing Broker'?parties?.broker:null;
   if(internal&&(role==='Managing Broker'||role==='Realtor')&&!assigned)throw new Error('Assign an active, verified managing broker to this Realtor in Agent Management before sending.');
-  const suggested=role==='Seller 1'?deal.seller_name||(deal.kind==='Listing'?deal.client_name:''):role==='Buyer 1'?deal.buyer_name||(deal.kind==='Sale'?deal.client_name:''):role==='Realtor'?agentName||'':'';
+  const listingPeople=listingDetailsForDeal(deal);
+  const suggested=deal.kind==='Listing'&&role==='Seller 1'?listingPeople.seller1:deal.kind==='Listing'&&role==='Seller 2'?listingPeople.seller2:deal.kind==='Listing'&&role==='Seller 3'?listingPeople.seller3:role==='Seller 1'?deal.seller_name:role==='Buyer 1'?deal.buyer_name||(deal.kind==='Sale'?deal.client_name:''):role==='Realtor'?agentName||'':'';
   const name=assigned?.name||(role==='Realtor'?(agentName||user.user_metadata?.full_name||user.email):suggested||window.prompt(role+' full name',''));
   if(!name?.trim())throw new Error('Signing request cancelled. No invitation sent.');
   const email=assigned?.email||(role==='Realtor'?user.email:window.prompt(role+' email address',''));

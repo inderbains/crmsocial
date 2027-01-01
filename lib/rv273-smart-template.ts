@@ -8,7 +8,7 @@ export const isFillTool=(tool:string):tool is FillTool=>(FILL_TOOLS as readonly 
 export const fieldLabel=(kind:FillTool)=>kind==='Date field'?'Date':kind==='Long text'?'Long text':kind==='Checkbox'?'Checkbox':'Text';
 export function templateSpots(map:Record<string,unknown>|null|undefined):TemplateSpot[]{
  const raw=map?.[TEMPLATE_SPOTS_KEY];if(!Array.isArray(raw))return [];
- return raw.slice(0,500).filter((s):s is TemplateSpot=>!!s&&typeof s.id==='string'&&Number.isInteger(s.page)&&s.page>0&&[s.x,s.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1)&&[s.w,s.h].every(v=>v===undefined||typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=1)&&['Seller 1','Seller 2','Buyer 1','Buyer 2','Realtor','Managing Broker'].includes(s.role)&&['Signature','Initials','Date','Full name'].includes(s.kind));
+ return raw.slice(0,500).filter((s):s is TemplateSpot=>!!s&&typeof s.id==='string'&&Number.isInteger(s.page)&&s.page>0&&[s.x,s.y].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1)&&[s.w,s.h].every(v=>v===undefined||typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=1)&&['Seller 1','Seller 2','Seller 3','Buyer 1','Buyer 2','Realtor','Managing Broker'].includes(s.role)&&['Signature','Initials','Date','Full name'].includes(s.kind));
 }
 export function newFillBox(kind:FillTool,page:number,x:number,y:number,view:number[]):FillBox{
  const w=kind==='Checkbox'?.025:kind==='Long text'?.40:kind==='Date field'?.18:.28;
@@ -42,3 +42,4 @@ export async function addFillBoxes(bytes:Uint8Array,boxes:FillBox[]):Promise<Uin
  }
  return pdf.save();
 }
+

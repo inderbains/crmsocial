@@ -1,11 +1,25 @@
-import {PDFDocument,PDFTextField,PDFArray,PDFRawStream,decodePDFRawStream,rgb} from 'pdf-lib';
-export type SmartFormDeal={kind:string;address:string;seller_name:string;buyer_name:string;client_name:string;pid?:string;legal_description?:string;mls_number?:string;price?:number|null;sale_price?:number|null;listing_date?:string|null;listing_expiry_date?:string|null;contract_date?:string|null;subject_date?:string|null;completion_date?:string|null;possession_date?:string|null;adjustment_date?:string|null;deposit_amount?:number|null;deposit_due_date?:string|null;cooperating_brokerage?:string;cooperating_agent?:string;cooperating_email?:string};
+import {PDFDocument,PDFTextField,PDFArray,PDFRawStream,decodePDFRawStream,rgb,layoutMultilineText} from 'pdf-lib';
+export type SmartFormDeal={kind:string;address:string;rv277_listing_details?:unknown;seller_name:string;buyer_name:string;client_name:string;pid?:string;legal_description?:string;mls_number?:string;price?:number|null;sale_price?:number|null;listing_date?:string|null;listing_expiry_date?:string|null;contract_date?:string|null;subject_date?:string|null;completion_date?:string|null;possession_date?:string|null;adjustment_date?:string|null;deposit_amount?:number|null;deposit_due_date?:string|null;cooperating_brokerage?:string;cooperating_agent?:string;cooperating_email?:string};
 const normalize=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
 const aliases={
  'Seller name':['txtseller1','seller','sellername','sellerfullname','seller1name','seller1','sellername1','txtsellername1','nameofseller','vendorname','ownername','ownersname'],
+ 'Seller legal name 1':[],
+ 'Seller legal name 2':[],
+ 'Seller legal name 3':[],
+ 'Seller mailing address':[],
+ 'Seller municipality':[],
+ 'Seller province':[],
+ 'Seller postal code':[],
+ 'Seller phone':[],
+ 'Seller cell':[],
  'Buyer name':['buyer','buyername','buyerfullname','buyer1name','nameofbuyer','purchasername','txtbuyer1','buyer1','buyer1name','buyername1','txtbuyername1'],
  'Property address':['propertyaddress','address of property','subjectpropertyaddress','civicaddress','txtpropertyaddress','txtpropaddr','txtpropertyaddr'],
  'Property street address':[],
+ 'Property unit number':[],
+ 'Property house number':[],
+ 'Property street name':[],
+ 'Property street type':[],
+ 'Property street direction':[],
  'Property municipality':[],
  'Property postal code':[],
  'Realtor name':['txtl_brkagent','realtorname','realtor','agentname','listingagentname','listingrealtorname','designatedagentname','salespersonname','licenseename'],
@@ -19,6 +33,8 @@ const aliases={
  'Brokerage phone':['brokeragephone','officephone'],
  'MLS number':['mlsnumber','mlsno','mls#','txtmlsnumber'],
  'PID':['pid','parcelidentifier','propertyidentifier','txtpid'],
+ 'Other PIDs':[],
+ 'Sale terms':[],
  'Legal description':['legaldescription','legaldesc','txtlegaldescription','txtlegaldesc','txtlegal'],
  'Listing price':['listingprice','listprice','askingprice','txtlistingprice','txtlistprice','txtaskingprice'],
  'Sale price':['saleprice','purchaseprice','contractprice','txtpurchaseprice','txtsaleprice','txtcontractprice'],
@@ -48,9 +64,9 @@ const MLS_STREAM_HASH='e796b0d5856f4fd6c3dc716c1d2cdf8b05a4e5b26dbc3affc72491b34
 type LayoutField={name:string;page:number;x:number;right:number;bottom:number;height:number;source?:Source;multiline?:boolean};
 const line=(name:string,page:number,x:number,right:number,bottom:number,source?:Source,height=13):LayoutField=>({name:MLS_PREFIX+name,page,x,right,bottom,height,source});
 const MLS_FIELDS:LayoutField[]=[
- line('seller_name',1,83,303,133,'Seller name'),
- line('seller_name_2',1,83,303,161.4),
- line('seller_name_3',1,83,303,189.8),
+ line('seller_name',1,83,303,133,'Seller legal name 1'),
+ line('seller_name_2',1,83,303,161.4,'Seller legal name 2'),
+ line('seller_name_3',1,83,303,189.8,'Seller legal name 3'),
  line('brokerage_name',1,359,584,133,'Brokerage name'),
  line('brokerage_street',1,359,584,161.4,'Brokerage street address'),
  line('brokerage_city',1,359,465,189.8,'Brokerage municipality'),
@@ -58,22 +74,22 @@ const MLS_FIELDS:LayoutField[]=[
  line('brokerage_postal',1,531,584,189.8,'Brokerage postal code'),
  line('brokerage_phone',1,359,466,218.2,'Brokerage phone'),
  line('brokerage_cell',1,469,584,218.2),
- line('seller_address',1,83,303,218.2),
- line('seller_city',1,83,188,246.6),
- line('seller_province',1,190,251,246.6),
- line('seller_postal',1,254,303,246.6),
- line('seller_phone',1,83,188,274.9),
- line('seller_cell',1,190,303,274.9),
+ line('seller_address',1,83,303,218.2,'Seller mailing address'),
+ line('seller_city',1,83,188,246.6,'Seller municipality'),
+ line('seller_province',1,190,251,246.6,'Seller province'),
+ line('seller_postal',1,254,303,246.6,'Seller postal code'),
+ line('seller_phone',1,83,188,274.9,'Seller phone'),
+ line('seller_cell',1,190,303,274.9,'Seller cell'),
  line('listing_date',1,89,407,346.8,'Listing date'),
  line('listing_expiry_date',1,63,377,371.8,'Listing expiry date'),
  line('property_street',1,105,584,556.9,'Property street address',15),
  line('property_city',1,105,442,584.4,'Property municipality',15),
  line('property_postal',1,445,584,584.4,'Property postal code',15),
  line('pid',1,105,296,611.9,'PID',15),
- line('other_pids',1,299,584,611.9),
+ line('other_pids',1,299,584,611.9,'Other PIDs'),
  {...line('legal_description',1,107,583,673,'Legal description',46),multiline:true},
  line('listing_price',2,131,307,76.9,'Listing price'),
- line('sale_terms',2,310,585,76.9),
+ line('sale_terms',2,310,585,76.9,'Sale terms'),
  line('commission_total_1',3,303,584,120.2),
  line('commission_total_2',3,81,582,136.7),
  line('commission_total_3',3,81,582,159.2),
@@ -90,7 +106,14 @@ const MLS_FIELDS:LayoutField[]=[
  line('designated_agent_print',8,333,581,496.8,'Realtor name'),
  ...Array.from({length:8},(_,i)=>line('property_address',i+2,28,462,42.8,'Property address')),
 ];
-const mlsSources=new Map(MLS_FIELDS.map(f=>[f.name,f.source]));
+const MLS_STRUCTURED_STREET=[
+ line('property_unit',1,105,163,556.9,'Property unit number',15),
+ line('property_house',1,166,231,556.9,'Property house number',15),
+ line('property_street_name',1,234,443,556.9,'Property street name',15),
+ line('property_street_type',1,446,517,556.9,'Property street type',15),
+ line('property_street_direction',1,520,584,556.9,'Property street direction',15),
+];
+const mlsSources=new Map([...MLS_FIELDS,...MLS_STRUCTURED_STREET].map(f=>[f.name,f.source]));
 async function digest(data:Uint8Array):Promise<string>{
  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(data).buffer)),b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -125,11 +148,58 @@ function addressParts(raw:string){
  const city=parts.length>1&&/^[\p{L} .'-]+$/u.test(parts[parts.length-1])?parts.pop()||'':'';
  return {street:city?parts.join(', '):rest,city,province,postal};
 }
-async function configureMLS(doc:PDFDocument,bytes:Uint8Array,category:string):Promise<boolean>{
+// These optional listing-only details are stored with the existing deal row.
+// Keep the legacy combined seller/address columns canonical for every other module.
+export const listingDetailKeys=['seller1','seller2','seller3','sellerUnit','sellerAddress','sellerCity','sellerProvince','sellerPostal','sellerPhone','sellerCell','addressMode','legacyAddress','propertyUnit','propertyHouse','propertyStreet','propertyType','propertyDirection','propertyCity','propertyPostal','otherPids','saleTerms'] as const;
+export type ListingFormDetails=Record<(typeof listingDetailKeys)[number],string>;
+export function emptyListingFormDetails():ListingFormDetails{
+ return {...Object.fromEntries(listingDetailKeys.map(k=>[k,''])),addressMode:'structured'} as ListingFormDetails;
+}
+export function cleanListingFormDetails(raw:unknown):ListingFormDetails{
+ const result=emptyListingFormDetails();if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
+  const source=raw as Record<string,unknown>;
+  for(const key of listingDetailKeys)if(typeof source[key]==='string')result[key]=(source[key] as string).trim();
+ }
+ result.addressMode=result.addressMode==='legacy'?'legacy':'structured';return result;
+}
+export function listingSellerNames(d:ListingFormDetails):string{
+ return [d.seller1,d.seller2,d.seller3].map(v=>v.trim()).filter(Boolean).join('; ');
+}
+function streetLine(unit:string,street:string):string{
+ return [unit.trim(),street.trim()].filter(Boolean).join(' - ');
+}
+export function listingStreetAddress(d:ListingFormDetails):string{
+ return streetLine(d.propertyUnit,[d.propertyHouse,d.propertyStreet,d.propertyType,d.propertyDirection].map(v=>v.trim()).filter(Boolean).join(' '));
+}
+export function listingPropertyAddress(d:ListingFormDetails):string{
+ return d.addressMode==='legacy'?d.legacyAddress.trim():[listingStreetAddress(d),d.propertyCity.trim(),d.propertyPostal.trim()].filter(Boolean).join(', ');
+}
+export function expandLegacyListingAddress(details:ListingFormDetails):ListingFormDetails{
+ const part=addressParts(details.legacyAddress);
+ return {...details,addressMode:'structured',legacyAddress:'',propertyUnit:'',propertyHouse:'',propertyStreet:part.street,propertyType:'',propertyDirection:'',propertyCity:part.city,propertyPostal:part.postal};
+}
+export function listingDetailsForDeal(deal:Pick<SmartFormDeal,'kind'|'address'|'seller_name'|'client_name'|'rv277_listing_details'>):ListingFormDetails{
+ const d=cleanListingFormDetails(deal.rv277_listing_details);
+ if(deal.kind!=='Listing')return emptyListingFormDetails();
+ const seller=deal.seller_name||deal.client_name||'';
+ const matchesSeller=!!deal.rv277_listing_details&&listingSellerNames(d)===seller.trim();
+ if(!matchesSeller){
+  // Another workflow may have changed the combined name. Never attach an
+  // outdated owner's contact details to a different identity.
+  Object.assign(d,{seller1:seller,seller2:'',seller3:'',sellerUnit:'',sellerAddress:'',sellerCity:'',sellerProvince:'',sellerPostal:'',sellerPhone:'',sellerCell:''});
+ }
+ const address=deal.address||'';
+ if(!deal.rv277_listing_details||listingPropertyAddress(d)!==address.trim()){
+  Object.assign(d,{addressMode:address?'legacy':'structured',legacyAddress:address,propertyUnit:'',propertyHouse:'',propertyStreet:'',propertyType:'',propertyDirection:'',propertyCity:'',propertyPostal:'',otherPids:'',saleTerms:''});
+ }
+ return d;
+}
+async function configureMLS(doc:PDFDocument,bytes:Uint8Array,category:string,values:Record<Source,string>):Promise<boolean>{
  const form=doc.getForm();
  if(category!=='Listing'||form.hasXFA()||form.getFields().length||!await matchesMLSLayout(doc,bytes))return false;
  const fields=new Map<string,PDFTextField>();
- for(const spec of MLS_FIELDS){
+ const layout=values['Property street name']?MLS_FIELDS.flatMap(f=>f.name===MLS_PREFIX+'property_street'?MLS_STRUCTURED_STREET:[f]):MLS_FIELDS;
+ for(const spec of layout){
   let field=fields.get(spec.name);
   if(!field){field=form.createTextField(spec.name);if(spec.multiline)field.enableMultiline();fields.set(spec.name,field);}
   field.addToPage(doc.getPage(spec.page-1),{x:spec.x,y:792-spec.bottom,width:spec.right-spec.x,height:spec.height,borderWidth:0,backgroundColor:undefined,textColor:rgb(0,0,0)});
@@ -183,8 +253,9 @@ export function smartFormFieldValue(source:Source,name:string,raw:string):string
 }
 export function smartFormValues(deal:SmartFormDeal,agentName:string,brokerage:{name:string;address:string;email?:string;phone?:string}):Record<Source,string>{
  const value=(v:string|number|null|undefined)=>v==null?'':String(v);
- const property=addressParts(deal.address||''),office=addressParts(brokerage.address||'');
- return {'Seller name':deal.seller_name||(deal.kind==='Listing'?deal.client_name:''),'Buyer name':deal.buyer_name||(deal.kind==='Sale'?deal.client_name:''),'Property address':deal.address,'Property street address':property.street,'Property municipality':property.city,'Property postal code':property.postal,'Realtor name':agentName,'Brokerage name':brokerage.name,'Brokerage address':brokerage.address,'Brokerage street address':office.street,'Brokerage municipality':office.city,'Brokerage province':office.province,'Brokerage postal code':office.postal,'Brokerage email':value(brokerage.email),'Brokerage phone':value(brokerage.phone),'MLS number':value(deal.mls_number),'PID':value(deal.pid),'Legal description':value(deal.legal_description),'Listing price':value(deal.price),'Sale price':value(deal.sale_price),'Listing date':value(deal.listing_date),'Listing expiry date':value(deal.listing_expiry_date),'Contract date':value(deal.contract_date),'Subject date':value(deal.subject_date),'Completion date':value(deal.completion_date),'Possession date':value(deal.possession_date),'Adjustment date':value(deal.adjustment_date),'Deposit amount':value(deal.deposit_amount),'Deposit due date':value(deal.deposit_due_date),'Cooperating brokerage':value(deal.cooperating_brokerage),'Cooperating agent':value(deal.cooperating_agent),'Cooperating email':value(deal.cooperating_email)};
+ const details=listingDetailsForDeal(deal),structured=deal.kind==='Listing'&&details.addressMode==='structured';
+ const property=structured?{street:listingStreetAddress(details),city:details.propertyCity,postal:details.propertyPostal}:addressParts(deal.address||''),office=addressParts(brokerage.address||'');
+ return {'Seller name':deal.seller_name||(deal.kind==='Listing'?deal.client_name:''),'Seller legal name 1':details.seller1,'Seller legal name 2':details.seller2,'Seller legal name 3':details.seller3,'Seller mailing address':streetLine(details.sellerUnit,details.sellerAddress),'Seller municipality':details.sellerCity,'Seller province':details.sellerProvince,'Seller postal code':details.sellerPostal,'Seller phone':details.sellerPhone,'Seller cell':details.sellerCell,'Buyer name':deal.buyer_name||(deal.kind==='Sale'?deal.client_name:''),'Property address':deal.address,'Property street address':property.street,'Property unit number':structured?details.propertyUnit:'','Property house number':structured?details.propertyHouse:'','Property street name':structured?details.propertyStreet:'','Property street type':structured?details.propertyType:'','Property street direction':structured?details.propertyDirection:'','Property municipality':property.city,'Property postal code':property.postal,'Realtor name':agentName,'Brokerage name':brokerage.name,'Brokerage address':brokerage.address,'Brokerage street address':office.street,'Brokerage municipality':office.city,'Brokerage province':office.province,'Brokerage postal code':office.postal,'Brokerage email':value(brokerage.email),'Brokerage phone':value(brokerage.phone),'MLS number':value(deal.mls_number),'PID':value(deal.pid),'Other PIDs':details.otherPids,'Sale terms':details.saleTerms,'Legal description':value(deal.legal_description),'Listing price':value(deal.price),'Sale price':value(deal.sale_price),'Listing date':value(deal.listing_date),'Listing expiry date':value(deal.listing_expiry_date),'Contract date':value(deal.contract_date),'Subject date':value(deal.subject_date),'Completion date':value(deal.completion_date),'Possession date':value(deal.possession_date),'Adjustment date':value(deal.adjustment_date),'Deposit amount':value(deal.deposit_amount),'Deposit due date':value(deal.deposit_due_date),'Cooperating brokerage':value(deal.cooperating_brokerage),'Cooperating agent':value(deal.cooperating_agent),'Cooperating email':value(deal.cooperating_email)};
 }
 // Only fill empty, editable, recognized fields. Do not guess or truncate a legal field,
 // change a template's static text, override existing entries, or bypass PDF protection.
@@ -193,14 +264,23 @@ export async function fillSmartForm(bytes:Uint8Array,category:string,fieldMap:Re
  try{doc=await PDFDocument.load(bytes);}catch(e){if(/encrypt/i.test(String(e)))return {bytes,filled:0,protected:true};throw e;}
  if(doc.isEncrypted||doc.getForm().hasXFA()||doc.getForm().getFields().some(f=>f.constructor.name==='PDFSignature')||new TextDecoder('latin1').decode(bytes).includes('/ByteRange'))return {bytes,filled:0,protected:true};
  let configured=false;
- try{configured=await configureMLS(doc,bytes,category);}catch{return {bytes,filled:0,protected:false};}
+ try{configured=await configureMLS(doc,bytes,category,values);}catch{return {bytes,filled:0,protected:false};}
  let filled=0;
  for(const field of doc.getForm().getFields()){
   if(!(field instanceof PDFTextField)||field.isReadOnly()||field.getText()?.trim())continue;
   const source=smartFormSourceForField(field.getName(),category,fieldMap);
   const value=source?smartFormFieldValue(source,field.getName(),values[source]):'';const max=field.getMaxLength();
   if(!value?.trim()||(max!==undefined&&value.length>max))continue;
-  try{field.setText(value);field.defaultUpdateAppearances(doc.getForm().getDefaultFont());filled++;}catch{try{field.setText('');}catch{/* leave unsupported field for manual review */}}
+  try{
+   const font=doc.getForm().getDefaultFont();
+   // Keep short legal descriptions at ordinary document size while retaining
+   // automatic shrinking for longer legal descriptions.
+   if(field.getName()===MLS_PREFIX+'legal_description'){
+    const rect=field.acroField.getWidgets()[0]?.getRectangle();
+    if(rect){const layout=layoutMultilineText(value,{alignment:field.getAlignment(),font,bounds:{x:0,y:0,width:rect.width-4,height:rect.height-4}});field.setFontSize(Math.min(10,layout.fontSize));}
+   }
+   field.setText(value);field.defaultUpdateAppearances(font);filled++;
+  }catch{try{field.setText('');}catch{/* leave unsupported field for manual review */}}
  }
  try{return {bytes:filled||configured?await doc.save():bytes,filled,protected:false};}catch{return {bytes,filled:0,protected:false};}
 }
@@ -254,11 +334,18 @@ export async function reviewDocumentDetails(docs:SyncDocument[],deal:SyncDeal):P
    const pdf=await PDFDocument.load(d.bytes),form=pdf.getForm();
    if(form.hasXFA()){warnings.push(d.title+': unsupported PDF form. No data was extracted.');continue;}
    const groups=new Map<string,{source:Source;year:string[];month:string[];day:string[]}>();
+   const ownerFields=['seller_name','seller_name_2','seller_name_3'].map(n=>MLS_PREFIX+n);
+   const ownerNames:string[]=[];let ownerWidgets=0,ownerOverride=false;
    for(const field of form.getFields()){
     if(!(field instanceof PDFTextField))continue;
     const name=field.getName(),source=smartFormSourceForField(name,d.category||deal.kind,d.fieldMap);
-    if(!source||!allowed[source])continue;
-    const raw=field.getText()?.trim();if(!raw)continue;
+    const raw=field.getText()?.trim()||'';
+    const ownerIndex=ownerFields.indexOf(name);
+    if(deal.kind==='Listing'&&(d.category||deal.kind)==='Listing'&&ownerIndex>=0){
+     if(d.fieldMap&&Object.prototype.hasOwnProperty.call(d.fieldMap,name))ownerOverride=true;
+     else{ownerWidgets++;ownerNames[ownerIndex]=raw;continue;}
+    }
+    if(!source||!allowed[source]||!raw)continue;
     const split=source.endsWith(' date')?splitSmartDateField(name):null;
     if(split){
      const key=source+'|'+split.base.toLowerCase();let group=groups.get(key);
@@ -266,6 +353,7 @@ export async function reviewDocumentDetails(docs:SyncDocument[],deal:SyncDeal):P
      const part=split.part[0]==='y'?'year':split.part[0]==='m'?'month':'day';group[part].push(raw);
     }else add(source,raw,d.title);
    }
+   if(ownerWidgets&&!ownerOverride){const combined=ownerNames.filter(Boolean).join('; ');if(combined)add('Seller name',combined,d.title);}
    for(const g of groups.values()){
     const years=[...new Set(g.year)],months=[...new Set(g.month.map(smartMonthNumber))],days=[...new Set(g.day.map(v=>/^\d{1,2}$/.test(v)?Number(v):NaN))];
     const date=years.length===1&&/^\d{4}$/.test(years[0])&&months.length===1&&days.length===1?isoSmartDate(Number(years[0]),months[0],days[0]):null;
