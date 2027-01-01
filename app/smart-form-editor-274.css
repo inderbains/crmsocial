@@ -1,0 +1,10 @@
+/* Document Kit is a portal, so use account-level theme tokens directly. */
+.rv-smart-kit { color: var(--rv-ui-text,#202936); }
+.rv-smart-kit .btn:not(.primary) { color: var(--rv-ui-text,#202936); border-color: var(--rv-ui-line,#d8dfe7); }
+.rv-smart-kit .btn:not(.primary):hover { background: var(--rv-ui-soft,#edf0f4); }
+.rv-smart-kit .btn.primary { background: var(--green,#303b49); color: var(--primary-ink,#fff); border-color: var(--green,#303b49); }
+.rv-smart-kit hr { border: 0; border-top: 1px solid var(--rv-ui-line,#d8dfe7); width: 100%; }
+.rv-smart-kit select { accent-color: var(--green,#303b49); }
+.rv-smart-kit :is(input,textarea,select,button):focus-visible { outline: 2px solid var(--green,#303b49); outline-offset: 1px; }
+.rv-smart-kit [data-kit-field] :is(input,textarea):focus-visible { outline: none; }
+.rv-smart-kit canvas { cursor: inherit; }

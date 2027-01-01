@@ -2,7 +2,7 @@ import {PDFDocument,rgb} from 'pdf-lib';
 export const TEMPLATE_SPOTS_KEY='__rv273_signing_spots';
 export const FILL_TOOLS=['Text field','Date field','Checkbox','Long text'] as const;
 export type FillTool=typeof FILL_TOOLS[number];
-export type FillBox={id:string;name:string;page:number;x:number;y:number;w:number;h:number;kind:FillTool;value:string;view:number[]};
+export type FillBox={id:string;name:string;page:number;x:number;y:number;w:number;h:number;kind:FillTool;value:string;view:number[];auto?:boolean};
 export type TemplateSpot={id:string;page:number;x:number;y:number;w?:number;h?:number;role:string;kind:string};
 export const isFillTool=(tool:string):tool is FillTool=>(FILL_TOOLS as readonly string[]).includes(tool);
 export const fieldLabel=(kind:FillTool)=>kind==='Date field'?'Date':kind==='Long text'?'Long text':kind==='Checkbox'?'Checkbox':'Text';
