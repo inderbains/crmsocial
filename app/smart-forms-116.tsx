@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {PDFDocument} from 'pdf-lib';
-import {fillSmartForm,smartFormValues,listingDetailsForDeal,cleanSmartFieldMap,reviewDocumentDetails,selectedDocumentPatch,type SmartFormDeal,type SmartFormSource,type SyncDocument,type DocumentReview} from '../lib/rv271-smart-form-prefill';
+import {fillSmartForm,smartFormValues,listingDetailsForDeal,planListingSignatureSpots,isVerifiedMLSContract,missingListingSignatureRoles,cleanSmartFieldMap,reviewDocumentDetails,selectedDocumentPatch,type SmartFormDeal,type SmartFormSource,type SyncDocument,type DocumentReview} from '../lib/rv271-smart-form-prefill';
 import {newSignField,type FieldKind,type SignRecipient} from '../lib/signvolt';
 import type {SavedDraft,Spot} from './smart-form-editor-122';
 import {templateSpots,TEMPLATE_SPOTS_KEY,verifyCustomizablePDF} from '../lib/rv273-smart-template';
@@ -66,7 +66,8 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
    }
    const map=cleanSmartFieldMap(fieldMap),kind=category||latest.kind,raw=Uint8Array.from(atob(d.pdf_base64),c=>c.charCodeAt(0));
    const result=values?await fillSmartForm(raw,kind,map,values):{bytes:raw};
-   return {id:d.id,title:d.title,bytes:result.bytes,spots:d.spots,fieldMap:map,category:kind,transactionValues:values};
+   const spots=fill?await planListingSignatureSpots(result.bytes,d.spots||[],latest,kind):d.spots;
+   return {id:d.id,title:d.title,bytes:result.bytes,spots,fieldMap:map,category:kind,transactionValues:values};
   }));
  }
  async function resumeKit(){if(!kit)return;setEditor(await storedDocuments(kit,true));setPickerOpen(false);}
@@ -114,11 +115,12 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
  async function publish(){if(!pdf||!title.trim()||!authorized)throw new Error('Choose an authorized unsigned PDF and title.');const r=await db.from('rv_smart_forms').insert({brokerage_id:brokerageId,title:title.trim(),category,pdf_base64:pdf,field_map:{}});if(r.error)throw r.error;setPdf('');setTitle('');setAuthorized(false);setSelectedFile(null);await load();setNotice('Form published successfully. Agents can now select it in Transactions.')}
  async function openEditor(templates:Template[]){if(!deal)return;if(kit&&!window.confirm('Start a new kit? The existing saved kit remains until you save the new one, which replaces it.'))return;
  const latest=await currentDraft(),values=await transactionValues(latest);
- const docs=await Promise.all(templates.map(async t=>{const r=await db.from('rv_smart_forms').select('pdf_base64,field_map').eq('id',t.id).eq('brokerage_id',brokerageId).eq('published',true).single();if(r.error)throw r.error;const raw=Uint8Array.from(atob(r.data.pdf_base64),c=>c.charCodeAt(0));const result=await fillSmartForm(raw,t.category,r.data.field_map,values);return {id:t.id,title:t.title,bytes:result.bytes,spots:result.protected?[]:templateSpots(r.data.field_map),fieldMap:cleanSmartFieldMap(r.data.field_map),category:t.category,transactionValues:values,filled:result.filled,protected:result.protected}}));
+ const docs=await Promise.all(templates.map(async t=>{const r=await db.from('rv_smart_forms').select('pdf_base64,field_map').eq('id',t.id).eq('brokerage_id',brokerageId).eq('published',true).single();if(r.error)throw r.error;const raw=Uint8Array.from(atob(r.data.pdf_base64),c=>c.charCodeAt(0));const result=await fillSmartForm(raw,t.category,r.data.field_map,values);return {id:t.id,title:t.title,bytes:result.bytes,spots:result.protected?[]:await planListingSignatureSpots(result.bytes,templateSpots(r.data.field_map),latest,t.category),fieldMap:cleanSmartFieldMap(r.data.field_map),category:t.category,transactionValues:values,filled:result.filled,protected:result.protected}}));
  setDetailReview(null);setEditor(docs);setPickerOpen(false);const filled=docs.reduce((n,d)=>n+d.filled,0);setNotice(filled+' saved transaction fields filled. Review the form before signing.'+(docs.some(d=>d.protected)?' Protected files are unchanged.':''));
  }
  async function sendKit(drafts:(SavedDraft&{id:string;title:string})[]):Promise<string>{
  if(!deal)throw new Error('Open a saved transaction first.');
+ const latest=await currentDraft();
  const auth=await db.auth.getUser();const user=auth.data.user;if(auth.error||!user||user.id!==deal.user_id)throw new Error('Only the transaction owner can send this kit.');
  if(drafts.length>20||drafts.reduce((sum,d)=>sum+d.bytes.length,0)>10*1024*1024)throw new Error('Use up to 20 PDFs totaling 10 MB.');
  // Do not remove or bypass PDF protection. Validate all files before any invitation or database write.
@@ -128,13 +130,19 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
  const roles=['Seller 1','Seller 2','Seller 3','Buyer 1','Buyer 2','Realtor','Managing Broker'].filter(role=>drafts.some(d=>d.spots.some(s=>s.role===role)));
  if(!roles.length||!drafts.some(d=>d.spots.some(s=>['Seller 1','Seller 2','Seller 3','Buyer 1','Buyer 2'].includes(s.role)&&['Signature','Initials'].includes(s.kind))))throw new Error('Place a client signature or initials spot before sending.');
  const recipients:SignRecipient[]=[];const roleIds=new Map<string,string>();
- const internal=deal.kind==='Listing'&&roles.some(role=>role==='Realtor'||role==='Managing Broker');
+ const recognizedListing=latest.kind==='Listing'&&(await Promise.all(drafts.map(d=>isVerifiedMLSContract(d.bytes)))).some(Boolean);
+ const internal=latest.kind==='Listing'&&(recognizedListing||roles.some(role=>role==='Realtor'||role==='Managing Broker'));
+ if(internal){
+  const missing=missingListingSignatureRoles(latest,drafts.flatMap(d=>d.spots));
+  if(missing.length)throw new Error('Place a signature for '+missing.join(', ')+' before sending the listing package. Reopen the verified MLS contract to restore missing automatic signing spots.');
+  if(roles.some(r=>r.startsWith('Buyer ')))throw new Error('Use seller, Realtor and managing broker roles for the listing signing package.');
+ }
  let parties:{realtor:{id:string;name:string;email:string};broker:{id:string;name:string;email:string}|null}|null=null;
  if(internal){const result=await db.functions.invoke('signvolt',{body:{action:'listing_parties',deal_id:deal.id}});if(result.error||!result.data?.realtor){let reason='Could not verify listing signers. Check your workspace and assigned managing broker.';try{reason=(await result.error?.context?.json()).error||reason}catch{}throw new Error(reason)}parties=result.data;}
  for(const role of roles){
   const assigned=role==='Realtor'?parties?.realtor:role==='Managing Broker'?parties?.broker:null;
   if(internal&&(role==='Managing Broker'||role==='Realtor')&&!assigned)throw new Error('Assign an active, verified managing broker to this Realtor in Agent Management before sending.');
-  const listingPeople=listingDetailsForDeal(deal);
+  const listingPeople=listingDetailsForDeal(latest);
   const suggested=deal.kind==='Listing'&&role==='Seller 1'?listingPeople.seller1:deal.kind==='Listing'&&role==='Seller 2'?listingPeople.seller2:deal.kind==='Listing'&&role==='Seller 3'?listingPeople.seller3:role==='Seller 1'?deal.seller_name:role==='Buyer 1'?deal.buyer_name||(deal.kind==='Sale'?deal.client_name:''):role==='Realtor'?agentName||'':'';
   const name=assigned?.name||(role==='Realtor'?(agentName||user.user_metadata?.full_name||user.email):suggested||window.prompt(role+' full name',''));
   if(!name?.trim())throw new Error('Signing request cancelled. No invitation sent.');
@@ -146,7 +154,7 @@ export default function SmartForms({brokerageId,deal,agentName,admin=false,onTra
  const kinds:Record<string,FieldKind>={'Signature':'signature','Initials':'initials','Date':'date','Full name':'name'};
  const preparedPDF=await PDFDocument.load(merged.bytes);let offset=0;const fields=drafts.flatMap((d,i)=>{const list=d.spots.map(s=>{const kind=kinds[s.kind];const recipient=roleIds.get(s.role);if(!kind||!recipient)throw new Error('Unassigned signing spot.');const p=preparedPDF.getPage(offset+s.page-1);const f=newSignField(kind,offset+s.page,s.x,s.y,recipient,p.getHeight()/p.getWidth());return s.w!==undefined&&s.h!==undefined?{...f,x:s.x,y:s.y,w:s.w,h:s.h}:f;});offset+=merged.documents[i].pages;return list;});
  validateFields(fields,recipients,offset,internal);
- if(!window.confirm('Send '+drafts.length+' document(s) for sequential signing to:\n'+recipients.map(r=>r.name+' <'+r.email+'>').join('\n')+'\n\nClients receive email invitations; verified Realtor and managing broker signing turns appear in RealVolt. A broker signature is not a separate Back Office approval. Confirm that the PDF and recipients have been reviewed.'))throw new Error('Signing request cancelled. No invitation sent.');
+ if(!window.confirm('Send '+drafts.length+' document(s) for sequential signing to:\n'+recipients.map(r=>r.name+' <'+r.email+'>').join('\n')+'\n\nClients receive email invitations. For a listing workflow, after all sellers sign, the Realtor is notified, then the managing broker. The final signed PDF stays with this transaction, and the brokerage can review and email it to the board. A broker signature is not a separate Back Office approval. Confirm the PDF and recipients.'))throw new Error('Signing request cancelled. No invitation sent.');
  const id=crypto.randomUUID(),path=user.id+'/'+id+'/draft/'+crypto.randomUUID()+'.pdf';
  const created=await db.from('sign_envelopes').insert({id,user_id:user.id,deal_id:deal.id,title:((deal.kind==='Listing'?'Listing document kit — ':'Document kit — ')+deal.address).slice(0,200),sequential:true,fields,draft_recipients:recipients});if(created.error)throw created.error;
  // Once a draft exists, direct the user to it for recovery; never create a second request on a retry.

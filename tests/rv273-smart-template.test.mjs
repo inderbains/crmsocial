@@ -35,6 +35,7 @@ test('only validated signature spots are reused and creation uses existing broke
  const valid={id:'a',page:1,x:.1,y:.2,w:.2,h:.05,role:'Realtor',kind:'Signature'};
  assert.deepEqual(templateSpots({[TEMPLATE_SPOTS_KEY]:[valid,{...valid,role:'Unknown'},{...valid,x:Infinity},{...valid,page:0}]}),[valid]);
  const ui=read('app/smart-forms-116.tsx'),ed=read('app/smart-form-editor-122.tsx');
- assert.match(ui,/if\(!admin\|\|!templateEditor/);assert.match(ui,/\.insert\(\{brokerage_id:brokerageId,title:templateTitle\.trim\(\)/);assert.match(ui,/spots:result\.protected\?\[\]:templateSpots/);
+ assert.match(ui,/if\(!admin\|\|!templateEditor/);assert.match(ui,/\.insert\(\{brokerage_id:brokerageId,title:templateTitle\.trim\(\)/);assert.match(ui,/spots:result\.protected\?\[\]:await planListingSignatureSpots/);
  assert.match(ed,/addFillBoxes\(original,boxes\)/);assert.match(ed,/templateMode\?'Smart Form Template Editor'/);assert.match(ed,/Fill existing fields/);
 });
+

@@ -134,17 +134,17 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
   return()=>cancelAnimationFrame(frame);
  },[initialFocus,active?.id,active?.review_status,backOffice]);
  useEffect(()=>{setRequiredReady(false)},[selected]);
- // Preserve the original listing attachments in a closed sale's read-only folder.
+ // Preserve original listing attachments throughout the linked sale, not just after archive.
  // Database and storage row-level policies still decide which attachments the viewer can access.
  useEffect(()=>{
   setLinkedListingDocs([]);
-  if(active?.rv_stage!=='Archived'||!active.parent_listing_id)return;
+  if(active?.kind!=='Sale'||!active.parent_listing_id||backOffice&&active.rv_stage!=='Archived')return;
   let live=true;
   void db.from('deal_documents').select('id,name,path,deal_id').eq('deal_id',active.parent_listing_id).order('created_at').then(result=>{
    if(live&&!result.error)setLinkedListingDocs(result.data||[]);
   });
   return()=>{live=false};
- },[db,active?.id,active?.rv_stage,active?.parent_listing_id]);
+ },[db,backOffice,active?.id,active?.kind,active?.rv_stage,active?.parent_listing_id,documentRevision]);
  useEffect(()=>{
   setArchiveManifest([]);setExportStatus('');
   if(active?.kind!=='Sale'||active.rv_stage!=='Archived'||!backOffice)return;
@@ -348,13 +348,13 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
  async function removeDocument(d:Doc){if(!active||!window.confirm('Remove '+d.name+' from the active transaction? The original will be retained for audit.'))return;const dealId=active.id;await run(async()=>{const r=await db.rpc('rv_remove_deal_document',{p_deal:dealId,p_document:d.id});if(r.error)throw r.error;setDocs(prev=>prev.filter(x=>x.id!==d.id));setDocumentRevision(n=>n+1);notify('File removed. You can attach a replacement.');})}
  async function open(d:Doc){await run(async()=>{const r=await db.storage.from('transaction-files').createSignedUrl(d.path,120);if(r.error)throw r.error;const a=document.createElement('a');a.href=r.data.signedUrl;a.target='_blank';a.rel='noopener noreferrer';a.click()})}
  async function downloadDocument(d:Doc){
-  if(!active||active.rv_stage!=='Archived')return;
+  if(!active||active.rv_stage!=='Archived'&&!linkedListingDocs.some(doc=>doc.id===d.id&&doc.path===d.path))return;
   setExportBusy(true);setExportStatus('');
   try{
    const r=await db.storage.from('transaction-files').download(d.path);
    if(r.error)throw new Error(d.name+': '+r.error.message);
    saveLocalBlob(r.data,downloadName(d.name));
-  }catch(e){setExportStatus((e as Error).message)}finally{setExportBusy(false)}
+  }catch(e){if(active.rv_stage==='Archived')setExportStatus((e as Error).message);else notify((e as Error).message)}finally{setExportBusy(false)}
  }
  async function downloadClosedZip(){
   if(!active||active.rv_stage!=='Archived'||!backOffice||exportBusy)return;
@@ -388,7 +388,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
  const linked=(d:Deal)=>summaries.some(s=>s.parent_listing_id===d.id&&s.display_status!=='Collapsed');
  const filtered=(backOffice?currentIndex.rows:rows).filter(d=>{
   if(agentFilter&&backOffice&&d.user_id!==agentFilter)return false;
-  if(!matchesTransactionReference(d,query))return false;
+  if(!matchesTransactionReference(d,query)&&!(d.kind==='Listing'&&[d.client_name,d.seller_name,d.mls_number,d.pid].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase()))))return false;
   if(view==='Closed Files'||view==='Closed files')return d.kind==='Sale'&&d.rv_stage==='Archived';
   // Agent-owned archived sales stay visible in All transactions and Sales.
   // Back Office has a separate, dedicated Closed Files view; the review queue
@@ -400,7 +400,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
    if(view==='Changes requested')return d.review_status==='Changes requested';
    return d.review_status==='Submitted'||(d.kind==='Sale'&&d.rv_stage==='Accepted offer'&&d.review_status==='Draft');
   }
-  if(view==='Listings')return d.kind==='Listing'&&(listingFilter==='All statuses'?!['Expired','Terminated','Sold'].includes(statusFor(d)):statusFor(d)===listingFilter);
+  if(view==='Listings')return d.kind==='Listing'&&(listingFilter==='All statuses'||statusFor(d)===listingFilter);
   if(view==='Expired listings')return d.kind==='Listing'&&statusFor(d)==='Expired';
   if(view==='Terminated listings')return d.kind==='Listing'&&statusFor(d)==='Terminated';
   if(view==='Archive')return ['Expired','Terminated','Collapsed'].includes(statusFor(d))||(d.kind==='Listing'&&statusFor(d)==='Sold');
@@ -447,8 +447,8 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
  
  </details>
  {active.rv_stage==='Archived'&&active.kind==='Sale'&&<p className="hint">Legal completion: {active.rv_completed_date||'—'} · Deposit held by: {active.deposit_holder==='our_brokerage'?'Our brokerage':active.deposit_brokerage||'Other brokerage'} · Financial records remain in Trust &amp; Accounting.</p>}
- {active.rv_stage==='Archived'&&active.parent_listing_id&&<details style={{marginTop:12,border:'1px solid #cedcd1',borderRadius:11,padding:12}}>
-  <summary style={{cursor:'pointer',fontWeight:700,fontSize:17}}>Original listing documents ({linkedListingDocs.length}) — expand</summary>
+ {active.kind==='Sale'&&active.parent_listing_id&&(!backOffice||active.rv_stage==='Archived')&&<details style={{marginTop:12,border:'1px solid #cedcd1',borderRadius:11,padding:12}}>
+  <summary style={{cursor:'pointer',fontWeight:700,fontSize:17}}>Original listing documents ({linkedListingDocs.length}) — same transaction history</summary>
   <p className="hint">Documents from the linked listing, subject to your brokerage access permissions. These are read-only.</p>
   {linkedListingDocs.map(doc=><div className="draftrow" key={doc.id}><span>{doc.name}</span><div className="actions"><button type="button" className="btn" disabled={busy||exportBusy} onClick={()=>void open(doc)}>Open file</button><button type="button" className="btn" disabled={exportBusy} onClick={()=>void downloadDocument(doc)}>Download</button></div></div>)}
   {!linkedListingDocs.length&&<p className="hint">No linked listing documents are available to your account.</p>}
@@ -495,7 +495,7 @@ export default function Transactions({userId,backOffice,view,notify,initialDealI
   <p className="hint">Complete commission receipt, authorized payout, and any final compliance checks before closing this transaction.</p>
   {!statusError&&<TransactionActions key={active.id+'-post-completion'} agentName={fileOwnerName} deal={active} docs={docs} office={true} linked={linked(active)} notify={notify} reload={refreshFile} onEdit={()=>beginEdit({...active})} onConvert={()=>{}}/>}
  </section>}
-</section>:<><>{backOffice&&<label>Filter by agent<select value={agentFilter} onChange={e=>setAgentFilter(e.target.value)}><option value="">All agents</option>{officeAgents.map(a=><option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}</select></label>}</><input className="search" autoComplete="off" aria-label="Search transactions" placeholder="Search address or transaction number…" value={query} onChange={e=>setQuery(e.target.value)}/>{view==='Listings'&&<select aria-label="Listing status filter" value={listingFilter} onChange={e=>setListingFilter(e.target.value)}>{['All statuses','Active','Accepted offer','Sold','Expired','Terminated'].map(s=><option key={s}>{s}</option>)}</select>}<section className="panel" style={{marginTop:20}}>{loading?<p>Loading files…</p>:filtered.length?filtered.map(d=><div className="draftrow" key={d.id} style={stageColor(d)?{...stageBorder(d),padding:12}:undefined}><div><button className="text-link" onClick={()=>setSelected(d.id)}>{labelFor(d)} — {d.address}</button>{backOffice&&d.kind==='Sale'&&d.rv_stage==='Accepted offer'&&d.review_status==='Draft'&&<span className="hint">Accepted offer · Info only (no approval) · </span>}<p>{backOffice&&<b>Realtor: </b>}{agentLink(d.user_id)} {backOffice&&!officeAgents.some(a=>a.user_id===d.user_id)?'Agent profile unavailable · ':''}{d.kind}{d.kind==='Sale'?' · '+transactionSide(d.representation):''} · {d.client_name} · <span style={{color:stageColor(d)||undefined,fontWeight:stageColor(d)?700:undefined}}>{visibleStage(d)}</span> · {d.kind==='Sale'&&d.rv_stage==='Accepted offer'&&d.review_status==='Draft'?(d.rv215_direct_entry?'Not submitted':'No approval required'):d.review_status}</p></div><button className="btn" onClick={()=>setSelected(d.id)}>Open</button></div>):<p>{view==='Closed Files'||view==='Closed files'?'No closed files yet. Completed and archived transactions will appear here automatically.':backOffice?'No assigned files in this review queue.':'No transactions in this view. Add a listing or sale to get started.'}</p>}</section></>}
+</section>:<><>{backOffice&&<label>Filter by agent<select value={agentFilter} onChange={e=>setAgentFilter(e.target.value)}><option value="">All agents</option>{officeAgents.map(a=><option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}</select></label>}</><input className="search" autoComplete="off" aria-label="Search transactions" placeholder={view==='Listings'?'Search address, seller, MLS, PID or transaction number…':'Search address or transaction number…'} value={query} onChange={e=>setQuery(e.target.value)}/>{view==='Listings'&&<select aria-label="Listing status filter" value={listingFilter} onChange={e=>setListingFilter(e.target.value)}>{['All statuses','Active','Accepted offer','Sold','Expired','Terminated'].map(s=><option key={s}>{s}</option>)}</select>}<section className="panel" style={{marginTop:20}}>{loading?<p>Loading files…</p>:filtered.length?filtered.map(d=><div className="draftrow" key={d.id} style={stageColor(d)?{...stageBorder(d),padding:12}:undefined}><div><button className="text-link" onClick={()=>setSelected(d.id)}>{labelFor(d)} — {d.address}</button>{backOffice&&d.kind==='Sale'&&d.rv_stage==='Accepted offer'&&d.review_status==='Draft'&&<span className="hint">Accepted offer · Info only (no approval) · </span>}<p>{backOffice&&<b>Realtor: </b>}{agentLink(d.user_id)} {backOffice&&!officeAgents.some(a=>a.user_id===d.user_id)?'Agent profile unavailable · ':''}{d.kind}{d.kind==='Sale'?' · '+transactionSide(d.representation):''} · {d.client_name} · <span style={{color:stageColor(d)||undefined,fontWeight:stageColor(d)?700:undefined}}>{visibleStage(d)}</span> · {d.kind==='Sale'&&d.rv_stage==='Accepted offer'&&d.review_status==='Draft'?(d.rv215_direct_entry?'Not submitted':'No approval required'):d.review_status}</p></div><button className="btn" onClick={()=>setSelected(d.id)}>Open</button></div>):<p>{view==='Closed Files'||view==='Closed files'?'No closed files yet. Completed and archived transactions will appear here automatically.':backOffice?'No assigned files in this review queue.':'No transactions in this view. Add a listing or sale to get started.'}</p>}</section></>}
 </>;
 }
 

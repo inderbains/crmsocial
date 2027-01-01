@@ -125,10 +125,16 @@ async function matchesMLSLayout(doc:PDFDocument,bytes:Uint8Array):Promise<boolea
   const parts:Uint8Array[]=[];let length=0;const boundary=new TextEncoder().encode('\0PAGE\0');
   for(const page of doc.getPages()){
    const c=page.node.Contents();const streams=c instanceof PDFArray?Array.from({length:c.size()},(_,i)=>c.lookup(i)):c?[c]:[];
+   const decoded:Uint8Array[]=[];
    for(const stream of streams){
     if(!(stream instanceof PDFRawStream)||stream.getContents().length>2_000_000)return false;
-    const data=decodePDFRawStream(stream).decode();length+=data.length;if(length>4_000_000)return false;parts.push(data);
+    const data=decodePDFRawStream(stream).decode();length+=data.length;if(length>4_000_000)return false;decoded.push(data);
    }
+   // pdf-lib adds an exact balanced q\n / Q\n pair around existing contents
+   // when it creates AcroForm widgets. Strip only that harmless outer pair;
+   // any other page-content mutation must still fail the known layout digest.
+   while(decoded.length>=2&&decoded[0].length===2&&decoded[0][0]===113&&decoded[0][1]===10&&decoded[decoded.length-1].length===2&&decoded[decoded.length-1][0]===81&&decoded[decoded.length-1][1]===10){decoded.shift();decoded.pop();length-=4;}
+   parts.push(...decoded);
    parts.push(boundary);length+=boundary.length;
   }
   const all=new Uint8Array(length);let offset=0;for(const part of parts){all.set(part,offset);offset+=part.length;}
@@ -193,6 +199,39 @@ export function listingDetailsForDeal(deal:Pick<SmartFormDeal,'kind'|'address'|'
   Object.assign(d,{addressMode:address?'legacy':'structured',legacyAddress:address,propertyUnit:'',propertyHouse:'',propertyStreet:'',propertyType:'',propertyDirection:'',propertyCity:'',propertyPostal:'',otherPids:'',saleTerms:''});
  }
  return d;
+}
+// RV279: Only place signature markers on the exact verified MLS contract.
+// These are placement plans, not signatures. The signer still signs personally.
+export type ListingSigningSpot={id:string;page:number;x:number;y:number;w?:number;h?:number;role:string;kind:string};
+export type ListingSigningRole='Seller 1'|'Seller 2'|'Seller 3'|'Realtor'|'Managing Broker';
+export function requiredListingSigningRoles(deal:Pick<SmartFormDeal,'kind'|'address'|'seller_name'|'client_name'|'rv277_listing_details'>):ListingSigningRole[]{
+ if(deal.kind!=='Listing')return [];
+ const d=listingDetailsForDeal(deal);
+ return ['Seller 1',...(d.seller2?['Seller 2' as const]:[]),...(d.seller3?['Seller 3' as const]:[]),'Realtor','Managing Broker'];
+}
+export async function isVerifiedMLSContract(bytes:Uint8Array):Promise<boolean>{
+ try{
+  const doc=await PDFDocument.load(bytes);
+  return !doc.isEncrypted&&!doc.getForm().hasXFA()&&!doc.getForm().getFields().some(f=>f.constructor.name==='PDFSignature')&&!new TextDecoder('latin1').decode(bytes).includes('/ByteRange')&&await matchesMLSLayout(doc,bytes);
+ }catch{return false;}
+}
+export async function planListingSignatureSpots(bytes:Uint8Array,existing:ListingSigningSpot[],deal:Pick<SmartFormDeal,'kind'|'address'|'seller_name'|'client_name'|'rv277_listing_details'>,category:string):Promise<ListingSigningSpot[]>{
+ if(deal.kind!=='Listing'||category!=='Listing'||!await isVerifiedMLSContract(bytes))return existing;
+ const roles=requiredListingSigningRoles(deal);
+ // BC2040 page 8, above the signature lines and clear of the printed seals.
+ const rects:Record<ListingSigningRole,[number,number,number,number]>={'Seller 1':[42,350,140,34],'Seller 2':[226,350,140,34],'Seller 3':[410,350,140,34],'Realtor':[334,429,216,34],'Managing Broker':[42,429,216,34]};
+ const result=[...existing];
+ for(const role of roles){
+  if(result.some(x=>x.role===role&&x.kind==='Signature'))continue;
+  const [x,y,w,h]=rects[role],spot:ListingSigningSpot={id:crypto.randomUUID(),page:8,x:x/612,y:y/792,w:w/612,h:h/792,role,kind:'Signature'};
+  // Never cover an existing custom marker; leave that field for manual review.
+  if(result.some(s=>s.page===8&&s.x<spot.x+spot.w!&&s.x+(s.w??.22)>spot.x&&s.y<spot.y+spot.h!&&s.y+(s.h??.045)>spot.y))continue;
+  result.push(spot);
+ }
+ return result;
+}
+export function missingListingSignatureRoles(deal:Pick<SmartFormDeal,'kind'|'address'|'seller_name'|'client_name'|'rv277_listing_details'>,spots:ListingSigningSpot[]):ListingSigningRole[]{
+ return requiredListingSigningRoles(deal).filter(role=>!spots.some(s=>s.role===role&&s.kind==='Signature'));
 }
 async function configureMLS(doc:PDFDocument,bytes:Uint8Array,category:string,values:Record<Source,string>):Promise<boolean>{
  const form=doc.getForm();
