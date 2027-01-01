@@ -28,7 +28,8 @@ const aliases={
  'Cooperating email':['cooperatingagentemail','sellingagentemail']
 } as const;
 type Source=keyof typeof aliases;
-const sourceNames=Object.keys(aliases) as Source[];
+export const smartFormSources=Object.keys(aliases) as Source[];
+const sourceNames=smartFormSources;
 export function inferSmartFormSource(name:string,category:string):Source|undefined{
  const key=normalize(name);
  return sourceNames.find(source=>!(category==='Listing'&&source==='Buyer name'||category==='Sale'&&source==='Seller name')&&(aliases[source] as readonly string[]).some(a=>normalize(a)===key));
@@ -46,10 +47,11 @@ export async function fillSmartForm(bytes:Uint8Array,category:string,fieldMap:Re
  let filled=0;
  for(const field of doc.getForm().getFields()){
   if(!(field instanceof PDFTextField)||field.isReadOnly()||field.getText()?.trim())continue;
-  const mapped=fieldMap?.[field.getName()];const source=sourceNames.includes(mapped as Source)?mapped as Source:inferSmartFormSource(field.getName(),category);
+  const mapped=fieldMap?.[field.getName()];const source=sourceNames.includes(mapped as Source)?mapped as Source:mapped===''?undefined:inferSmartFormSource(field.getName(),category);
   const value=source?values[source]:'';const max=field.getMaxLength();
   if(!value?.trim()||(max!==undefined&&value.length>max))continue;
   try{field.setText(value);filled++;}catch{/* leave unsupported field for manual review */}
  }
  try{return {bytes:filled?await doc.save():bytes,filled,protected:false};}catch{return {bytes,filled:0,protected:false};}
 }
+
