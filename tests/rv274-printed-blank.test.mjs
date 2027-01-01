@@ -43,9 +43,10 @@ test('canvas backing-raster geometry scales exactly to a real editable PDF field
 });
 test('the default editor directly detects lines and maintains permission, overlap and template protections',()=>{
  const ed=readFileSync(new URL('../app/smart-form-editor-122.tsx',import.meta.url),'utf8');
- assert.match(ed,/Click to fill/);assert.match(ed,/printedBlankAt\(canvas,e.clientX,e.clientY/);
+ assert.match(ed,/\[tool,setTool\]=useState\(""\)/);assert.match(ed,/if\(!tool\)/);assert.match(ed,/printedBlankAt\(canvas,e.clientX,e.clientY/);
  assert.match(ed,/!canvas\|\|!canAdd\|\|!pageView.current/);
  assert.match(ed,/fieldsOverlap\(w,blank\)/);assert.match(ed,/autoFocus=\{b.auto===true\}/);
  assert.match(ed,/picked&&allowed&&!b.auto/);assert.match(ed,/background:'var\(--bg,/);
  assert.doesNotMatch(ed,/#eef2ed|#e2ebe0|#f8faf7|#dce5dc/);
 });
+

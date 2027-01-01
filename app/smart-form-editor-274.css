@@ -8,3 +8,34 @@
 .rv-smart-kit :is(input,textarea,select,button):focus-visible { outline: 2px solid var(--green,#303b49); outline-offset: 1px; }
 .rv-smart-kit [data-kit-field] :is(input,textarea):focus-visible { outline: none; }
 .rv-smart-kit canvas { cursor: inherit; }
+
+
+/* Keep the daily-use tools and actions compact, with advanced tools hidden. */
+.rv-smart-kit .rv-kit-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.rv-smart-kit .rv-kit-tool-grid .btn {
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rv-smart-kit .rv-kit-advanced-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+}
+.rv-smart-kit .rv-kit-advanced-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-smart-kit .rv-kit-advanced-fields[hidden] {
+  display: none;
+}
